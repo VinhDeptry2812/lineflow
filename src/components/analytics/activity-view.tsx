@@ -56,26 +56,28 @@ export function ActivityView({
   }
 
   return (
-    <div className="rounded-2xl border border-teal-900/10 dark:border-teal-500/20 bg-white/90 dark:bg-[#0a1814]/80 overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-teal-900/10 dark:border-teal-500/15 flex items-center gap-2">
-        <Activity className="w-4 h-4 text-teal-400" aria-hidden="true" />
-        <h3 className="text-sm font-semibold">Nhật ký hoạt động gần đây</h3>
+    <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] shadow-xs overflow-hidden">
+      <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-white/[0.08] flex items-center gap-2">
+        <Activity className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+          Nhật ký hoạt động gần đây
+        </h3>
       </div>
 
       {activities.length === 0 ? (
-        <div className="py-12 text-center text-xs text-zinc-500">
+        <div className="py-12 text-center text-xs text-slate-500 dark:text-zinc-500">
           Chưa có hoạt động nào được ghi nhận trong dự án này.
         </div>
       ) : (
-        <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+        <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
           {activities.map((act) => (
             <div
               key={act.id}
-              className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-zinc-50 dark:hover:bg-zinc-800/30 transition-colors"
+              className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-white/[0.03] transition-colors"
             >
               <div className="min-w-0 space-y-0.5">
-                <div className="text-xs text-zinc-700 dark:text-zinc-300">
-                  <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                <div className="text-xs text-slate-700 dark:text-zinc-300">
+                  <span className="font-semibold text-slate-900 dark:text-zinc-100">
                     {act.actor.name}
                   </span>{" "}
                   — {act.detail}
@@ -83,13 +85,13 @@ export function ActivityView({
                 <button
                   type="button"
                   onClick={() => onOpenTaskById(act.task.id)}
-                  className="inline-flex items-center gap-1.5 text-xs text-indigo-500 dark:text-indigo-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs text-indigo-600 dark:text-indigo-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 rounded cursor-pointer"
                 >
                   <span className="font-mono text-[11px]">{act.task.code}</span>
                   <span className="truncate">{act.task.title}</span>
                 </button>
               </div>
-              <span className="text-[11px] text-zinc-500 tabular-nums shrink-0">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-500 tabular-nums shrink-0">
                 {formatDateShort(act.createdAt)}
               </span>
             </div>

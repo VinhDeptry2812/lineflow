@@ -86,15 +86,15 @@ function ProfileModalContent({
       aria-modal="true"
       aria-labelledby="profile-modal-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overscroll-contain modal-backdrop"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 dark:bg-black/75 backdrop-blur-xs p-4 overscroll-contain modal-backdrop"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-teal-500/25 border-t-teal-400/30 bg-[#081311] text-emerald-50 shadow-2xl modal-surface"
+        className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] text-slate-900 dark:text-zinc-100 shadow-2xl modal-surface"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-teal-500/15">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-white/[0.08]">
           <div className="flex items-center gap-2">
-            <User className="w-4 h-4 text-teal-400" aria-hidden="true" />
+            <User className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
             <h3 id="profile-modal-title" className="text-sm font-semibold tracking-[-0.01em]">
               Hồ sơ cá nhân
             </h3>
@@ -103,7 +103,7 @@ function ProfileModalContent({
             type="button"
             aria-label="Đóng hộp thoại hồ sơ"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -138,7 +138,7 @@ function ProfileModalContent({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+              className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             />
           </div>
 
@@ -152,7 +152,7 @@ function ProfileModalContent({
               value={avatarUrl}
               onChange={(e) => setAvatarUrl(e.target.value)}
               placeholder="https://example.com/avatar.png…"
-              className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+              className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             />
           </div>
 
@@ -168,7 +168,7 @@ function ProfileModalContent({
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Mật khẩu hiện tại…"
-              className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+              className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             />
             <input
               type="password"
@@ -178,7 +178,7 @@ function ProfileModalContent({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Mật khẩu mới (tối thiểu 6 ký tự)…"
-              className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+              className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             />
           </div>
 
@@ -193,7 +193,7 @@ function ProfileModalContent({
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg btn-biolum-gradient disabled:opacity-50 text-xs font-medium tactile-press cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50 text-xs font-semibold tactile-press cursor-pointer"
             >
               {saving ? "Đang lưu…" : "Lưu thay đổi"}
             </button>

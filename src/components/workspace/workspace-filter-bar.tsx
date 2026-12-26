@@ -7,6 +7,7 @@ import {
   Kanban,
   Layers,
   List,
+  Search,
 } from "lucide-react";
 import {
   ISSUE_TYPE_META,
@@ -50,7 +51,19 @@ interface WorkspaceFilterBarProps {
   epics: TaskItem[];
 }
 
-// Thanh chuyển đổi chế độ xem và bộ lọc đa chiều cho Dự án
+const TAB_ITEMS: { id: ActiveTab; label: string; icon: typeof Kanban }[] = [
+  { id: "kanban", label: "Kanban", icon: Kanban },
+  { id: "backlog", label: "Backlog & Sprints", icon: Layers },
+  { id: "list", label: "Danh sách", icon: List },
+  { id: "mytasks", label: "Việc của tôi", icon: CheckCircle2 },
+  { id: "analytics", label: "Thống kê & AI", icon: BarChart3 },
+  { id: "activity", label: "Hoạt động", icon: Activity },
+];
+
+const CONTROL_CLASS =
+  "h-8 text-xs px-2.5 rounded-lg bg-white dark:bg-[#111114] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition";
+
+// Thanh chuyển đổi chế độ xem và bộ lọc đa chiều chuẩn Precision App Shell
 export function WorkspaceFilterBar({
   activeTab,
   onChangeTab,
@@ -75,112 +88,58 @@ export function WorkspaceFilterBar({
   epics,
 }: WorkspaceFilterBarProps) {
   return (
-    <div className="px-4 lg:px-6 py-3 border-b border-zinc-200/60 dark:border-zinc-800/60 flex flex-wrap items-center justify-between gap-3">
+    <div className="px-4 lg:px-6 py-2.5 border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-50/70 dark:bg-[#0d0d10]/80 flex flex-wrap items-center justify-between gap-2.5">
+      {/* Thanh chuyển tab dạng Segmented Control */}
       <div
         role="tablist"
         aria-label="Chế độ xem dự án"
-        className="inline-flex rounded-xl bg-zinc-200/70 dark:bg-zinc-900 p-1"
+        className="inline-flex flex-wrap items-center gap-0.5 rounded-xl bg-slate-200/70 dark:bg-white/[0.05] p-1 border border-slate-200/80 dark:border-white/[0.06]"
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "kanban"}
-          onClick={() => onChangeTab("kanban")}
-          className={cn(
-            "px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer",
-            activeTab === "kanban"
-              ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm"
-              : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-          )}
-        >
-          <Kanban className="w-3.5 h-3.5" aria-hidden="true" /> Kanban
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "backlog"}
-          onClick={() => onChangeTab("backlog")}
-          className={cn(
-            "px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60 cursor-pointer",
-            activeTab === "backlog"
-              ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm"
-              : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-          )}
-        >
-          <Layers className="w-3.5 h-3.5" aria-hidden="true" /> Backlog &amp; Sprints
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "list"}
-          onClick={() => onChangeTab("list")}
-          className={cn(
-            "px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer",
-            activeTab === "list"
-              ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm"
-              : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-          )}
-        >
-          <List className="w-3.5 h-3.5" aria-hidden="true" /> Danh sách
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "mytasks"}
-          onClick={() => onChangeTab("mytasks")}
-          className={cn(
-            "px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer",
-            activeTab === "mytasks"
-              ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm"
-              : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-          )}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> Việc của tôi
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "analytics"}
-          onClick={() => onChangeTab("analytics")}
-          className={cn(
-            "px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer",
-            activeTab === "analytics"
-              ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm"
-              : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-          )}
-        >
-          <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" /> Thống kê &amp; AI
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "activity"}
-          onClick={() => onChangeTab("activity")}
-          className={cn(
-            "px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer",
-            activeTab === "activity"
-              ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm"
-              : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-          )}
-        >
-          <Activity className="w-3.5 h-3.5" aria-hidden="true" /> Hoạt động
-        </button>
+        {TAB_ITEMS.map(({ id, label, icon: Icon }) => {
+          const isActive = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => onChangeTab(id)}
+              className={cn(
+                "px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer",
+                isActive
+                  ? "bg-white dark:bg-[#1c1c21] text-indigo-700 dark:text-indigo-300 shadow-xs ring-1 ring-slate-200/80 dark:ring-white/10"
+                  : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100"
+              )}
+            >
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="search"
-          aria-label="Lọc công việc theo tên hoặc mã"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Lọc theo tên hoặc mã…"
-          className="text-xs px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 w-40 sm:w-48"
-        />
+      {/* Bộ lọc đa chiều */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div className="relative">
+          <Search
+            className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Lọc công việc theo tên hoặc mã"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Lọc theo tên, mã…"
+            className="h-8 text-xs pl-8 pr-2.5 rounded-lg bg-white dark:bg-[#111114] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 w-40 sm:w-48 transition"
+          />
+        </div>
+
         <select
           aria-label="Lọc theo trạng thái"
           value={statusFilter}
           onChange={(e) => onStatusFilterChange(e.target.value)}
-          className="text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+          className={CONTROL_CLASS}
         >
           <option value="ALL">Mọi trạng thái</option>
           {STATUS_COLUMNS.map((c) => (
@@ -189,11 +148,12 @@ export function WorkspaceFilterBar({
             </option>
           ))}
         </select>
+
         <select
           aria-label="Lọc theo độ ưu tiên"
           value={priorityFilter}
           onChange={(e) => onPriorityFilterChange(e.target.value)}
-          className="text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+          className={CONTROL_CLASS}
         >
           <option value="ALL">Mọi mức ưu tiên</option>
           <option value="URGENT">Khẩn cấp</option>
@@ -201,12 +161,13 @@ export function WorkspaceFilterBar({
           <option value="MEDIUM">Trung bình</option>
           <option value="LOW">Thấp</option>
         </select>
+
         {activeTab !== "mytasks" && (
           <select
             aria-label="Lọc theo người phụ trách"
             value={assigneeFilter}
             onChange={(e) => onAssigneeFilterChange(e.target.value)}
-            className="text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+            className={CONTROL_CLASS}
           >
             <option value="ALL">Mọi thành viên</option>
             <option value="UNASSIGNED">Chưa giao</option>
@@ -217,11 +178,12 @@ export function WorkspaceFilterBar({
             ))}
           </select>
         )}
+
         <select
           aria-label="Lọc theo loại Issue"
           value={typeFilter}
           onChange={(e) => onTypeFilterChange(e.target.value)}
-          className="text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+          className={CONTROL_CLASS}
         >
           <option value="ALL">Mọi loại Issue</option>
           {(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => (
@@ -230,12 +192,13 @@ export function WorkspaceFilterBar({
             </option>
           ))}
         </select>
+
         {epics.length > 0 && (
           <select
             aria-label="Lọc theo Epic"
             value={epicFilter}
             onChange={(e) => onEpicFilterChange(e.target.value)}
-            className="text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60 max-w-[150px]"
+            className={cn(CONTROL_CLASS, "max-w-[150px]")}
           >
             <option value="ALL">Mọi Epic</option>
             {epics.map((ep) => (
@@ -245,15 +208,16 @@ export function WorkspaceFilterBar({
             ))}
           </select>
         )}
+
         {activeTab === "kanban" && activeSprint && (
           <button
             type="button"
             onClick={onToggleShowAllBoardTasks}
             className={cn(
-              "text-xs px-2.5 py-1.5 rounded-lg border transition cursor-pointer",
+              "h-8 text-xs px-2.5 rounded-lg border font-medium tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer",
               showAllBoardTasks
-                ? "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-400"
-                : "border-teal-500/35 bg-teal-500/15 text-teal-600 dark:text-teal-300"
+                ? "border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] text-slate-500 dark:text-zinc-400"
+                : "border-indigo-500/35 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
             )}
             title="Chuyển đổi giữa Active Sprint và toàn bộ Task"
           >
@@ -262,15 +226,16 @@ export function WorkspaceFilterBar({
               : `Sprint: ${activeSprint.name.split("—")[0].trim()}`}
           </button>
         )}
+
         <button
           type="button"
           aria-pressed={overdueOnly}
           onClick={onToggleOverdue}
           className={cn(
-            "text-xs px-2.5 py-1.5 rounded-lg border transition cursor-pointer",
+            "h-8 text-xs px-2.5 rounded-lg border font-medium tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60 cursor-pointer",
             overdueOnly
-              ? "border-rose-500/40 bg-rose-500/15 text-rose-500 dark:text-rose-400"
-              : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+              ? "border-rose-500/40 bg-rose-500/15 text-rose-600 dark:text-rose-400"
+              : "border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
           )}
         >
           Quá hạn

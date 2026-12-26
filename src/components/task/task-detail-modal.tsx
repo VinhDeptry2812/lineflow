@@ -408,14 +408,14 @@ function TaskDetailModalContent({
       aria-modal="true"
       aria-label={`Chi tiết công việc ${task.code}`}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overscroll-contain modal-backdrop"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 dark:bg-black/75 backdrop-blur-xs p-4 overscroll-contain modal-backdrop"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl border border-teal-500/25 border-t-teal-400/30 bg-[#081311] text-emerald-50 shadow-2xl modal-surface"
+        className="w-full max-w-4xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] text-slate-900 dark:text-zinc-100 shadow-2xl modal-surface"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-teal-500/15 sticky top-0 bg-[#081311]/95 glass-surface backdrop-blur-xl z-10">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-white/[0.08] sticky top-0 bg-white/95 dark:bg-[#111114]/95 glass-surface backdrop-blur-md z-10">
           <div className="flex items-center gap-2.5">
             <span
               className={cn(
@@ -425,7 +425,7 @@ function TaskDetailModalContent({
             >
               {typeMeta.shortLabel}
             </span>
-            <span className="font-mono text-xs px-2 py-1 rounded bg-teal-950/70 border border-teal-500/25 text-teal-400 tabular-nums">
+            <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/80 dark:border-indigo-500/25 text-indigo-700 dark:text-indigo-300 tabular-nums">
               {task.code}
             </span>
             {saving && (
@@ -499,7 +499,7 @@ function TaskDetailModalContent({
                     handleSaveMain({ title });
                   }
                 }}
-                className="w-full text-lg font-semibold bg-transparent border-b border-transparent focus:border-teal-500 focus:outline-none pb-1"
+                className="w-full text-lg font-semibold bg-transparent border-b border-transparent focus:border-indigo-500 focus:outline-none pb-1 text-slate-900 dark:text-zinc-50"
               />
               {editingDesc || !description.trim() ? (
                 <textarea
@@ -515,16 +515,16 @@ function TaskDetailModalContent({
                     }
                   }}
                   placeholder="Thêm mô tả chi tiết cho công việc (hỗ trợ **in đậm**, *in nghiêng*, `code`)…"
-                  className="w-full mt-3 text-sm text-zinc-300 bg-zinc-900/60 border border-zinc-800 rounded-xl p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                  className="w-full mt-3 text-sm text-slate-700 dark:text-zinc-300 bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 rounded-xl p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                 />
               ) : (
                 <div
                   onClick={() => canEdit && setEditingDesc(true)}
-                  className="group relative mt-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3 text-sm text-zinc-300 hover:border-zinc-700 transition-colors cursor-text"
+                  className="group relative mt-3 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-[#18181b]/70 p-3 text-sm text-slate-700 dark:text-zinc-300 hover:border-indigo-400/50 transition-colors cursor-text"
                 >
                   <MarkdownText content={description} />
                   {canEdit && (
-                    <span className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-[10px] text-zinc-400 bg-zinc-800 px-1.5 py-0.5 rounded transition-opacity">
+                    <span className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-[10px] text-slate-600 dark:text-zinc-300 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-white/10 px-1.5 py-0.5 rounded transition-opacity">
                       Bấm để sửa
                     </span>
                   )}
@@ -641,7 +641,7 @@ function TaskDetailModalContent({
           </div>
 
           {/* Cột phải: Thuộc tính chuẩn Jira & Activity Log */}
-          <div className="space-y-4 md:border-l md:border-zinc-800 md:pl-5">
+          <div className="space-y-4 md:border-l md:border-slate-200/80 dark:md:border-white/[0.08] md:pl-5">
             <div className="grid grid-cols-2 md:grid-cols-1 gap-3">
               <div>
                 <label className="block text-[11px] font-medium text-zinc-400 mb-1">
@@ -746,7 +746,7 @@ function TaskDetailModalContent({
                         setSprintId(val);
                         handleSaveMain({ sprintId: val || null });
                       }}
-                      className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                      className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                     >
                       <option value="">Backlog</option>
                       {sprints.map((s) => (
@@ -769,7 +769,7 @@ function TaskDetailModalContent({
                         setEpicId(val);
                         handleSaveMain({ epicId: val || null });
                       }}
-                      className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                      className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                     >
                       <option value="">Không thuộc Epic</option>
                       {epics.map((ep) => (

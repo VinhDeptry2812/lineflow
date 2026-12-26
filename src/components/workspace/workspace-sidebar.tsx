@@ -98,24 +98,29 @@ export function WorkspaceSidebar({
       <aside
         aria-label="Thanh điều hướng chính"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 w-64 border-r border-teal-900/10 dark:border-teal-500/15 bg-white/90 dark:bg-[#07110f]/95 backdrop-blur-xl flex flex-col overscroll-contain transition-transform duration-200 ease-out lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 w-64 border-r border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#111114] flex flex-col overscroll-contain transition-transform duration-200 ease-out lg:static lg:translate-x-0",
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <div className="flex items-center justify-between px-4 h-14 border-b border-teal-900/10 dark:border-teal-500/15">
+        <div className="flex items-center justify-between px-4 h-14 border-b border-slate-200/80 dark:border-white/[0.08]">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg btn-biolum-gradient flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white shadow-sm shadow-indigo-500/30 flex items-center justify-center">
               <Sparkles className="w-4 h-4" aria-hidden="true" />
             </div>
-            <span className="font-semibold text-sm tracking-[-0.01em]" translate="no">
-              LineFlow AI
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-sm tracking-[-0.02em] text-slate-900 dark:text-zinc-50" translate="no">
+                LineFlow
+              </span>
+              <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                AI
+              </span>
+            </div>
           </div>
           <button
             type="button"
             aria-label="Đóng thanh điều hướng"
             onClick={onCloseMobile}
-            className="lg:hidden p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+            className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -254,20 +259,20 @@ export function WorkspaceSidebar({
                       onCloseMobile();
                     }}
                     className={cn(
-                      "relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 cursor-pointer",
+                      "relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer",
                       isActive
-                        ? "bg-teal-500/15 text-teal-700 dark:text-teal-300"
-                        : "text-slate-600 dark:text-emerald-100/60 hover:bg-teal-500/10"
+                        ? "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                        : "text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.05] hover:text-slate-900 dark:hover:text-zinc-100"
                     )}
                   >
                     {isActive && (
                       <span
                         aria-hidden="true"
-                        className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r bg-gradient-to-b from-teal-400 to-emerald-400"
+                        className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r bg-indigo-500"
                       />
                     )}
                     <FolderKanban className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span className="font-mono text-[10px] opacity-70">{p.key}</span>
+                    <span className="font-mono text-[10px] opacity-75">{p.key}</span>
                     <span className="truncate">{p.name}</span>
                   </button>
                 );

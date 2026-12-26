@@ -484,26 +484,52 @@ export function WorkspaceShell({
 
       {/* Khu vực nội dung chính */}
       <div className="flex-1 flex flex-col min-w-0 relative z-10">
-        {/* Topbar vật liệu mờ */}
-        <header className="h-14 border-b border-teal-900/10 dark:border-teal-500/15 bg-white/75 dark:bg-[#050b0a]/75 glass-surface backdrop-blur-xl backdrop-saturate-150 px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
+        {/* Topbar sắc nét kiểu App Shell */}
+        <header className="h-14 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/85 dark:bg-[#09090b]/85 glass-surface backdrop-blur-md px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               aria-label="Mở thanh điều hướng"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 rounded-lg border border-teal-500/20 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60"
+              className="lg:hidden p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
             >
               <Menu className="w-4 h-4" aria-hidden="true" />
             </button>
-            <div className="min-w-0 flex items-center gap-2">
+            <div className="min-w-0 flex items-center gap-2.5">
               {currentProject && (
-                <span className="hidden sm:inline-flex font-mono text-[11px] px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/20">
+                <span className="hidden sm:inline-flex font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/25">
                   {currentProject.key}
                 </span>
               )}
-              <h1 className="text-sm font-semibold tracking-[-0.01em] truncate">
+              <h1 className="text-sm font-semibold tracking-[-0.015em] text-slate-900 dark:text-zinc-50 truncate">
                 {currentProject?.name ?? "Chưa chọn dự án"}
               </h1>
+              {/* Dải chỉ số nhanh (KPI Strip) chuẩn App Shell */}
+              {!loadingTasks && tasks.length > 0 && (
+                <div className="hidden xl:flex items-center gap-2 ml-2 pl-3 border-l border-slate-200 dark:border-white/10 text-[11px] text-slate-500 dark:text-zinc-400">
+                  <span className="tabular-nums">
+                    <strong className="font-semibold text-slate-700 dark:text-zinc-200">{tasks.length}</strong> task
+                  </span>
+                  <span aria-hidden="true" className="opacity-40">·</span>
+                  <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
+                    <strong className="font-semibold">
+                      {tasks.filter((t) => t.status === "DONE").length}
+                    </strong>{" "}
+                    xong
+                  </span>
+                  {tasks.some((t) => isTaskOverdue(t.dueDate, t.status)) && (
+                    <>
+                      <span aria-hidden="true" className="opacity-40">·</span>
+                      <span className="tabular-nums text-rose-600 dark:text-rose-400">
+                        <strong className="font-semibold">
+                          {tasks.filter((t) => isTaskOverdue(t.dueDate, t.status)).length}
+                        </strong>{" "}
+                        quá hạn
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -531,7 +557,7 @@ export function WorkspaceShell({
               aria-label="Cài đặt Workspace và Dự án"
               onClick={() => setSettingsModalOpen(true)}
               title="Cài đặt Dự án"
-              className="p-1.5 rounded-lg border border-teal-900/15 dark:border-teal-500/20 text-slate-500 dark:text-teal-200/70 hover:text-teal-600 dark:hover:text-teal-300 hover:bg-teal-500/10 tactile-press cursor-pointer"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
             >
               <Settings className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -540,7 +566,7 @@ export function WorkspaceShell({
                 <button
                   type="button"
                   onClick={() => setAiModalOpen(true)}
-                  className="px-3 py-1.5 rounded-lg bg-teal-500/15 border border-teal-500/30 text-teal-700 dark:text-teal-300 hover:bg-teal-500/25 text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/80 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">AI Chia nhỏ Task</span>
@@ -551,14 +577,14 @@ export function WorkspaceShell({
                     setCreateDefaultStatus("TODO");
                     setCreateModalOpen(true);
                   }}
-                  className="px-3 py-1.5 rounded-lg btn-biolum-gradient text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/25 text-xs font-semibold inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Tạo Task</span>
                 </button>
               </>
             ) : (
-              <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+              <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
                 Chế độ chỉ xem (Viewer)
               </span>
             )}
@@ -596,7 +622,7 @@ export function WorkspaceShell({
               {[1, 2, 3, 4].map((i) => (
                 <div
                   key={i}
-                  className="h-64 rounded-2xl bg-teal-500/10 animate-pulse"
+                  className="h-64 rounded-xl bg-slate-200/70 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/[0.06] animate-pulse"
                 />
               ))}
             </div>

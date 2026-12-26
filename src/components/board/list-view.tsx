@@ -43,20 +43,20 @@ export function ListView({
         </button>
       </div>
 
-      <div className="rounded-2xl border border-teal-900/10 dark:border-teal-500/20 bg-white/90 dark:bg-[#0a1814]/80 backdrop-blur-md overflow-hidden">
+      <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] shadow-xs overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              <th className="py-3 px-4 w-24">Mã</th>
-              <th className="py-3 px-4">Tiêu đề</th>
-              <th className="py-3 px-4 w-36">Trạng thái</th>
-              <th className="py-3 px-4 w-32">Ưu tiên</th>
-              <th className="py-3 px-4 w-44">Người phụ trách</th>
-              <th className="py-3 px-4 w-28 text-right">Chi tiết</th>
+          <thead className="sticky top-0 z-10 bg-slate-50/95 dark:bg-[#16161a]/95 backdrop-blur-xs">
+            <tr className="border-b border-slate-200/80 dark:border-white/[0.08] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              <th className="py-2.5 px-4 w-28">Mã</th>
+              <th className="py-2.5 px-4">Tiêu đề</th>
+              <th className="py-2.5 px-4 w-36">Trạng thái</th>
+              <th className="py-2.5 px-4 w-32">Ưu tiên</th>
+              <th className="py-2.5 px-4 w-44">Người phụ trách</th>
+              <th className="py-2.5 px-4 w-32 text-right">Chi tiết</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70 text-sm">
+          <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] text-sm">
             {tasks.map((task) => {
               const completedSub = task.subtasks.filter((s) => s.completed).length;
               const overdue = isTaskOverdue(task.dueDate, task.status);
@@ -71,7 +71,7 @@ export function ListView({
                       onSelectTask(task);
                     }
                   }}
-                  className="hover:bg-teal-500/5 focus-visible:outline-none focus-visible:bg-teal-500/10 transition-colors cursor-pointer"
+                  className="hover:bg-indigo-50/60 dark:hover:bg-white/[0.03] focus-visible:outline-none focus-visible:bg-indigo-50 dark:focus-visible:bg-indigo-500/10 transition-colors cursor-pointer"
                 >
                   <td className="py-3 px-4 font-mono text-xs text-zinc-500 tabular-nums">
                     <div className="flex items-center gap-1.5">
@@ -90,7 +90,7 @@ export function ListView({
                     <div className="flex items-center gap-2 font-medium text-zinc-900 dark:text-zinc-100">
                       <span className="truncate">{task.title}</span>
                       {task.storyPoints !== null && task.storyPoints !== undefined && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-teal-500/15 text-teal-400 border border-teal-500/25 shrink-0">
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 shrink-0 tabular-nums">
                           {task.storyPoints}p
                         </span>
                       )}

@@ -173,7 +173,7 @@ export function BacklogSprintsView({
     return (
       <div
         key={task.id}
-        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-teal-900/10 dark:border-teal-500/15 bg-white/80 dark:bg-[#0d1d19]/75 hover:border-teal-400/50 transition"
+        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#18181b] hover:border-indigo-400/60 dark:hover:border-indigo-500/45 transition-colors"
       >
         <div
           onClick={() => onSelectTask(task)}
@@ -202,7 +202,7 @@ export function BacklogSprintsView({
           {task.storyPoints !== null && task.storyPoints !== undefined && (
             <span
               title="Story Points"
-              className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-400 border border-teal-500/25 tabular-nums"
+              className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 tabular-nums"
             >
               {task.storyPoints} pts
             </span>
@@ -220,7 +220,7 @@ export function BacklogSprintsView({
               aria-label={`Chuyển Sprint cho ${task.code}`}
               value={task.sprintId ?? ""}
               onChange={(e) => handleAssignSprint(task.id, e.target.value || null)}
-              className="text-xs px-2 py-1 rounded-lg border border-teal-900/15 dark:border-teal-500/20 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 focus:outline-none focus:ring-1 focus:ring-teal-500"
+              className="text-xs px-2 py-1 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#111114] text-slate-700 dark:text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             >
               <option value="">Backlog</option>
               {planningAndActiveSprints.map((sp) => (
@@ -251,9 +251,9 @@ export function BacklogSprintsView({
           <button
             type="button"
             onClick={() => setNewSprintOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl btn-biolum-gradient text-xs font-medium tactile-press"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/25 text-xs font-semibold tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> Tạo Sprint mới
+            <Plus className="w-4 h-4" aria-hidden="true" /> Tạo Sprint mới
           </button>
         )}
       </div>
@@ -262,7 +262,7 @@ export function BacklogSprintsView({
       {newSprintOpen && canEdit && (
         <form
           onSubmit={handleCreateSprint}
-          className="rounded-2xl border border-teal-500/30 bg-white/90 dark:bg-[#0b1916]/90 p-4 space-y-3 shadow-sm"
+          className="rounded-xl border border-indigo-500/30 bg-white dark:bg-[#111114] p-4 space-y-3 shadow-sm modal-surface"
         >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <input
@@ -327,28 +327,28 @@ export function BacklogSprintsView({
               const pct =
                 children.length > 0 ? Math.round((doneCount / children.length) * 100) : 0;
               return (
-                <button
-                  key={ep.id}
-                  type="button"
-                  onClick={() => onSelectTask(ep)}
-                  className="text-left p-3 rounded-xl border border-violet-500/20 bg-white/70 dark:bg-[#0d1d19]/75 hover:border-violet-400/50 transition"
-                >
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="font-mono text-violet-400">{ep.code}</span>
-                    <span className="text-zinc-500 tabular-nums">
-                      {doneCount}/{children.length} xong ({pct}%)
-                    </span>
-                  </div>
-                  <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
-                    {ep.title}
-                  </p>
-                  <div className="mt-2 h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-violet-500 to-teal-400"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </button>
+                  <button
+                    key={ep.id}
+                    type="button"
+                    onClick={() => onSelectTask(ep)}
+                    className="text-left p-3 rounded-xl border border-violet-200/80 dark:border-violet-500/25 bg-white dark:bg-[#18181b] hover:border-violet-400/70 transition cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="font-mono text-violet-600 dark:text-violet-400">{ep.code}</span>
+                      <span className="text-slate-500 dark:text-zinc-400 tabular-nums">
+                        {doneCount}/{children.length} xong ({pct}%)
+                      </span>
+                    </div>
+                    <p className="text-sm font-medium text-slate-900 dark:text-zinc-100 truncate">
+                      {ep.title}
+                    </p>
+                    <div className="mt-2 h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </button>
               );
             })}
           </div>
@@ -368,7 +368,7 @@ export function BacklogSprintsView({
           return (
             <div
               key={sp.id}
-              className="rounded-2xl border border-teal-900/15 dark:border-teal-500/20 bg-white/75 dark:bg-[#081512]/80 p-4 space-y-3"
+              className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 space-y-3 shadow-xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
@@ -407,17 +407,17 @@ export function BacklogSprintsView({
                     <button
                       type="button"
                       onClick={() => onQuickCreateInSprint(sp.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-teal-500/25 text-xs hover:bg-teal-500/10"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Thêm việc
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Thêm việc
                     </button>
                     {sp.status === "PLANNING" && (
                       <button
                         type="button"
                         onClick={() => handleStartSprint(sp)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg btn-biolum-gradient text-xs font-medium"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium tactile-press cursor-pointer"
                       >
-                        <Play className="w-3.5 h-3.5" /> Bắt đầu Sprint
+                        <Play className="w-3.5 h-3.5" aria-hidden="true" /> Bắt đầu Sprint
                       </button>
                     )}
                     {sp.status === "ACTIVE" && (
@@ -460,7 +460,7 @@ export function BacklogSprintsView({
       </div>
 
       {/* Khu vực Backlog */}
-      <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white/60 dark:bg-[#071210]/70 p-4 space-y-3">
+      <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 space-y-3 shadow-xs">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
@@ -526,18 +526,18 @@ export function BacklogSprintsView({
 
       {/* Modal xác nhận Hoàn thành Sprint */}
       {completingSprint && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-teal-500/30 bg-[#0b1916] p-5 space-y-4 shadow-2xl">
-            <h3 className="text-base font-semibold text-zinc-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 dark:bg-black/70 backdrop-blur-xs p-4 modal-backdrop">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] p-5 space-y-4 shadow-2xl modal-surface">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-zinc-100">
               Hoàn thành {completingSprint.name}
             </h3>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-slate-600 dark:text-zinc-400">
               Các công việc chưa ở trạng thái &quot;Hoàn thành&quot; (DONE) sẽ được tự động di chuyển sang:
             </p>
             <select
               value={moveTargetSprintId}
               onChange={(e) => setMoveTargetSprintId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-zinc-700 bg-zinc-900 text-sm text-zinc-100"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#18181b] text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             >
               <option value="">Đưa về Backlog</option>
               {planningAndActiveSprints
@@ -552,14 +552,14 @@ export function BacklogSprintsView({
               <button
                 type="button"
                 onClick={() => setCompletingSprint(null)}
-                className="px-3.5 py-2 rounded-xl text-xs text-zinc-400 hover:bg-zinc-800"
+                className="px-3.5 py-2 rounded-lg text-xs text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="button"
                 onClick={handleConfirmCompleteSprint}
-                className="px-4 py-2 rounded-xl btn-biolum-gradient text-xs font-medium"
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
               >
                 Xác nhận hoàn thành
               </button>

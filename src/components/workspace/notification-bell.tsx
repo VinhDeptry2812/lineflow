@@ -114,7 +114,7 @@ export function NotificationBell({ onSelectTaskById }: NotificationBellProps) {
           setOpen((v) => !v);
           if (!open) void loadNotifications();
         }}
-        className="relative p-1.5 rounded-lg border border-teal-900/15 dark:border-teal-500/20 text-slate-600 dark:text-teal-200/70 hover:text-teal-600 dark:hover:text-teal-300 hover:bg-teal-500/10 tactile-press cursor-pointer"
+        className="relative p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
       >
         <Bell className="w-3.5 h-3.5" aria-hidden="true" />
         {unreadCount > 0 && (
@@ -125,8 +125,8 @@ export function NotificationBell({ onSelectTaskById }: NotificationBellProps) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-teal-900/15 dark:border-teal-500/25 bg-white dark:bg-[#081311] text-slate-900 dark:text-emerald-50 shadow-2xl z-50 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-zinc-800">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] text-slate-900 dark:text-zinc-100 shadow-2xl z-50 overflow-hidden modal-surface">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200/80 dark:border-white/[0.08]">
             <span className="text-xs font-semibold">
               Thông báo ({unreadCount} chưa đọc)
             </span>
@@ -134,14 +134,14 @@ export function NotificationBell({ onSelectTaskById }: NotificationBellProps) {
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="inline-flex items-center gap-1 text-[11px] text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
               >
-                <CheckCheck className="w-3.5 h-3.5" /> Đánh dấu đã đọc
+                <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" /> Đánh dấu đã đọc
               </button>
             )}
           </div>
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800/70">
+          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-white/[0.06]">
             {notifications.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-500 dark:text-zinc-500">
                 Chưa có thông báo nào.
@@ -153,8 +153,8 @@ export function NotificationBell({ onSelectTaskById }: NotificationBellProps) {
                   type="button"
                   onClick={() => handleClickNotification(n)}
                   className={cn(
-                    "w-full text-left px-4 py-3 hover:bg-teal-500/10 transition space-y-1 cursor-pointer",
-                    !n.isRead && "bg-teal-500/5 dark:bg-teal-500/10"
+                    "w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-white/[0.04] transition space-y-1 cursor-pointer",
+                    !n.isRead && "bg-indigo-50/60 dark:bg-indigo-500/[0.08]"
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -162,7 +162,7 @@ export function NotificationBell({ onSelectTaskById }: NotificationBellProps) {
                       {n.title}
                     </span>
                     {!n.isRead && (
-                      <span className="w-2 h-2 rounded-full bg-teal-500 dark:bg-teal-400 shrink-0" />
+                      <span className="w-2 h-2 rounded-full bg-indigo-500 dark:bg-indigo-400 shrink-0" />
                     )}
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-zinc-400 line-clamp-2">

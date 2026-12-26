@@ -87,7 +87,7 @@ function SortableTaskCard({
         }
       }}
       className={cn(
-        "group rounded-xl border border-teal-900/10 dark:border-teal-500/20 bg-white/95 dark:bg-[#0d1d19]/90 p-3.5 shadow-sm hover:border-teal-400/60 hover:shadow-md tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 select-none",
+        "group rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#18181b] p-3.5 shadow-xs hover:border-indigo-400/70 dark:hover:border-indigo-500/50 hover:shadow-md tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 select-none",
         canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
         isDragging && "opacity-35"
       )}
@@ -102,13 +102,13 @@ function SortableTaskCard({
           >
             {typeMeta.shortLabel}
           </span>
-          <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+          <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
             {task.code}
           </span>
           {isBlocked && (
             <span
               title="Công việc đang bị chặn bởi task khác chưa hoàn thành"
-              className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30"
+              className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
             >
               <AlertTriangle className="w-2.5 h-2.5" aria-hidden="true" />
               Chặn
@@ -119,7 +119,7 @@ function SortableTaskCard({
           {task.storyPoints !== null && task.storyPoints !== undefined && (
             <span
               title="Story Points"
-              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-teal-500/15 text-teal-400 border border-teal-500/25 tabular-nums"
+              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 tabular-nums"
             >
               {task.storyPoints}p
             </span>
@@ -239,17 +239,17 @@ function KanbanColumn({
     <div
       ref={setNodeRef}
       className={cn(
-        "flex flex-col rounded-2xl border border-teal-900/10 dark:border-teal-500/15 bg-white/70 dark:bg-[#0a1814]/75 backdrop-blur-md p-3 min-h-[540px] w-72 shrink-0 lg:w-auto lg:flex-1 transition",
-        isOver && "border-teal-400/70 bg-teal-500/10"
+        "flex flex-col rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-100/75 dark:bg-[#111114] p-3 min-h-[540px] w-72 shrink-0 lg:w-auto lg:flex-1 transition-colors",
+        isOver && "border-indigo-500/60 bg-indigo-50/80 dark:bg-indigo-500/[0.08]"
       )}
     >
       <div className="flex items-center justify-between px-1 mb-3">
         <div className="flex items-center gap-2">
           <span className={cn("w-2 h-2 rounded-full", column.dotColor)} aria-hidden="true" />
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-zinc-300">
             {column.label}
           </h3>
-          <span className="text-xs font-mono tabular-nums text-zinc-500 bg-zinc-200/70 dark:bg-zinc-800 px-1.5 py-0.5 rounded-md">
+          <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-zinc-400 bg-white dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.08] px-1.5 py-0.5 rounded-md">
             {tasks.length}
           </span>
         </div>
@@ -384,11 +384,11 @@ export function KanbanBoard({
 
       <DragOverlay>
         {activeTask ? (
-          <div className="rounded-xl border border-teal-400/80 bg-white dark:bg-[#0d1d19] p-3.5 shadow-2xl w-72 opacity-95 rotate-1 scale-[1.02]">
-            <div className="font-mono text-[11px] text-teal-600 dark:text-teal-400 mb-1 tabular-nums">
+          <div className="rounded-xl border border-indigo-500/80 bg-white dark:bg-[#1c1c21] p-3.5 shadow-2xl w-72 opacity-95 rotate-1 scale-[1.02]">
+            <div className="font-mono text-[11px] text-indigo-600 dark:text-indigo-400 mb-1 tabular-nums">
               {activeTask.code}
             </div>
-            <div className="text-sm font-medium text-slate-900 dark:text-emerald-50">
+            <div className="text-sm font-medium text-slate-900 dark:text-zinc-50">
               {activeTask.title}
             </div>
           </div>

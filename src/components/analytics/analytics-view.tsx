@@ -31,7 +31,8 @@ interface AnalyticsViewProps {
   members: WorkspaceMemberItem[];
 }
 
-const PIE_COLORS = ["#64748b", "#f59e0b", "#14b8a6", "#22c55e"];
+// Bảng màu biểu đồ đồng bộ hệ Precision Indigo & Emerald
+const PIE_COLORS = ["#64748b", "#f59e0b", "#6366f1", "#10b981"];
 
 // Giao diện thống kê tiến độ dự án, biểu đồ Velocity / Burndown và tóm tắt bằng AI
 export function AnalyticsView({
@@ -132,43 +133,71 @@ export function AnalyticsView({
     }
   }
 
+  const inProgressCount = tasks.filter((t) => t.status === "IN_PROGRESS").length;
+  const urgentOpenCount = tasks.filter(
+    (t) => t.priority === "URGENT" && t.status !== "DONE"
+  ).length;
+
   return (
     <div className="space-y-6">
-      {/* Thẻ chỉ số tổng quan */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-teal-900/10 dark:border-teal-500/20 bg-white/90 dark:bg-[#0a1814]/80 p-5">
-          <div className="text-xs text-zinc-500 dark:text-teal-100/60">Tổng số công việc</div>
-          <div className="text-2xl font-semibold mt-1 tabular-nums">{tasks.length}</div>
-        </div>
-        <div className="rounded-2xl border border-teal-900/10 dark:border-teal-500/20 bg-white/90 dark:bg-[#0a1814]/80 p-5">
-          <div className="text-xs text-zinc-500 dark:text-teal-100/60">Đã hoàn thành</div>
-          <div className="text-2xl font-semibold text-emerald-500 mt-1 tabular-nums">
-            {doneCount}{" "}
-            <span className="text-sm font-normal text-zinc-500">({progressPercent}%)</span>
+      {/* Thẻ chỉ số tổng quan dạng Bento KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+          <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+            Tổng số công việc
           </div>
-          <div className="mt-3 h-1.5 w-full rounded-full bg-zinc-200 dark:bg-teal-950 overflow-hidden">
+          <div className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50 mt-1.5 tabular-nums">
+            {tasks.length}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+          <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+            Đang thực hiện
+          </div>
+          <div className="text-2xl font-bold tracking-tight text-indigo-600 dark:text-indigo-400 mt-1.5 tabular-nums">
+            {inProgressCount}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+          <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+            Đã hoàn thành
+          </div>
+          <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 mt-1.5 tabular-nums">
+            {doneCount}{" "}
+            <span className="text-sm font-normal text-slate-500 dark:text-zinc-400">
+              ({progressPercent}%)
+            </span>
+          </div>
+          <div className="mt-3 h-1.5 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
             <div
-              className="h-full rounded-full btn-biolum-gradient transition-[width] duration-300 ease-out"
+              className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-[width] duration-300 ease-out"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
         </div>
-        <div className="rounded-2xl border border-teal-900/10 dark:border-teal-500/20 bg-white/90 dark:bg-[#0a1814]/80 p-5">
-          <div className="text-xs text-zinc-500 dark:text-teal-100/60">Khẩn cấp chưa xong</div>
-          <div className="text-2xl font-semibold text-rose-500 mt-1 tabular-nums">
-            {tasks.filter((t) => t.priority === "URGENT" && t.status !== "DONE").length}
+
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+          <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+            Khẩn cấp chưa xong
+          </div>
+          <div className="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400 mt-1.5 tabular-nums">
+            {urgentOpenCount}
           </div>
         </div>
       </div>
 
       {/* Khung AI Tóm tắt tiến độ */}
-      <div className="rounded-2xl border border-teal-500/30 bg-teal-500/5 p-5 space-y-3">
+      <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-500/[0.07] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-teal-400" aria-hidden="true" />
-            <h3 className="text-sm font-semibold">AI Tóm tắt Tiến độ Dự án</h3>
+            <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+              AI Tóm tắt Tiến độ Dự án
+            </h3>
             {aiSource && (
-              <span className="text-[10px] px-2 py-0.5 rounded-full border border-teal-500/30 bg-teal-500/10 text-teal-300">
+              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-indigo-300/80 dark:border-indigo-500/30 bg-indigo-100/80 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
                 {aiSource === "gemini" ? "Gemini 2.5 Flash" : "Demo Fallback"}
               </span>
             )}
@@ -177,7 +206,7 @@ export function AnalyticsView({
             type="button"
             disabled={loadingAi}
             onClick={handleGenerateSummary}
-            className="px-3.5 py-1.5 rounded-lg btn-biolum-gradient disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 tactile-press cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shadow-indigo-600/25 disabled:opacity-50 text-xs font-semibold inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
           >
             {loadingAi ? (
               <>
@@ -205,10 +234,10 @@ export function AnalyticsView({
         )}
       </div>
 
-      {/* Biểu đồ */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-4">
+      {/* Biểu đồ dạng Bento Box Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-4">
             Phân bổ theo trạng thái
           </h4>
           <div className="h-64">
@@ -248,8 +277,8 @@ export function AnalyticsView({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-4">
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-4">
             Khối lượng công việc theo thành viên
           </h4>
           <div className="h-64">
@@ -258,7 +287,7 @@ export function AnalyticsView({
                 <XAxis dataKey="name" stroke="#71717a" fontSize={12} />
                 <YAxis allowDecimals={false} stroke="#71717a" fontSize={12} />
                 <Tooltip />
-                <Bar dataKey="tasks" fill="#14b8a6" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="tasks" fill="#6366f1" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -267,9 +296,9 @@ export function AnalyticsView({
 
       {/* Biểu đồ Scrum: Sprint Velocity & Sprint Burndown */}
       {(velocityData.length > 0 || burndownData.length > 0) && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-4">
               Sprint Velocity (Story Points)
             </h4>
             <div className="h-64">
@@ -279,15 +308,15 @@ export function AnalyticsView({
                   <YAxis allowDecimals={false} stroke="#71717a" fontSize={12} />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="Cam kết" fill="#0d9488" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="Hoàn thành" fill="#22c55e" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="Cam kết" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="Hoàn thành" fill="#10b981" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-4">
+          <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-4">
               Sprint Burndown ({activeSprint?.name ?? "Sprint hiện tại"})
             </h4>
             <div className="h-64">
@@ -307,7 +336,7 @@ export function AnalyticsView({
                   <Line
                     type="monotone"
                     dataKey="Thực tế"
-                    stroke="#14b8a6"
+                    stroke="#6366f1"
                     strokeWidth={2.5}
                   />
                 </LineChart>

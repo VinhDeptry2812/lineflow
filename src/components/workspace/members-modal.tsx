@@ -189,29 +189,29 @@ function MembersModalContent({
       aria-modal="true"
       aria-labelledby="members-modal-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overscroll-contain modal-backdrop"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 dark:bg-black/75 backdrop-blur-xs p-4 overscroll-contain modal-backdrop"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl max-h-[85vh] overflow-y-auto overscroll-contain rounded-2xl border border-teal-500/25 border-t-teal-400/30 bg-[#081311] text-emerald-50 shadow-2xl modal-surface"
+        className="w-full max-w-xl max-h-[85vh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] text-slate-900 dark:text-zinc-100 shadow-2xl modal-surface"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-teal-500/15 sticky top-0 bg-[#081311]/90 glass-surface backdrop-blur-xl z-10">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-white/[0.08] sticky top-0 bg-white/95 dark:bg-[#111114]/95 glass-surface backdrop-blur-md z-10">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-teal-500/20 text-teal-400">
+            <div className="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
               <Users className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
               <h3 id="members-modal-title" className="text-sm font-semibold tracking-[-0.01em]">
                 Thành viên Workspace
               </h3>
-              <p className="text-xs text-zinc-400">{workspaceName}</p>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">{workspaceName}</p>
             </div>
           </div>
           <button
             type="button"
             aria-label="Đóng hộp thoại thành viên"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -222,10 +222,10 @@ function MembersModalContent({
             <>
               <form
                 onSubmit={handleInvite}
-                className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3"
+                className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#18181b] p-4 space-y-3"
               >
-                <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-300">
-                  <UserPlus className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-zinc-300">
+                  <UserPlus className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
                   <span>Mời thành viên đã có tài khoản</span>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2">
@@ -237,13 +237,13 @@ function MembersModalContent({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Nhập email người dùng…"
-                    className="flex-1 rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                    className="flex-1 rounded-lg bg-white dark:bg-[#111114] border border-slate-200 dark:border-white/10 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                   />
                   <select
                     aria-label="Chọn vai trò thành viên mới"
                     value={inviteRole}
                     onChange={(e) => setInviteRole(e.target.value as RoleType)}
-                    className="rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                    className="rounded-lg bg-white dark:bg-[#111114] border border-slate-200 dark:border-white/10 px-2.5 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                   >
                     <option value="MEMBER">MEMBER</option>
                     <option value="VIEWER">VIEWER</option>
@@ -252,7 +252,7 @@ function MembersModalContent({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-3.5 py-2 rounded-lg btn-biolum-gradient disabled:opacity-50 text-xs font-medium tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 cursor-pointer"
+                    className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50 text-xs font-semibold tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
                   >
                     {submitting ? "Đang mời…" : "Mời"}
                   </button>
@@ -260,9 +260,9 @@ function MembersModalContent({
               </form>
 
               {/* Link mời cho người chưa có tài khoản */}
-              <div className="rounded-xl border border-teal-500/20 bg-teal-500/5 p-4 space-y-3">
+              <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/25 bg-indigo-50/60 dark:bg-indigo-500/[0.07] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-teal-300">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300">
                     <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Link mời (cho người chưa có tài khoản)</span>
                   </div>
@@ -271,7 +271,7 @@ function MembersModalContent({
                       aria-label="Vai trò cho link mời"
                       value={linkRole}
                       onChange={(e) => setLinkRole(e.target.value as RoleType)}
-                      className="rounded-lg bg-zinc-950 border border-zinc-800 px-2 py-1 text-xs"
+                      className="rounded-lg bg-white dark:bg-[#111114] border border-slate-200 dark:border-white/10 px-2 py-1 text-xs"
                     >
                       <option value="MEMBER">MEMBER</option>
                       <option value="VIEWER">VIEWER</option>
@@ -281,7 +281,7 @@ function MembersModalContent({
                       type="button"
                       disabled={creatingLink}
                       onClick={handleCreateInviteLink}
-                      className="px-3 py-1.5 rounded-lg bg-teal-500/20 border border-teal-500/35 text-teal-200 hover:bg-teal-500/30 text-xs font-medium cursor-pointer disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium cursor-pointer disabled:opacity-50"
                     >
                       {creatingLink ? "Đang tạo..." : "Tạo link mời"}
                     </button>

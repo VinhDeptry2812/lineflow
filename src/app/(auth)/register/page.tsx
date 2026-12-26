@@ -81,42 +81,42 @@ export default function RegisterPage() {
   return (
     <div
       ref={containerRef}
-      className="min-h-screen flex items-center justify-center bg-biolum-canvas bg-hairline-grid text-emerald-50 p-4 relative overflow-hidden"
+      className="min-h-screen flex items-center justify-center bg-app-canvas bg-hairline-grid text-slate-900 dark:text-zinc-50 p-4 relative overflow-hidden"
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 w-[620px] h-56 rounded-full bg-gradient-to-r from-teal-500/25 via-emerald-500/20 to-cyan-500/20 blur-3xl"
+        className="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 w-[620px] h-56 rounded-full bg-gradient-to-r from-indigo-500/20 via-violet-500/15 to-emerald-500/15 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-teal-400/50 to-transparent pointer-events-none"
+        className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent pointer-events-none"
       />
 
       <div className="w-full max-w-md space-y-6 relative z-10">
         <div className="text-center space-y-2 auth-stagger">
-          <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl btn-biolum-gradient mb-2">
+          <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 mb-2">
             <Sparkles className="w-5 h-5" aria-hidden="true" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-balance">
+          <h1 className="text-2xl font-bold tracking-[-0.025em] text-balance">
             Tạo tài khoản LineFlow AI
           </h1>
-          <p className="text-sm text-teal-100/70 text-pretty">
+          <p className="text-sm text-slate-500 dark:text-zinc-400 text-pretty">
             Hệ thống sẽ tự khởi tạo Workspace riêng cho bạn
           </p>
         </div>
 
-        <div className="auth-stagger rounded-2xl border border-teal-500/20 border-t-teal-400/30 bg-[#0a1814]/85 glass-surface backdrop-blur-xl p-6 shadow-2xl">
+        <div className="auth-stagger rounded-2xl border border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#111114]/95 glass-surface backdrop-blur-md p-6 shadow-2xl">
           <form onSubmit={handleRegister} className="space-y-4">
             <div>
               <label
                 htmlFor="register-name"
-                className="block text-xs font-medium text-teal-100/75 mb-1.5"
+                className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1.5"
               >
                 Họ và tên
               </label>
               <div className="relative">
                 <User
-                  className="w-4 h-4 text-teal-400/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -128,7 +128,7 @@ export default function RegisterPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Nguyễn Văn A…"
-                  className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-[#050b0a]/90 border border-teal-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 focus-visible:border-teal-400 transition-colors"
+                  className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition-colors"
                 />
               </div>
             </div>
@@ -136,13 +136,13 @@ export default function RegisterPage() {
             <div>
               <label
                 htmlFor="register-email"
-                className="block text-xs font-medium text-teal-100/75 mb-1.5"
+                className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1.5"
               >
                 Email
               </label>
               <div className="relative">
                 <Mail
-                  className="w-4 h-4 text-teal-400/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -155,7 +155,7 @@ export default function RegisterPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com…"
-                  className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-[#050b0a]/90 border border-teal-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 focus-visible:border-teal-400 transition-colors"
+                  className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition-colors"
                 />
               </div>
             </div>
@@ -163,13 +163,13 @@ export default function RegisterPage() {
             <div>
               <label
                 htmlFor="register-password"
-                className="block text-xs font-medium text-teal-100/75 mb-1.5"
+                className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1.5"
               >
                 Mật khẩu (tối thiểu 6 ký tự)
               </label>
               <div className="relative">
                 <Lock
-                  className="w-4 h-4 text-teal-400/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -182,7 +182,7 @@ export default function RegisterPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-[#050b0a]/90 border border-teal-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 focus-visible:border-teal-400 transition-colors"
+                  className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition-colors"
                 />
               </div>
             </div>
@@ -191,7 +191,7 @@ export default function RegisterPage() {
               <div
                 role="alert"
                 aria-live="polite"
-                className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2"
+                className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2"
               >
                 {error}
               </div>
@@ -200,7 +200,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 px-4 rounded-lg btn-biolum-gradient disabled:opacity-50 text-sm font-medium flex items-center justify-center gap-2 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/25 disabled:opacity-50 text-sm font-semibold flex items-center justify-center gap-2 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
             >
               {loading ? "Đang tạo tài khoản…" : "Đăng ký & Bắt đầu"}
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -208,9 +208,9 @@ export default function RegisterPage() {
           </form>
         </div>
 
-        <p className="auth-stagger text-center text-xs text-teal-100/60">
+        <p className="auth-stagger text-center text-xs text-slate-500 dark:text-zinc-400">
           Đã có tài khoản?{" "}
-          <Link href="/login" className="text-teal-400 hover:underline">
+          <Link href="/login" className="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">
             Quay lại đăng nhập
           </Link>
         </p>

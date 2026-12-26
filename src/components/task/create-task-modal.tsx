@@ -129,13 +129,13 @@ function CreateTaskModalContent({
       aria-modal="true"
       aria-labelledby="create-task-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overscroll-contain modal-backdrop"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 dark:bg-black/75 backdrop-blur-xs p-4 overscroll-contain modal-backdrop"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-2xl border border-teal-500/25 border-t-teal-400/30 bg-[#081311] text-emerald-50 shadow-2xl modal-surface max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] text-slate-900 dark:text-zinc-100 shadow-2xl modal-surface max-h-[90vh] overflow-y-auto"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-white/[0.08]">
           <h3 id="create-task-title" className="text-sm font-semibold tracking-[-0.01em]">
             Tạo công việc mới
           </h3>
@@ -143,7 +143,7 @@ function CreateTaskModalContent({
             type="button"
             aria-label="Đóng hộp thoại tạo công việc"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -156,7 +156,7 @@ function CreateTaskModalContent({
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as IssueTypeValue)}
-                className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs"
+                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
               >
                 {(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => (
                   <option key={k} value={k}>
@@ -170,7 +170,7 @@ function CreateTaskModalContent({
               <select
                 value={storyPoints}
                 onChange={(e) => setStoryPoints(e.target.value)}
-                className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs"
+                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
               >
                 <option value="">Chưa ước lượng</option>
                 {STORY_POINTS_OPTIONS.map((pt) => (
@@ -193,7 +193,7 @@ function CreateTaskModalContent({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ví dụ: Thiết kế API lọc task theo độ ưu tiên…"
-              className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+              className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             />
           </div>
 
@@ -207,7 +207,7 @@ function CreateTaskModalContent({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Chi tiết yêu cầu hoặc tiêu chí hoàn thành…"
-              className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+              className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             />
           </div>
 
@@ -217,7 +217,7 @@ function CreateTaskModalContent({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as TaskStatusType)}
-                className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs"
+                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
               >
                 {STATUS_COLUMNS.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -231,7 +231,7 @@ function CreateTaskModalContent({
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as TaskPriorityType)}
-                className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs"
+                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
               >
                 {(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((key) => (
                   <option key={key} value={key}>
@@ -249,7 +249,7 @@ function CreateTaskModalContent({
                 <select
                   value={sprintId}
                   onChange={(e) => setSprintId(e.target.value)}
-                  className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs"
+                  className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                 >
                   <option value="">Backlog</option>
                   {sprints
@@ -266,7 +266,7 @@ function CreateTaskModalContent({
                 <select
                   value={epicId}
                   onChange={(e) => setEpicId(e.target.value)}
-                  className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs"
+                  className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                 >
                   <option value="">Không thuộc Epic</option>
                   {epics.map((ep) => (
@@ -285,7 +285,7 @@ function CreateTaskModalContent({
               <select
                 value={assigneeId}
                 onChange={(e) => setAssigneeId(e.target.value)}
-                className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs"
+                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
               >
                 <option value="">Chưa giao</option>
                 {members.map((m) => (
@@ -304,7 +304,7 @@ function CreateTaskModalContent({
                 value={labelsInput}
                 onChange={(e) => setLabelsInput(e.target.value)}
                 placeholder="Frontend, UI/UX…"
-                className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
               />
             </div>
           </div>
@@ -318,7 +318,7 @@ function CreateTaskModalContent({
               type="date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+              className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             />
           </div>
 
@@ -333,7 +333,7 @@ function CreateTaskModalContent({
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg btn-biolum-gradient disabled:opacity-50 text-xs font-medium tactile-press cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/25 disabled:opacity-50 text-xs font-semibold tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
             >
               {saving ? "Đang tạo…" : "Tạo công việc"}
             </button>
