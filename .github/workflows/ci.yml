@@ -1,0 +1,45 @@
+# Quy trình CI tự động kiểm tra chất lượng mã nguồn cho LineFlow AI
+name: LineFlow AI CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    name: Lint, TypeCheck, Test & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Tải mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Thiết lập Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Cài đặt thư viện
+        run: npm ci
+
+      - name: Tạo Prisma Client
+        run: npx prisma generate
+
+      - name: Kiểm tra ESLint
+        run: npm run lint
+
+      - name: Kiểm tra kiểu TypeScript
+        run: npx tsc --noEmit
+
+      - name: Chạy Unit Tests (Vitest)
+        run: npm run test
+
+      - name: Build Production (Next.js)
+        env:
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/lineflow?schema=public"
+          AUTH_SECRET: "ci-dummy-secret-at-least-32-characters-long"
+          AUTH_TRUST_HOST: "true"
+        run: npm run build

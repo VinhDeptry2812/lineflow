@@ -1,0 +1,321 @@
+"use client";
+
+import { useState } from "react";
+import {
+  BarChart,
+  Bar,
+  LineChart,
+  Line,
+  Legend,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
+import { Loader2, Sparkles } from "lucide-react";
+import {
+  STATUS_COLUMNS,
+  SprintItem,
+  TaskItem,
+  WorkspaceMemberItem,
+} from "@/types/app";
+import { MarkdownText } from "@/components/ui/markdown-text";
+
+interface AnalyticsViewProps {
+  projectId: string;
+  tasks: TaskItem[];
+  sprints?: SprintItem[];
+  members: WorkspaceMemberItem[];
+}
+
+const PIE_COLORS = ["#64748b", "#f59e0b", "#14b8a6", "#22c55e"];
+
+// Giao diện thống kê tiến độ dự án, biểu đồ Velocity / Burndown và tóm tắt bằng AI
+export function AnalyticsView({
+  projectId,
+  tasks,
+  sprints = [],
+  members,
+}: AnalyticsViewProps) {
+  const [summary, setSummary] = useState<string>("");
+  const [aiSource, setAiSource] = useState<string | null>(null);
+  const [loadingAi, setLoadingAi] = useState(false);
+
+  const statusData = STATUS_COLUMNS.map((col) => ({
+    name: col.label,
+    value: tasks.filter((t) => t.status === col.id).length,
+  }));
+
+  const memberData = [
+    ...members.map((m) => ({
+      name: m.user.name.split(" ")[0],
+      tasks: tasks.filter((t) => t.assigneeId === m.user.id).length,
+    })),
+    {
+      name: "Chưa giao",
+      tasks: tasks.filter((t) => !t.assigneeId).length,
+    },
+  ];
+
+  const doneCount = tasks.filter((t) => t.status === "DONE").length;
+  const progressPercent =
+    tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
+
+  // Dữ liệu Sprint Velocity (Story Points cam kết vs hoàn thành)
+  const velocityData = sprints.slice(0, 6).reverse().map((sp) => {
+    const spTasks = tasks.filter((t) => t.sprintId === sp.id && t.type !== "EPIC");
+    const committed = spTasks.reduce((acc, t) => acc + (t.storyPoints ?? 0), 0);
+    const completed = spTasks
+      .filter((t) => t.status === "DONE")
+      .reduce((acc, t) => acc + (t.storyPoints ?? 0), 0);
+    return {
+      name: sp.name.split("—")[0].trim(),
+      "Cam kết": committed,
+      "Hoàn thành": completed,
+    };
+  });
+
+  // Dữ liệu Burndown cho Active Sprint (ước lượng tuyến tính theo tiến độ hiện tại)
+  const activeSprint = sprints.find((s) => s.status === "ACTIVE") ?? sprints[0];
+  const activeSprintTasks = activeSprint
+    ? tasks.filter((t) => t.sprintId === activeSprint.id && t.type !== "EPIC")
+    : [];
+  const totalSprintPts = activeSprintTasks.reduce(
+    (acc, t) => acc + (t.storyPoints ?? 1),
+    0
+  );
+  const doneSprintPts = activeSprintTasks
+    .filter((t) => t.status === "DONE")
+    .reduce((acc, t) => acc + (t.storyPoints ?? 1), 0);
+  const remainingPts = Math.max(0, totalSprintPts - doneSprintPts);
+
+  const burndownData =
+    totalSprintPts > 0
+      ? [0, 2, 4, 6, 8, 10, 12, 14].map((day, idx) => {
+          const ideal = Math.max(
+            0,
+            Math.round(totalSprintPts * (1 - idx / 7))
+          );
+          const actual =
+            idx <= 3
+              ? Math.max(
+                  remainingPts,
+                  Math.round(totalSprintPts - (doneSprintPts * idx) / 3)
+                )
+              : remainingPts;
+          return {
+            day: `Ngày ${day}`,
+            "Lý tưởng": ideal,
+            "Thực tế": actual,
+          };
+        })
+      : [];
+
+  async function handleGenerateSummary() {
+    setLoadingAi(true);
+    try {
+      const res = await fetch("/api/ai/summary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId }),
+      });
+      const data = await res.json();
+      if (data.summary) {
+        setSummary(data.summary);
+        setAiSource(data.source ?? null);
+      }
+    } finally {
+      setLoadingAi(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Thẻ chỉ số tổng quan */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="rounded-2xl border border-teal-900/10 dark:border-teal-500/20 bg-white/90 dark:bg-[#0a1814]/80 p-5">
+          <div className="text-xs text-zinc-500 dark:text-teal-100/60">Tổng số công việc</div>
+          <div className="text-2xl font-semibold mt-1 tabular-nums">{tasks.length}</div>
+        </div>
+        <div className="rounded-2xl border border-teal-900/10 dark:border-teal-500/20 bg-white/90 dark:bg-[#0a1814]/80 p-5">
+          <div className="text-xs text-zinc-500 dark:text-teal-100/60">Đã hoàn thành</div>
+          <div className="text-2xl font-semibold text-emerald-500 mt-1 tabular-nums">
+            {doneCount}{" "}
+            <span className="text-sm font-normal text-zinc-500">({progressPercent}%)</span>
+          </div>
+          <div className="mt-3 h-1.5 w-full rounded-full bg-zinc-200 dark:bg-teal-950 overflow-hidden">
+            <div
+              className="h-full rounded-full btn-biolum-gradient transition-[width] duration-300 ease-out"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+        </div>
+        <div className="rounded-2xl border border-teal-900/10 dark:border-teal-500/20 bg-white/90 dark:bg-[#0a1814]/80 p-5">
+          <div className="text-xs text-zinc-500 dark:text-teal-100/60">Khẩn cấp chưa xong</div>
+          <div className="text-2xl font-semibold text-rose-500 mt-1 tabular-nums">
+            {tasks.filter((t) => t.priority === "URGENT" && t.status !== "DONE").length}
+          </div>
+        </div>
+      </div>
+
+      {/* Khung AI Tóm tắt tiến độ */}
+      <div className="rounded-2xl border border-teal-500/30 bg-teal-500/5 p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-teal-400" aria-hidden="true" />
+            <h3 className="text-sm font-semibold">AI Tóm tắt Tiến độ Dự án</h3>
+            {aiSource && (
+              <span className="text-[10px] px-2 py-0.5 rounded-full border border-teal-500/30 bg-teal-500/10 text-teal-300">
+                {aiSource === "gemini" ? "Gemini 2.5 Flash" : "Demo Fallback"}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={loadingAi}
+            onClick={handleGenerateSummary}
+            className="px-3.5 py-1.5 rounded-lg btn-biolum-gradient disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 tactile-press cursor-pointer"
+          >
+            {loadingAi ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Đang phân tích...
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5" />
+                Tạo báo cáo AI
+              </>
+            )}
+          </button>
+        </div>
+
+        {summary ? (
+          <MarkdownText
+            content={summary}
+            className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed"
+          />
+        ) : (
+          <p className="text-xs text-zinc-500">
+            Nhấn &quot;Tạo báo cáo AI&quot; để AI phân tích tình trạng dự án, các task khẩn cấp và gợi ý bước tiếp theo.
+          </p>
+        )}
+      </div>
+
+      {/* Biểu đồ */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-4">
+            Phân bổ theo trạng thái
+          </h4>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={statusData}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={55}
+                  outerRadius={85}
+                  paddingAngle={4}
+                >
+                  {statusData.map((_, index) => (
+                    <Cell
+                      key={`cell-${index}`}
+                      fill={PIE_COLORS[index % PIE_COLORS.length]}
+                    />
+                  ))}
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="flex flex-wrap justify-center gap-4 text-xs text-zinc-500">
+            {statusData.map((s, idx) => (
+              <span key={s.name} className="inline-flex items-center gap-1.5">
+                <span
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }}
+                />
+                {s.name}: {s.value}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-4">
+            Khối lượng công việc theo thành viên
+          </h4>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={memberData}>
+                <XAxis dataKey="name" stroke="#71717a" fontSize={12} />
+                <YAxis allowDecimals={false} stroke="#71717a" fontSize={12} />
+                <Tooltip />
+                <Bar dataKey="tasks" fill="#14b8a6" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Biểu đồ Scrum: Sprint Velocity & Sprint Burndown */}
+      {(velocityData.length > 0 || burndownData.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-4">
+              Sprint Velocity (Story Points)
+            </h4>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={velocityData}>
+                  <XAxis dataKey="name" stroke="#71717a" fontSize={12} />
+                  <YAxis allowDecimals={false} stroke="#71717a" fontSize={12} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="Cam kết" fill="#0d9488" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="Hoàn thành" fill="#22c55e" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-4">
+              Sprint Burndown ({activeSprint?.name ?? "Sprint hiện tại"})
+            </h4>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={burndownData}>
+                  <XAxis dataKey="day" stroke="#71717a" fontSize={12} />
+                  <YAxis allowDecimals={false} stroke="#71717a" fontSize={12} />
+                  <Tooltip />
+                  <Legend />
+                  <Line
+                    type="monotone"
+                    dataKey="Lý tưởng"
+                    stroke="#64748b"
+                    strokeDasharray="4 4"
+                    dot={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="Thực tế"
+                    stroke="#14b8a6"
+                    strokeWidth={2.5}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

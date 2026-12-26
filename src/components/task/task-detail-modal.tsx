@@ -1,0 +1,854 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Activity, AlertTriangle, Layers, Tag, Trash2, X } from "lucide-react";
+import {
+  ActivityItem,
+  AttachmentItem,
+  CommentItem,
+  ISSUE_TYPE_META,
+  IssueTypeValue,
+  LinkedTaskSummary,
+  PRIORITY_META,
+  STATUS_COLUMNS,
+  STORY_POINTS_OPTIONS,
+  SprintItem,
+  SubtaskItem,
+  TaskItem,
+  TaskLinkItem,
+  TaskLinkTypeValue,
+  TaskPriorityType,
+  TaskStatusType,
+  WorkspaceMemberItem,
+} from "@/types/app";
+import { cn, toDateInputValue } from "@/lib/utils";
+import { useToast } from "@/components/ui/toast";
+import { MarkdownText } from "@/components/ui/markdown-text";
+import { TaskLinksSection } from "./task-links-section";
+import { TaskAttachmentsSection } from "./task-attachments-section";
+import { TaskSubtasksSection } from "./task-subtasks-section";
+import { TaskCommentsSection } from "./task-comments-section";
+
+interface TaskDetailModalProps {
+  task: TaskItem | null;
+  allTasks: TaskItem[];
+  sprints: SprintItem[];
+  members: WorkspaceMemberItem[];
+  currentUserId: string;
+  isAdmin: boolean;
+  canEdit: boolean;
+  onClose: () => void;
+  onUpdated: () => Promise<void>;
+}
+
+// Modal xem chi tiết chuẩn Jira: tách wrapper remount theo task.id để khởi tạo state sạch
+export function TaskDetailModal(props: TaskDetailModalProps) {
+  if (!props.task) return null;
+  return (
+    <TaskDetailModalContent
+      key={props.task.id}
+      {...props}
+      task={props.task}
+    />
+  );
+}
+
+interface TaskDetailModalContentProps extends Omit<TaskDetailModalProps, "task"> {
+  task: TaskItem;
+}
+
+// Nội dung chi tiết công việc (điều phối metadata và 4 sub-component chuyên biệt)
+function TaskDetailModalContent({
+  task,
+  allTasks,
+  sprints,
+  members,
+  currentUserId,
+  isAdmin,
+  canEdit,
+  onClose,
+  onUpdated,
+}: TaskDetailModalContentProps) {
+  const { showToast } = useToast();
+
+  const [title, setTitle] = useState(task.title);
+  const [description, setDescription] = useState(task.description ?? "");
+  const [editingDesc, setEditingDesc] = useState(false);
+  const [type, setType] = useState<IssueTypeValue>(task.type ?? "TASK");
+  const [status, setStatus] = useState<TaskStatusType>(task.status);
+  const [priority, setPriority] = useState<TaskPriorityType>(task.priority);
+  const [storyPoints, setStoryPoints] = useState<string>(
+    task.storyPoints ? String(task.storyPoints) : ""
+  );
+  const [sprintId, setSprintId] = useState<string>(task.sprintId ?? "");
+  const [epicId, setEpicId] = useState<string>(task.epicId ?? "");
+  const [assigneeId, setAssigneeId] = useState<string>(task.assigneeId ?? "");
+  const [dueDate, setDueDate] = useState<string>(toDateInputValue(task.dueDate));
+  const [labels, setLabels] = useState<string[]>(task.labels ?? []);
+  const [newLabel, setNewLabel] = useState("");
+
+  const [subtasks, setSubtasks] = useState<SubtaskItem[]>(task.subtasks ?? []);
+  const [comments, setComments] = useState<CommentItem[]>([]);
+  const [activities, setActivities] = useState<ActivityItem[]>([]);
+  const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
+  const [outgoingLinks, setOutgoingLinks] = useState<TaskLinkItem[]>(
+    task.outgoingLinks ?? []
+  );
+  const [incomingLinks, setIncomingLinks] = useState<TaskLinkItem[]>(
+    task.incomingLinks ?? []
+  );
+  const [epicChildren, setEpicChildren] = useState<
+    Array<LinkedTaskSummary & { storyPoints?: number | null }>
+  >([]);
+
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const epics = useMemo(
+    () => allTasks.filter((t) => t.type === "EPIC" && t.id !== task.id),
+    [allTasks, task.id]
+  );
+
+  const linkableTasks = useMemo(
+    () => allTasks.filter((t) => t.id !== task.id),
+    [allTasks, task.id]
+  );
+
+  // Danh sách các task đang chặn task hiện tại mà chưa hoàn thành
+  const activeBlockers = useMemo(() => {
+    const list: LinkedTaskSummary[] = [];
+    for (const l of incomingLinks) {
+      if (l.type === "BLOCKS" && l.sourceTask && l.sourceTask.status !== "DONE") {
+        list.push(l.sourceTask);
+      }
+    }
+    for (const l of outgoingLinks) {
+      if (l.type === "IS_BLOCKED_BY" && l.targetTask && l.targetTask.status !== "DONE") {
+        list.push(l.targetTask);
+      }
+    }
+    return list;
+  }, [incomingLinks, outgoingLinks]);
+
+  const loadTaskDetail = useCallback(async (taskId: string) => {
+    try {
+      const res = await fetch(`/api/tasks/${taskId}`);
+      const data = await res.json();
+      if (data.task) {
+        setSubtasks(data.task.subtasks ?? []);
+        setComments(data.task.comments ?? []);
+        setActivities(data.task.activities ?? []);
+        setAttachments(data.task.attachments ?? []);
+        setOutgoingLinks(data.task.outgoingLinks ?? []);
+        setIncomingLinks(data.task.incomingLinks ?? []);
+        setEpicChildren(data.task.epicChildren ?? []);
+      }
+    } catch {
+      // Bỏ qua lỗi mạng tạm thời
+    }
+  }, []);
+
+  // Tải chi tiết mở rộng (comments, activities, attachments, links, epicChildren)
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchDetail() {
+      try {
+        const res = await fetch(`/api/tasks/${task.id}`);
+        const data = await res.json();
+        if (!cancelled && data.task) {
+          setSubtasks(data.task.subtasks ?? []);
+          setComments(data.task.comments ?? []);
+          setActivities(data.task.activities ?? []);
+          setAttachments(data.task.attachments ?? []);
+          setOutgoingLinks(data.task.outgoingLinks ?? []);
+          setIncomingLinks(data.task.incomingLinks ?? []);
+          setEpicChildren(data.task.epicChildren ?? []);
+        }
+      } catch {
+        // Bỏ qua lỗi mạng tạm thời
+      }
+    }
+    void fetchDetail();
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [task.id, onClose]);
+
+  async function handleSaveMain(patch: Record<string, unknown>) {
+    if (!canEdit) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error ?? "Không thể lưu thay đổi", "error");
+        return;
+      }
+      if (data.blockWarning) {
+        showToast(data.blockWarning, "info");
+      }
+      await onUpdated();
+      await loadTaskDetail(task.id);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleToggleSubtask(sub: SubtaskItem) {
+    if (!canEdit) return;
+    const nextCompleted = !sub.completed;
+    setSubtasks((prev) =>
+      prev.map((s) => (s.id === sub.id ? { ...s, completed: nextCompleted } : s))
+    );
+    await fetch(`/api/tasks/${task.id}/subtasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subtaskId: sub.id, completed: nextCompleted }),
+    });
+    await onUpdated();
+  }
+
+  async function handleAddSubtask(subTitle: string) {
+    if (!canEdit) return false;
+    const res = await fetch(`/api/tasks/${task.id}/subtasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: subTitle }),
+    });
+    const data = await res.json();
+    if (data.subtask) {
+      setSubtasks((prev) => [...prev, data.subtask]);
+      await onUpdated();
+      return true;
+    }
+    return false;
+  }
+
+  async function handleDeleteSubtask(subtaskId: string) {
+    if (!canEdit) return;
+    setSubtasks((prev) => prev.filter((s) => s.id !== subtaskId));
+    const res = await fetch(
+      `/api/tasks/${task.id}/subtasks?subtaskId=${encodeURIComponent(subtaskId)}`,
+      { method: "DELETE" }
+    );
+    if (!res.ok) {
+      showToast("Không thể xóa công việc con", "error");
+      return;
+    }
+    await onUpdated();
+  }
+
+  async function handleAddComment(content: string) {
+    if (!canEdit) return false;
+    const res = await fetch(`/api/tasks/${task.id}/comments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.comment) {
+      showToast(data.error ?? "Không thể gửi bình luận", "error");
+      return false;
+    }
+    setComments((prev) => [...prev, data.comment]);
+    await onUpdated();
+    return true;
+  }
+
+  async function handleEditComment(commentId: string, content: string) {
+    const res = await fetch(`/api/tasks/${task.id}/comments`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ commentId, content }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error ?? "Không thể sửa bình luận", "error");
+      return false;
+    }
+    setComments((prev) => prev.map((c) => (c.id === commentId ? data.comment : c)));
+    showToast("Đã cập nhật bình luận", "success");
+    return true;
+  }
+
+  async function handleDeleteComment(commentId: string) {
+    const res = await fetch(
+      `/api/tasks/${task.id}/comments?commentId=${encodeURIComponent(commentId)}`,
+      { method: "DELETE" }
+    );
+    if (!res.ok) {
+      showToast("Không thể xóa bình luận", "error");
+      return;
+    }
+    setComments((prev) => prev.filter((c) => c.id !== commentId));
+    showToast("Đã xóa bình luận", "success");
+    await onUpdated();
+  }
+
+  async function handleAddLink(linkType: TaskLinkTypeValue, targetTaskId: string) {
+    if (!canEdit) return false;
+    const res = await fetch(`/api/tasks/${task.id}/links`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: linkType, targetTaskId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error ?? "Không thể tạo liên kết", "error");
+      return false;
+    }
+    showToast("Đã thêm liên kết công việc", "success");
+    await loadTaskDetail(task.id);
+    await onUpdated();
+    return true;
+  }
+
+  async function handleDeleteLink(linkId: string) {
+    if (!canEdit) return;
+    const res = await fetch(
+      `/api/tasks/${task.id}/links?linkId=${encodeURIComponent(linkId)}`,
+      { method: "DELETE" }
+    );
+    if (!res.ok) {
+      showToast("Không thể xóa liên kết", "error");
+      return;
+    }
+    await loadTaskDetail(task.id);
+    await onUpdated();
+  }
+
+  async function handleUploadFile(file: File) {
+    if (!canEdit) return;
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(`/api/tasks/${task.id}/attachments`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error ?? "Không thể tải tệp lên", "error");
+        return;
+      }
+      setAttachments((prev) => [data.attachment, ...prev]);
+      showToast(
+        data.storageMode === "cloudinary"
+          ? "Đã tải tệp lên Cloudinary"
+          : "Đã đính kèm tệp (lưu cục bộ)",
+        "success"
+      );
+      await onUpdated();
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleDeleteAttachment(attachmentId: string) {
+    if (!canEdit) return;
+    const res = await fetch(
+      `/api/tasks/${task.id}/attachments?attachmentId=${encodeURIComponent(attachmentId)}`,
+      { method: "DELETE" }
+    );
+    if (!res.ok) {
+      showToast("Không thể xóa tệp đính kèm", "error");
+      return;
+    }
+    setAttachments((prev) => prev.filter((a) => a.id !== attachmentId));
+    showToast("Đã xóa tệp đính kèm", "info");
+    await onUpdated();
+  }
+
+  async function handleAddLabel(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = newLabel.trim();
+    if (!cleaned || labels.includes(cleaned) || !canEdit) return;
+    const next = [...labels, cleaned];
+    setLabels(next);
+    setNewLabel("");
+    await handleSaveMain({ labels: next });
+  }
+
+  async function handleRemoveLabel(labelToRemove: string) {
+    if (!canEdit) return;
+    const next = labels.filter((lb) => lb !== labelToRemove);
+    setLabels(next);
+    await handleSaveMain({ labels: next });
+  }
+
+  async function handleDelete() {
+    if (!canEdit) return;
+    const res = await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
+    if (!res.ok) {
+      showToast("Không thể xóa công việc", "error");
+      return;
+    }
+    showToast("Đã xóa công việc", "success");
+    await onUpdated();
+    onClose();
+  }
+
+  const typeMeta = ISSUE_TYPE_META[type];
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Chi tiết công việc ${task.code}`}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overscroll-contain modal-backdrop"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-4xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl border border-teal-500/25 border-t-teal-400/30 bg-[#081311] text-emerald-50 shadow-2xl modal-surface"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-teal-500/15 sticky top-0 bg-[#081311]/95 glass-surface backdrop-blur-xl z-10">
+          <div className="flex items-center gap-2.5">
+            <span
+              className={cn(
+                "text-[10px] font-semibold px-2 py-0.5 rounded border",
+                typeMeta.badgeClass
+              )}
+            >
+              {typeMeta.shortLabel}
+            </span>
+            <span className="font-mono text-xs px-2 py-1 rounded bg-teal-950/70 border border-teal-500/25 text-teal-400 tabular-nums">
+              {task.code}
+            </span>
+            {saving && (
+              <span aria-live="polite" className="text-xs text-zinc-500">
+                Đang lưu…
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {canEdit &&
+              (confirmDelete ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleDelete}
+                    className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium tactile-press cursor-pointer"
+                  >
+                    Xác nhận xóa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    className="px-2 py-1 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  aria-label="Xóa công việc"
+                  onClick={() => setConfirmDelete(true)}
+                  title="Xóa công việc"
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 tactile-press cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                </button>
+              ))}
+            <button
+              type="button"
+              aria-label="Đóng chi tiết công việc"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 tactile-press cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Banner cảnh báo khi công việc đang bị block */}
+        {activeBlockers.length > 0 && (
+          <div className="mx-6 mt-4 px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2.5 text-xs text-rose-300">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
+            <span>
+              Công việc này đang <strong>bị chặn</strong> bởi:{" "}
+              {activeBlockers.map((b) => `${b.code} (${b.title})`).join(", ")}
+            </span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6">
+          {/* Cột trái: Tiêu đề, Mô tả, Epic Children, Labels, Links, Attachments, Subtasks, Comments */}
+          <div className="md:col-span-2 space-y-6">
+            <div>
+              <input
+                disabled={!canEdit}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                onBlur={() => {
+                  if (title.trim() && title !== task.title) {
+                    handleSaveMain({ title });
+                  }
+                }}
+                className="w-full text-lg font-semibold bg-transparent border-b border-transparent focus:border-teal-500 focus:outline-none pb-1"
+              />
+              {editingDesc || !description.trim() ? (
+                <textarea
+                  disabled={!canEdit}
+                  rows={3}
+                  autoFocus={editingDesc}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  onBlur={() => {
+                    setEditingDesc(false);
+                    if (description !== (task.description ?? "")) {
+                      handleSaveMain({ description });
+                    }
+                  }}
+                  placeholder="Thêm mô tả chi tiết cho công việc (hỗ trợ **in đậm**, *in nghiêng*, `code`)…"
+                  className="w-full mt-3 text-sm text-zinc-300 bg-zinc-900/60 border border-zinc-800 rounded-xl p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                />
+              ) : (
+                <div
+                  onClick={() => canEdit && setEditingDesc(true)}
+                  className="group relative mt-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3 text-sm text-zinc-300 hover:border-zinc-700 transition-colors cursor-text"
+                >
+                  <MarkdownText content={description} />
+                  {canEdit && (
+                    <span className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-[10px] text-zinc-400 bg-zinc-800 px-1.5 py-0.5 rounded transition-opacity">
+                      Bấm để sửa
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Danh sách công việc con thuộc Epic (nếu đây là EPIC) */}
+            {type === "EPIC" && (
+              <div className="space-y-2 rounded-xl border border-violet-500/25 bg-violet-500/5 p-3.5">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-violet-300 flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5" />
+                  Công việc trong Epic ({epicChildren.filter((c) => c.status === "DONE").length}/
+                  {epicChildren.length} xong)
+                </h4>
+                {epicChildren.length === 0 ? (
+                  <p className="text-xs text-zinc-500">Chưa có công việc nào gắn với Epic này.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {epicChildren.map((ch) => (
+                      <div
+                        key={ch.id}
+                        className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-zinc-900/60 border border-zinc-800"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono text-violet-400">{ch.code}</span>
+                          <span className="truncate text-zinc-200">{ch.title}</span>
+                        </div>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 shrink-0">
+                          {ch.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Nhãn (Labels) */}
+            <div className="space-y-2">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+                Nhãn ({labels.length})
+              </h4>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {labels.map((lb) => (
+                  <span
+                    key={lb}
+                    className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-300"
+                  >
+                    {lb}
+                    {canEdit && (
+                      <button
+                        type="button"
+                        aria-label={`Gỡ nhãn ${lb}`}
+                        onClick={() => handleRemoveLabel(lb)}
+                        className="text-zinc-500 hover:text-rose-400 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    )}
+                  </span>
+                ))}
+                {canEdit && (
+                  <form onSubmit={handleAddLabel} className="inline-flex items-center gap-1">
+                    <input
+                      value={newLabel}
+                      onChange={(e) => setNewLabel(e.target.value)}
+                      placeholder="+ Thêm nhãn…"
+                      className="w-28 text-xs px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                    />
+                  </form>
+                )}
+              </div>
+            </div>
+
+            <TaskLinksSection
+              outgoingLinks={outgoingLinks}
+              incomingLinks={incomingLinks}
+              linkableTasks={linkableTasks}
+              canEdit={canEdit}
+              onAddLink={handleAddLink}
+              onDeleteLink={handleDeleteLink}
+            />
+
+            <TaskAttachmentsSection
+              attachments={attachments}
+              currentUserId={currentUserId}
+              isAdmin={isAdmin}
+              canEdit={canEdit}
+              uploading={uploading}
+              onUploadFile={handleUploadFile}
+              onDeleteAttachment={handleDeleteAttachment}
+            />
+
+            <TaskSubtasksSection
+              subtasks={subtasks}
+              canEdit={canEdit}
+              onToggleSubtask={handleToggleSubtask}
+              onAddSubtask={handleAddSubtask}
+              onDeleteSubtask={handleDeleteSubtask}
+            />
+
+            <TaskCommentsSection
+              comments={comments}
+              members={members}
+              currentUserId={currentUserId}
+              isAdmin={isAdmin}
+              canEdit={canEdit}
+              onAddComment={handleAddComment}
+              onEditComment={handleEditComment}
+              onDeleteComment={handleDeleteComment}
+            />
+          </div>
+
+          {/* Cột phải: Thuộc tính chuẩn Jira & Activity Log */}
+          <div className="space-y-4 md:border-l md:border-zinc-800 md:pl-5">
+            <div className="grid grid-cols-2 md:grid-cols-1 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                  Loại Issue
+                </label>
+                <select
+                  disabled={!canEdit}
+                  value={type}
+                  onChange={(e) => {
+                    const val = e.target.value as IssueTypeValue;
+                    setType(val);
+                    handleSaveMain({ type: val });
+                  }}
+                  className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                >
+                  {(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => (
+                    <option key={k} value={k}>
+                      {ISSUE_TYPE_META[k].label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                  Trạng thái
+                </label>
+                <select
+                  disabled={!canEdit}
+                  value={status}
+                  onChange={(e) => {
+                    const val = e.target.value as TaskStatusType;
+                    setStatus(val);
+                    handleSaveMain({ status: val });
+                  }}
+                  className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                >
+                  {STATUS_COLUMNS.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                  Độ ưu tiên
+                </label>
+                <select
+                  disabled={!canEdit}
+                  value={priority}
+                  onChange={(e) => {
+                    const val = e.target.value as TaskPriorityType;
+                    setPriority(val);
+                    handleSaveMain({ priority: val });
+                  }}
+                  className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                >
+                  {(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((key) => (
+                    <option key={key} value={key}>
+                      {PRIORITY_META[key].label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                  Story Points
+                </label>
+                <select
+                  disabled={!canEdit}
+                  value={storyPoints}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setStoryPoints(val);
+                    handleSaveMain({ storyPoints: val ? Number(val) : null });
+                  }}
+                  className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                >
+                  <option value="">Chưa ước lượng</option>
+                  {STORY_POINTS_OPTIONS.map((pt) => (
+                    <option key={pt} value={pt}>
+                      {pt} điểm
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {type !== "EPIC" && (
+                <>
+                  <div>
+                    <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                      Sprint
+                    </label>
+                    <select
+                      disabled={!canEdit}
+                      value={sprintId}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSprintId(val);
+                        handleSaveMain({ sprintId: val || null });
+                      }}
+                      className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                    >
+                      <option value="">Backlog</option>
+                      {sprints.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                      Thuộc Epic
+                    </label>
+                    <select
+                      disabled={!canEdit}
+                      value={epicId}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEpicId(val);
+                        handleSaveMain({ epicId: val || null });
+                      }}
+                      className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                    >
+                      <option value="">Không thuộc Epic</option>
+                      {epics.map((ep) => (
+                        <option key={ep.id} value={ep.id}>
+                          {ep.code} — {ep.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label
+                  htmlFor="detail-assignee"
+                  className="block text-[11px] font-medium text-zinc-400 mb-1"
+                >
+                  Người phụ trách
+                </label>
+                <select
+                  id="detail-assignee"
+                  disabled={!canEdit}
+                  value={assigneeId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setAssigneeId(val);
+                    handleSaveMain({ assigneeId: val || null });
+                  }}
+                  className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                >
+                  <option value="">Chưa giao</option>
+                  {members.map((m) => (
+                    <option key={m.user.id} value={m.user.id}>
+                      {m.user.name} ({m.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="detail-due-date"
+                  className="block text-[11px] font-medium text-zinc-400 mb-1"
+                >
+                  Hạn chót
+                </label>
+                <input
+                  id="detail-due-date"
+                  type="date"
+                  disabled={!canEdit}
+                  value={dueDate}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setDueDate(val);
+                    handleSaveMain({ dueDate: val || null });
+                  }}
+                  className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                />
+              </div>
+            </div>
+
+            {/* Nhật ký hoạt động */}
+            <div className="pt-4 border-t border-zinc-800 space-y-2">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+                Lịch sử hoạt động
+              </h4>
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                {activities.map((act) => (
+                  <div key={act.id} className="text-[11px] text-zinc-400 leading-snug">
+                    <span className="text-zinc-200 font-medium">{act.actor.name}:</span>{" "}
+                    {act.detail}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

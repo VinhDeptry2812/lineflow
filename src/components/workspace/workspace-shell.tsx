@@ -1,0 +1,765 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import { Menu, Plus, Settings, Sparkles } from "lucide-react";
+import {
+  IssueTypeValue,
+  SprintItem,
+  TaskItem,
+  TaskPriorityType,
+  TaskStatusType,
+  WorkspaceItem,
+} from "@/types/app";
+import { KanbanBoard } from "@/components/board/kanban-board";
+import { ListView } from "@/components/board/list-view";
+import { NotificationBell } from "@/components/workspace/notification-bell";
+import { WorkspaceSidebar } from "@/components/workspace/workspace-sidebar";
+import {
+  ActiveTab,
+  WorkspaceFilterBar,
+} from "@/components/workspace/workspace-filter-bar";
+import { useToast } from "@/components/ui/toast";
+import { isTaskOverdue } from "@/lib/utils";
+
+gsap.registerPlugin(useGSAP);
+
+// Tải lười (code splitting) cho các góc nhìn nặng (Recharts, Backlog) và toàn bộ Modal
+const BacklogSprintsView = dynamic(
+  () =>
+    import("@/components/board/backlog-sprints-view").then(
+      (m) => m.BacklogSprintsView
+    ),
+  { ssr: false }
+);
+const AnalyticsView = dynamic(
+  () =>
+    import("@/components/analytics/analytics-view").then((m) => m.AnalyticsView),
+  { ssr: false }
+);
+const ActivityView = dynamic(
+  () =>
+    import("@/components/analytics/activity-view").then((m) => m.ActivityView),
+  { ssr: false }
+);
+const TaskDetailModal = dynamic(
+  () =>
+    import("@/components/task/task-detail-modal").then((m) => m.TaskDetailModal),
+  { ssr: false }
+);
+const CreateTaskModal = dynamic(
+  () =>
+    import("@/components/task/create-task-modal").then((m) => m.CreateTaskModal),
+  { ssr: false }
+);
+const AiTaskGeneratorModal = dynamic(
+  () =>
+    import("@/components/ai/ai-task-generator-modal").then(
+      (m) => m.AiTaskGeneratorModal
+    ),
+  { ssr: false }
+);
+const CommandPalette = dynamic(
+  () => import("@/components/command-palette").then((m) => m.CommandPalette),
+  { ssr: false }
+);
+const MembersModal = dynamic(
+  () =>
+    import("@/components/workspace/members-modal").then((m) => m.MembersModal),
+  { ssr: false }
+);
+const ProfileModal = dynamic(
+  () =>
+    import("@/components/workspace/profile-modal").then((m) => m.ProfileModal),
+  { ssr: false }
+);
+const ProjectSettingsModal = dynamic(
+  () =>
+    import("@/components/workspace/project-settings-modal").then(
+      (m) => m.ProjectSettingsModal
+    ),
+  { ssr: false }
+);
+
+const VALID_TABS: ActiveTab[] = [
+  "kanban",
+  "backlog",
+  "list",
+  "mytasks",
+  "analytics",
+  "activity",
+];
+
+// Đọc tham số từ URL query string an toàn cho cả SSR và Client
+function readUrlParam(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get(key);
+}
+
+interface WorkspaceShellProps {
+  user: {
+    id: string;
+    name?: string | null;
+    email?: string | null;
+    image?: string | null;
+  };
+  initialWorkspaces: WorkspaceItem[];
+}
+
+export function WorkspaceShell({
+  user,
+  initialWorkspaces,
+}: WorkspaceShellProps) {
+  const { showToast } = useToast();
+  const mainContainerRef = useRef<HTMLDivElement>(null);
+  const [currentUser, setCurrentUser] = useState(user);
+  const [workspaces, setWorkspaces] = useState<WorkspaceItem[]>(initialWorkspaces);
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>(
+    initialWorkspaces[0]?.id ?? ""
+  );
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(
+    () => readUrlParam("project") || initialWorkspaces[0]?.projects[0]?.id || ""
+  );
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [sprints, setSprints] = useState<SprintItem[]>([]);
+  const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+    const tabParam = readUrlParam("tab") as ActiveTab | null;
+    return tabParam && VALID_TABS.includes(tabParam) ? tabParam : "kanban";
+  });
+  const [searchQuery, setSearchQuery] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState<string>(
+    () => readUrlParam("priority") || "ALL"
+  );
+  const [typeFilter, setTypeFilter] = useState<string>("ALL");
+  const [epicFilter, setEpicFilter] = useState<string>("ALL");
+  const [assigneeFilter, setAssigneeFilter] = useState<string>(
+    () => readUrlParam("assignee") || "ALL"
+  );
+  const [statusFilter, setStatusFilter] = useState<string>(
+    () => readUrlParam("status") || "ALL"
+  );
+  const [overdueOnly, setOverdueOnly] = useState<boolean>(
+    () => readUrlParam("overdue") === "1"
+  );
+  const [showAllBoardTasks, setShowAllBoardTasks] = useState(false);
+
+  const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createDefaultStatus, setCreateDefaultStatus] =
+    useState<TaskStatusType>("TODO");
+  const [createDefaultSprintId, setCreateDefaultSprintId] = useState<string | null>(null);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [membersModalOpen, setMembersModalOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Đồng bộ URL query params khi người dùng chuyển dự án, tab hoặc bộ lọc
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (selectedProjectId) params.set("project", selectedProjectId);
+    params.set("tab", activeTab);
+    if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
+    else params.delete("priority");
+    if (assigneeFilter !== "ALL") params.set("assignee", assigneeFilter);
+    else params.delete("assignee");
+    if (statusFilter !== "ALL") params.set("status", statusFilter);
+    else params.delete("status");
+    if (overdueOnly) params.set("overdue", "1");
+    else params.delete("overdue");
+
+    const nextQuery = params.toString();
+    const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}`;
+    window.history.replaceState(null, "", nextUrl);
+  }, [
+    selectedProjectId,
+    activeTab,
+    priorityFilter,
+    assigneeFilter,
+    statusFilter,
+    overdueOnly,
+  ]);
+
+  const currentWorkspace = useMemo(
+    () => workspaces.find((w) => w.id === selectedWorkspaceId) ?? workspaces[0],
+    [workspaces, selectedWorkspaceId]
+  );
+
+  const currentProject = useMemo(
+    () =>
+      currentWorkspace?.projects.find((p) => p.id === selectedProjectId) ??
+      currentWorkspace?.projects[0],
+    [currentWorkspace, selectedProjectId]
+  );
+
+  const loadingTasks = Boolean(currentProject?.id) && loadedProjectId !== currentProject?.id;
+
+  const canEdit =
+    currentWorkspace?.currentUserRole === "ADMIN" ||
+    currentWorkspace?.currentUserRole === "MEMBER";
+
+  const fetchTasks = useCallback(async (projectId: string) => {
+    if (!projectId) return;
+    try {
+      const [tasksRes, sprintsRes] = await Promise.all([
+        fetch(`/api/tasks?projectId=${projectId}`),
+        fetch(`/api/sprints?projectId=${projectId}`),
+      ]);
+      const [tasksData, sprintsData] = await Promise.all([
+        tasksRes.json(),
+        sprintsRes.json(),
+      ]);
+      if (tasksData.tasks) setTasks(tasksData.tasks);
+      if (sprintsData.sprints) setSprints(sprintsData.sprints);
+    } finally {
+      setLoadedProjectId(projectId);
+    }
+  }, []);
+
+  // Tải danh sách công việc và Sprint mỗi khi chuyển dự án
+  useEffect(() => {
+    const projectId = currentProject?.id;
+    if (!projectId) return;
+    let cancelled = false;
+
+    async function loadProjectData() {
+      try {
+        const [tasksRes, sprintsRes] = await Promise.all([
+          fetch(`/api/tasks?projectId=${projectId}`),
+          fetch(`/api/sprints?projectId=${projectId}`),
+        ]);
+        const [tasksData, sprintsData] = await Promise.all([
+          tasksRes.json(),
+          sprintsRes.json(),
+        ]);
+        if (cancelled) return;
+        if (tasksData.tasks) setTasks(tasksData.tasks);
+        if (sprintsData.sprints) setSprints(sprintsData.sprints);
+      } finally {
+        if (!cancelled) setLoadedProjectId(projectId ?? null);
+      }
+    }
+
+    void loadProjectData();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentProject?.id]);
+
+  const activeSprint = useMemo(
+    () => sprints.find((s) => s.status === "ACTIVE") ?? null,
+    [sprints]
+  );
+
+  const epics = useMemo(
+    () => tasks.filter((t) => t.type === "EPIC"),
+    [tasks]
+  );
+
+  const filteredTasks = useMemo(() => {
+    return tasks.filter((t) => {
+      const matchQuery =
+        !searchQuery.trim() ||
+        t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.code.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchPriority =
+        priorityFilter === "ALL" || t.priority === (priorityFilter as TaskPriorityType);
+      const matchType =
+        typeFilter === "ALL" || (t.type ?? "TASK") === (typeFilter as IssueTypeValue);
+      const matchEpic = epicFilter === "ALL" || t.epicId === epicFilter;
+      const matchAssignee =
+        activeTab === "mytasks"
+          ? t.assigneeId === currentUser.id
+          : assigneeFilter === "ALL" ||
+            (assigneeFilter === "UNASSIGNED"
+              ? !t.assigneeId
+              : t.assigneeId === assigneeFilter);
+      const matchStatus =
+        statusFilter === "ALL" || t.status === (statusFilter as TaskStatusType);
+      const matchOverdue = !overdueOnly || isTaskOverdue(t.dueDate, t.status);
+
+      // Trên Kanban Board: mặc định tập trung vào Active Sprint (nếu có) trừ khi bật Xem tất cả
+      const matchSprintOnBoard =
+        activeTab !== "kanban" ||
+        showAllBoardTasks ||
+        !activeSprint ||
+        t.sprintId === activeSprint.id;
+
+      return (
+        matchQuery &&
+        matchPriority &&
+        matchType &&
+        matchEpic &&
+        matchAssignee &&
+        matchStatus &&
+        matchOverdue &&
+        matchSprintOnBoard
+      );
+    });
+  }, [
+    tasks,
+    searchQuery,
+    priorityFilter,
+    typeFilter,
+    epicFilter,
+    assigneeFilter,
+    statusFilter,
+    overdueOnly,
+    activeTab,
+    currentUser.id,
+    showAllBoardTasks,
+    activeSprint,
+  ]);
+
+  async function refreshWorkspaces(deletedProjectId?: string) {
+    const wsRes = await fetch("/api/workspaces");
+    const wsData = await wsRes.json();
+    if (wsData.workspaces) {
+      setWorkspaces(wsData.workspaces);
+      if (deletedProjectId && selectedProjectId === deletedProjectId) {
+        const ws = wsData.workspaces.find(
+          (w: WorkspaceItem) => w.id === selectedWorkspaceId
+        );
+        if (ws?.projects[0]) setSelectedProjectId(ws.projects[0].id);
+      }
+    }
+  }
+
+  async function handleCreateWorkspace(name: string) {
+    const res = await fetch("/api/workspaces", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "workspace", workspaceName: name }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error ?? "Không thể tạo Workspace mới", "error");
+      return false;
+    }
+    await refreshWorkspaces();
+    if (data.workspace) {
+      setSelectedWorkspaceId(data.workspace.id);
+      if (data.workspace.projects?.[0]) {
+        setSelectedProjectId(data.workspace.projects[0].id);
+      }
+      showToast(`Đã tạo Workspace ${data.workspace.name}`, "success");
+    }
+    return true;
+  }
+
+  async function handleCreateProject(name: string, key: string) {
+    if (!currentWorkspace) return false;
+    const res = await fetch("/api/workspaces", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        workspaceId: currentWorkspace.id,
+        name,
+        key,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error ?? "Không thể tạo dự án mới", "error");
+      return false;
+    }
+    if (data.project) {
+      await refreshWorkspaces();
+      setSelectedProjectId(data.project.id);
+      showToast(`Đã tạo dự án ${data.project.name}`, "success");
+    }
+    return true;
+  }
+
+  async function handleReorderTasks(
+    updates: Array<{ id: string; status: TaskStatusType; position: number }>
+  ) {
+    if (!canEdit || !currentProject) return;
+    const updateMap = new Map(updates.map((u) => [u.id, u]));
+    // Optimistic UI: cập nhật ngay thứ tự & trạng thái trên Board
+    setTasks((prev) => {
+      const next = prev.map((t) => {
+        const hit = updateMap.get(t.id);
+        return hit ? { ...t, status: hit.status, position: hit.position } : t;
+      });
+      return next.sort((a, b) => a.position - b.position);
+    });
+
+    const res = await fetch("/api/tasks/reorder", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectId: currentProject.id, items: updates }),
+    });
+    if (!res.ok) {
+      showToast("Không thể lưu thứ tự công việc", "error");
+    }
+    await fetchTasks(currentProject.id);
+  }
+
+  async function handleMoveTask(taskId: string, newStatus: TaskStatusType) {
+    if (!canEdit) return;
+    setTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
+    );
+    const res = await fetch(`/api/tasks/${taskId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: newStatus }),
+    });
+    if (!res.ok) {
+      showToast("Không thể cập nhật trạng thái công việc", "error");
+    } else {
+      showToast("Đã cập nhật trạng thái công việc", "success");
+    }
+    if (currentProject?.id) {
+      await fetchTasks(currentProject.id);
+    }
+  }
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
+
+  // Hiệu ứng GSAP chuyển cảnh mượt mà khi đổi tab hoặc đổi dự án
+  useGSAP(
+    () => {
+      if (loadingTasks) return;
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.from(".gsap-stage", {
+          y: 10,
+          autoAlpha: 0,
+          duration: 0.32,
+          ease: "power2.out",
+          clearProps: "transform,opacity,visibility",
+        });
+      });
+    },
+    { scope: mainContainerRef, dependencies: [activeTab, selectedProjectId, loadingTasks] }
+  );
+
+  function handleToggleTheme() {
+    document.documentElement.classList.toggle("dark");
+  }
+
+  return (
+    <div className="min-h-screen flex bg-biolum-canvas text-slate-900 dark:text-emerald-50 relative">
+      {/* Vầng sáng cực quang Bio-Luminescent dịu ở đỉnh màn hình */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -top-24 left-1/2 -translate-x-1/2 w-[720px] h-44 rounded-full bg-gradient-to-r from-teal-500/15 via-emerald-500/10 to-cyan-500/15 blur-3xl z-0"
+      />
+
+      <WorkspaceSidebar
+        mobileMenuOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        workspaces={workspaces}
+        currentWorkspace={currentWorkspace}
+        currentProject={currentProject}
+        currentUser={currentUser}
+        canEdit={canEdit}
+        onSelectWorkspace={(wsId) => {
+          const ws = workspaces.find((w) => w.id === wsId);
+          setSelectedWorkspaceId(wsId);
+          if (ws?.projects[0]) setSelectedProjectId(ws.projects[0].id);
+        }}
+        onSelectProject={(pid) => setSelectedProjectId(pid)}
+        onCreateWorkspace={handleCreateWorkspace}
+        onCreateProject={handleCreateProject}
+        onOpenCommandPalette={() => setCommandOpen(true)}
+        onOpenMembers={() => setMembersModalOpen(true)}
+        onOpenProfile={() => setProfileModalOpen(true)}
+        onToggleTheme={handleToggleTheme}
+      />
+
+      {/* Khu vực nội dung chính */}
+      <div className="flex-1 flex flex-col min-w-0 relative z-10">
+        {/* Topbar vật liệu mờ */}
+        <header className="h-14 border-b border-teal-900/10 dark:border-teal-500/15 bg-white/75 dark:bg-[#050b0a]/75 glass-surface backdrop-blur-xl backdrop-saturate-150 px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              aria-label="Mở thanh điều hướng"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-1.5 rounded-lg border border-teal-500/20 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60"
+            >
+              <Menu className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <div className="min-w-0 flex items-center gap-2">
+              {currentProject && (
+                <span className="hidden sm:inline-flex font-mono text-[11px] px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/20">
+                  {currentProject.key}
+                </span>
+              )}
+              <h1 className="text-sm font-semibold tracking-[-0.01em] truncate">
+                {currentProject?.name ?? "Chưa chọn dự án"}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <NotificationBell
+              onSelectTaskById={(taskId, projectId) => {
+                if (projectId && projectId !== currentProject?.id) {
+                  setSelectedProjectId(projectId);
+                }
+                const found = tasks.find((t) => t.id === taskId);
+                if (found) {
+                  setSelectedTask(found);
+                } else {
+                  fetch(`/api/tasks/${taskId}`)
+                    .then((r) => r.json())
+                    .then((d) => {
+                      if (d.task) setSelectedTask(d.task);
+                    })
+                    .catch(() => {});
+                }
+              }}
+            />
+            <button
+              type="button"
+              aria-label="Cài đặt Workspace và Dự án"
+              onClick={() => setSettingsModalOpen(true)}
+              title="Cài đặt Dự án"
+              className="p-1.5 rounded-lg border border-teal-900/15 dark:border-teal-500/20 text-slate-500 dark:text-teal-200/70 hover:text-teal-600 dark:hover:text-teal-300 hover:bg-teal-500/10 tactile-press cursor-pointer"
+            >
+              <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            {canEdit ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setAiModalOpen(true)}
+                  className="px-3 py-1.5 rounded-lg bg-teal-500/15 border border-teal-500/30 text-teal-700 dark:text-teal-300 hover:bg-teal-500/25 text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">AI Chia nhỏ Task</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateDefaultStatus("TODO");
+                    setCreateModalOpen(true);
+                  }}
+                  className="px-3 py-1.5 rounded-lg btn-biolum-gradient text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Tạo Task</span>
+                </button>
+              </>
+            ) : (
+              <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                Chế độ chỉ xem (Viewer)
+              </span>
+            )}
+          </div>
+        </header>
+
+        <WorkspaceFilterBar
+          activeTab={activeTab}
+          onChangeTab={setActiveTab}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          priorityFilter={priorityFilter}
+          onPriorityFilterChange={setPriorityFilter}
+          assigneeFilter={assigneeFilter}
+          onAssigneeFilterChange={setAssigneeFilter}
+          typeFilter={typeFilter}
+          onTypeFilterChange={setTypeFilter}
+          epicFilter={epicFilter}
+          onEpicFilterChange={setEpicFilter}
+          overdueOnly={overdueOnly}
+          onToggleOverdue={() => setOverdueOnly((v) => !v)}
+          activeSprint={activeSprint}
+          showAllBoardTasks={showAllBoardTasks}
+          onToggleShowAllBoardTasks={() => setShowAllBoardTasks((v) => !v)}
+          members={currentWorkspace?.members ?? []}
+          epics={epics}
+        />
+
+        {/* Nội dung chính */}
+        <main ref={mainContainerRef} className="flex-1 p-4 lg:p-6 overflow-y-auto">
+          {loadingTasks ? (
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              {[1, 2, 3, 4].map((i) => (
+                <div
+                  key={i}
+                  className="h-64 rounded-2xl bg-teal-500/10 animate-pulse"
+                />
+              ))}
+            </div>
+          ) : activeTab === "kanban" ? (
+            <div className="gsap-stage">
+              <KanbanBoard
+                tasks={filteredTasks}
+                canEdit={canEdit}
+                onSelectTask={(t) => setSelectedTask(t)}
+                onReorderTasks={handleReorderTasks}
+                onQuickCreate={(status) => {
+                  setCreateDefaultStatus(status);
+                  setCreateDefaultSprintId(activeSprint?.id ?? null);
+                  setCreateModalOpen(true);
+                }}
+              />
+            </div>
+          ) : activeTab === "backlog" && currentProject ? (
+            <div className="gsap-stage">
+              <BacklogSprintsView
+                projectId={currentProject.id}
+                sprints={sprints}
+                tasks={tasks}
+                canEdit={canEdit}
+                onSelectTask={(t) => setSelectedTask(t)}
+                onRefresh={() => fetchTasks(currentProject.id)}
+                onQuickCreateInSprint={(sprintId) => {
+                  setCreateDefaultStatus(sprintId ? "TODO" : "BACKLOG");
+                  setCreateDefaultSprintId(sprintId);
+                  setCreateModalOpen(true);
+                }}
+              />
+            </div>
+          ) : activeTab === "list" || activeTab === "mytasks" ? (
+            <div className="gsap-stage">
+              <ListView
+                tasks={filteredTasks}
+                projectKey={currentProject?.key}
+                canEdit={canEdit}
+                onSelectTask={(t) => setSelectedTask(t)}
+                onMoveTask={handleMoveTask}
+              />
+            </div>
+          ) : activeTab === "activity" && currentProject ? (
+            <div className="gsap-stage">
+              <ActivityView
+                projectId={currentProject.id}
+                onOpenTaskById={(taskId) => {
+                  const found = tasks.find((t) => t.id === taskId);
+                  if (found) setSelectedTask(found);
+                }}
+              />
+            </div>
+          ) : currentProject ? (
+            <div className="gsap-stage">
+              <AnalyticsView
+                projectId={currentProject.id}
+                tasks={tasks}
+                sprints={sprints}
+                members={currentWorkspace?.members ?? []}
+              />
+            </div>
+          ) : null}
+        </main>
+      </div>
+
+      {/* Các hộp thoại Modal & Command Palette (chỉ mount khi mở để tối ưu bộ nhớ) */}
+      {selectedTask && (
+        <TaskDetailModal
+          task={selectedTask}
+          allTasks={tasks}
+          sprints={sprints}
+          members={currentWorkspace?.members ?? []}
+          currentUserId={currentUser.id}
+          isAdmin={currentWorkspace?.currentUserRole === "ADMIN"}
+          canEdit={canEdit}
+          onClose={() => setSelectedTask(null)}
+          onUpdated={async () => {
+            if (currentProject?.id) await fetchTasks(currentProject.id);
+          }}
+        />
+      )}
+
+      {currentProject && createModalOpen && (
+        <CreateTaskModal
+          open={createModalOpen}
+          defaultStatus={createDefaultStatus}
+          defaultSprintId={createDefaultSprintId}
+          projectId={currentProject.id}
+          members={currentWorkspace?.members ?? []}
+          sprints={sprints}
+          epics={epics}
+          onClose={() => setCreateModalOpen(false)}
+          onCreated={async () => {
+            await fetchTasks(currentProject.id);
+          }}
+        />
+      )}
+
+      {currentProject && aiModalOpen && (
+        <AiTaskGeneratorModal
+          open={aiModalOpen}
+          projectId={currentProject.id}
+          projectName={currentProject.name}
+          onClose={() => setAiModalOpen(false)}
+          onCreated={async () => {
+            await fetchTasks(currentProject.id);
+          }}
+        />
+      )}
+
+      <CommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        projects={currentWorkspace?.projects ?? []}
+        tasks={tasks}
+        canEdit={canEdit}
+        onSelectProject={(pid) => setSelectedProjectId(pid)}
+        onSelectTask={(t) => setSelectedTask(t)}
+        onOpenCreateTask={() => setCreateModalOpen(true)}
+        onOpenAiModal={() => setAiModalOpen(true)}
+        onToggleTheme={handleToggleTheme}
+      />
+
+      {currentWorkspace && membersModalOpen && (
+        <MembersModal
+          open={membersModalOpen}
+          workspaceId={currentWorkspace.id}
+          workspaceName={currentWorkspace.name}
+          currentUserId={currentUser.id}
+          isAdmin={currentWorkspace.currentUserRole === "ADMIN"}
+          members={currentWorkspace.members}
+          onClose={() => setMembersModalOpen(false)}
+          onUpdated={refreshWorkspaces}
+        />
+      )}
+
+      {currentWorkspace && settingsModalOpen && (
+        <ProjectSettingsModal
+          open={settingsModalOpen}
+          workspace={currentWorkspace}
+          project={currentProject}
+          isAdmin={currentWorkspace.currentUserRole === "ADMIN"}
+          canEdit={canEdit}
+          onClose={() => setSettingsModalOpen(false)}
+          onUpdated={refreshWorkspaces}
+        />
+      )}
+
+      {profileModalOpen && (
+        <ProfileModal
+          open={profileModalOpen}
+          user={currentUser}
+          onClose={() => setProfileModalOpen(false)}
+          onUpdated={(updated) => {
+            setCurrentUser((prev) => ({
+              ...prev,
+              name: updated.name,
+              image: updated.avatarUrl,
+            }));
+          }}
+        />
+      )}
+    </div>
+  );
+}

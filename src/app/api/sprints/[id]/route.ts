@@ -1,0 +1,144 @@
+import { NextResponse } from "next/server";
+import { SprintStatus, TaskStatus } from "@prisma/client";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
+
+// Cập nhật Sprint: chỉnh sửa thông tin, Bắt đầu (ACTIVE), hoặc Hoàn thành (COMPLETED)
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    }
+
+    const { id } = await context.params;
+    const existing = await prisma.sprint.findUnique({
+      where: { id },
+      include: { project: { select: { workspaceId: true } } },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Không tìm thấy Sprint" }, { status: 404 });
+    }
+
+    const role = await getUserWorkspaceRole(session.user.id, existing.project.workspaceId);
+    if (!canEditTasks(role)) {
+      return NextResponse.json(
+        { error: "Vai trò Viewer không thể chỉnh sửa Sprint" },
+        { status: 403 }
+      );
+    }
+
+    const body = (await request.json()) as {
+      name?: string;
+      goal?: string | null;
+      status?: SprintStatus;
+      startDate?: string | null;
+      endDate?: string | null;
+      moveIncompleteToSprintId?: string | null; // null = đưa về Backlog
+    };
+
+    // Nếu chuyển sang ACTIVE: kiểm tra không có Sprint nào khác đang ACTIVE trong cùng dự án
+    if (body.status === SprintStatus.ACTIVE && existing.status !== SprintStatus.ACTIVE) {
+      const otherActive = await prisma.sprint.findFirst({
+        where: {
+          projectId: existing.projectId,
+          status: SprintStatus.ACTIVE,
+          id: { not: id },
+        },
+      });
+      if (otherActive) {
+        return NextResponse.json(
+          { error: `Đang có "${otherActive.name}" hoạt động. Hãy hoàn thành trước khi bắt đầu Sprint mới.` },
+          { status: 409 }
+        );
+      }
+    }
+
+    // Nếu hoàn thành Sprint: chuyển các task chưa DONE sang Sprint kế tiếp hoặc Backlog trong transaction
+    const updated = await prisma.$transaction(async (tx) => {
+      if (body.status === SprintStatus.COMPLETED && existing.status !== SprintStatus.COMPLETED) {
+        await tx.task.updateMany({
+          where: {
+            sprintId: id,
+            status: { not: TaskStatus.DONE },
+          },
+          data: {
+            sprintId: body.moveIncompleteToSprintId ?? null,
+          },
+        });
+      }
+
+      return tx.sprint.update({
+        where: { id },
+        data: {
+          name: body.name !== undefined ? body.name.trim() : undefined,
+          goal: body.goal !== undefined ? body.goal?.trim() || null : undefined,
+          status: body.status,
+          startDate:
+            body.startDate !== undefined
+              ? body.startDate
+                ? new Date(body.startDate)
+                : null
+              : body.status === SprintStatus.ACTIVE && !existing.startDate
+                ? new Date()
+                : undefined,
+          endDate:
+            body.endDate !== undefined
+              ? body.endDate
+                ? new Date(body.endDate)
+                : null
+              : body.status === SprintStatus.ACTIVE && !existing.endDate
+                ? new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
+                : undefined,
+        },
+      });
+    });
+
+    return NextResponse.json({ sprint: updated });
+  } catch (error) {
+    console.error("Lỗi cập nhật Sprint:", error);
+    return NextResponse.json({ error: "Không thể cập nhật Sprint" }, { status: 500 });
+  }
+}
+
+// Xóa Sprint (đưa các task bên trong về Backlog)
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    }
+
+    const { id } = await context.params;
+    const existing = await prisma.sprint.findUnique({
+      where: { id },
+      include: { project: { select: { workspaceId: true } } },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Không tìm thấy Sprint" }, { status: 404 });
+    }
+
+    const role = await getUserWorkspaceRole(session.user.id, existing.project.workspaceId);
+    if (!canEditTasks(role)) {
+      return NextResponse.json(
+        { error: "Vai trò Viewer không thể xóa Sprint" },
+        { status: 403 }
+      );
+    }
+
+    await prisma.sprint.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Lỗi xóa Sprint:", error);
+    return NextResponse.json({ error: "Không thể xóa Sprint" }, { status: 500 });
+  }
+}

@@ -1,0 +1,399 @@
+"use client";
+
+import { useState } from "react";
+import {
+  DndContext,
+  DragEndEvent,
+  DragOverlay,
+  DragStartEvent,
+  PointerSensor,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { AlertTriangle, Calendar, CheckSquare, MessageSquare, Paperclip, Plus } from "lucide-react";
+import {
+  ISSUE_TYPE_META,
+  PRIORITY_META,
+  STATUS_COLUMNS,
+  TaskItem,
+  TaskStatusType,
+} from "@/types/app";
+import { cn, formatDateShort, isTaskOverdue } from "@/lib/utils";
+
+interface KanbanBoardProps {
+  tasks: TaskItem[];
+  canEdit: boolean;
+  onSelectTask: (task: TaskItem) => void;
+  onReorderTasks: (
+    updates: Array<{ id: string; status: TaskStatusType; position: number }>
+  ) => Promise<void>;
+  onQuickCreate: (status: TaskStatusType) => void;
+}
+
+// Thẻ công việc có thể kéo-thả
+function SortableTaskCard({
+  task,
+  canEdit,
+  onSelect,
+}: {
+  task: TaskItem;
+  canEdit: boolean;
+  onSelect: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({
+      id: task.id,
+      disabled: !canEdit,
+      data: { task },
+    });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  const completedSubtasks = task.subtasks.filter((s) => s.completed).length;
+  const overdue = isTaskOverdue(task.dueDate, task.status);
+  const typeMeta = ISSUE_TYPE_META[task.type ?? "TASK"];
+  const isBlocked =
+    (task.incomingLinks ?? []).some(
+      (l) => l.type === "BLOCKS" && l.sourceTask?.status !== "DONE"
+    ) ||
+    (task.outgoingLinks ?? []).some(
+      (l) => l.type === "IS_BLOCKED_BY" && l.targetTask?.status !== "DONE"
+    );
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      role="button"
+      tabIndex={0}
+      onClick={onSelect}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+      className={cn(
+        "group rounded-xl border border-teal-900/10 dark:border-teal-500/20 bg-white/95 dark:bg-[#0d1d19]/90 p-3.5 shadow-sm hover:border-teal-400/60 hover:shadow-md tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/60 select-none",
+        canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+        isDragging && "opacity-35"
+      )}
+    >
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span
+            className={cn(
+              "text-[9px] font-semibold px-1.5 py-0.5 rounded border",
+              typeMeta.badgeClass
+            )}
+          >
+            {typeMeta.shortLabel}
+          </span>
+          <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+            {task.code}
+          </span>
+          {isBlocked && (
+            <span
+              title="Công việc đang bị chặn bởi task khác chưa hoàn thành"
+              className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30"
+            >
+              <AlertTriangle className="w-2.5 h-2.5" aria-hidden="true" />
+              Chặn
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          {task.storyPoints !== null && task.storyPoints !== undefined && (
+            <span
+              title="Story Points"
+              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-teal-500/15 text-teal-400 border border-teal-500/25 tabular-nums"
+            >
+              {task.storyPoints}p
+            </span>
+          )}
+          <span
+            className={cn(
+              "text-[10px] font-medium px-2 py-0.5 rounded-full border",
+              PRIORITY_META[task.priority].badgeClass
+            )}
+          >
+            {PRIORITY_META[task.priority].label}
+          </span>
+        </div>
+      </div>
+
+      <h4 className="text-sm font-medium text-zinc-900 dark:text-zinc-100 leading-snug line-clamp-2 mb-2 text-pretty">
+        {task.title}
+      </h4>
+
+      {(task.epic || task.labels.length > 0) && (
+        <div className="flex flex-wrap gap-1 mb-3">
+          {task.epic && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 border border-violet-500/25 truncate max-w-[120px]">
+              {task.epic.code}
+            </span>
+          )}
+          {task.labels.slice(0, 3).map((label) => (
+            <span
+              key={label}
+              className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
+            >
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="flex items-center justify-between pt-2 border-t border-zinc-100 dark:border-zinc-800/70 text-xs text-zinc-500">
+        <div className="flex items-center gap-3 tabular-nums">
+          {task.subtasks.length > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <CheckSquare className="w-3.5 h-3.5" aria-hidden="true" />
+              {completedSubtasks}/{task.subtasks.length}
+            </span>
+          )}
+          {(task._count?.comments ?? 0) > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+              {task._count?.comments}
+            </span>
+          )}
+          {(task._count?.attachments ?? 0) > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
+              {task._count?.attachments}
+            </span>
+          )}
+          {task.dueDate && (
+            <span
+              title={overdue ? "Đã quá hạn" : "Hạn chót"}
+              className={cn(
+                "inline-flex items-center gap-1 px-1.5 py-0.5 rounded",
+                overdue
+                  ? "bg-rose-500/15 text-rose-400 font-medium"
+                  : "text-zinc-500"
+              )}
+            >
+              <Calendar className="w-3 h-3" aria-hidden="true" />
+              {formatDateShort(task.dueDate)}
+            </span>
+          )}
+        </div>
+
+        {task.assignee ? (
+          <div className="flex items-center gap-1.5" title={task.assignee.name}>
+            <img
+              src={
+                task.assignee.avatarUrl ??
+                `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+                  task.assignee.name
+                )}`
+              }
+              alt={task.assignee.name}
+              width={20}
+              height={20}
+              loading="lazy"
+              className="w-5 h-5 rounded-full bg-zinc-800"
+            />
+          </div>
+        ) : (
+          <span className="text-[11px] text-zinc-500/70">Chưa giao</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Cột trạng thái nhận thả thẻ
+function KanbanColumn({
+  column,
+  tasks,
+  canEdit,
+  onSelectTask,
+  onQuickCreate,
+}: {
+  column: (typeof STATUS_COLUMNS)[number];
+  tasks: TaskItem[];
+  canEdit: boolean;
+  onSelectTask: (task: TaskItem) => void;
+  onQuickCreate: (status: TaskStatusType) => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: column.id,
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={cn(
+        "flex flex-col rounded-2xl border border-teal-900/10 dark:border-teal-500/15 bg-white/70 dark:bg-[#0a1814]/75 backdrop-blur-md p-3 min-h-[540px] w-72 shrink-0 lg:w-auto lg:flex-1 transition",
+        isOver && "border-teal-400/70 bg-teal-500/10"
+      )}
+    >
+      <div className="flex items-center justify-between px-1 mb-3">
+        <div className="flex items-center gap-2">
+          <span className={cn("w-2 h-2 rounded-full", column.dotColor)} aria-hidden="true" />
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+            {column.label}
+          </h3>
+          <span className="text-xs font-mono tabular-nums text-zinc-500 bg-zinc-200/70 dark:bg-zinc-800 px-1.5 py-0.5 rounded-md">
+            {tasks.length}
+          </span>
+        </div>
+        {canEdit && (
+          <button
+            type="button"
+            aria-label={`Thêm công việc vào cột ${column.label}`}
+            onClick={() => onQuickCreate(column.id)}
+            title="Thêm công việc vào cột này"
+            className="p-1 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+        <div className="flex flex-col gap-2.5 flex-1">
+          {tasks.map((task) => (
+            <SortableTaskCard
+              key={task.id}
+              task={task}
+              canEdit={canEdit}
+              onSelect={() => onSelectTask(task)}
+            />
+          ))}
+          {tasks.length === 0 && (
+            <div className="flex-1 flex items-center justify-center border border-dashed border-zinc-300 dark:border-zinc-800 rounded-xl text-xs text-zinc-500 p-4 text-center">
+              Chưa có công việc nào
+            </div>
+          )}
+        </div>
+      </SortableContext>
+    </div>
+  );
+}
+
+export function KanbanBoard({
+  tasks,
+  canEdit,
+  onSelectTask,
+  onReorderTasks,
+  onQuickCreate,
+}: KanbanBoardProps) {
+  const [activeTask, setActiveTask] = useState<TaskItem | null>(null);
+
+  // Cấu hình cảm biến để phân biệt click mở chi tiết và kéo-thả
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    })
+  );
+
+  function handleDragStart(event: DragStartEvent) {
+    const found = tasks.find((t) => t.id === event.active.id);
+    if (found) setActiveTask(found);
+  }
+
+  async function handleDragEnd(event: DragEndEvent) {
+    setActiveTask(null);
+    const { active, over } = event;
+    if (!over || !canEdit) return;
+
+    const taskId = String(active.id);
+    const overId = String(over.id);
+
+    // Xác định cột đích (thả trực tiếp vào cột hoặc thả lên 1 thẻ khác trong cột đó)
+    let targetStatus: TaskStatusType | undefined;
+    if (STATUS_COLUMNS.some((c) => c.id === overId)) {
+      targetStatus = overId as TaskStatusType;
+    } else {
+      const overTask = tasks.find((t) => t.id === overId);
+      targetStatus = overTask?.status;
+    }
+
+    const draggedTask = tasks.find((t) => t.id === taskId);
+    if (!draggedTask || !targetStatus) return;
+
+    // Kéo-thả sắp xếp thứ tự trong cùng một cột
+    if (draggedTask.status === targetStatus) {
+      if (taskId === overId) return;
+      const colTasks = tasks.filter((t) => t.status === targetStatus);
+      const oldIndex = colTasks.findIndex((t) => t.id === taskId);
+      const newIndex = colTasks.findIndex((t) => t.id === overId);
+      if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
+
+      const reordered = arrayMove(colTasks, oldIndex, newIndex);
+      await onReorderTasks(
+        reordered.map((t, idx) => ({
+          id: t.id,
+          status: targetStatus,
+          position: idx,
+        }))
+      );
+      return;
+    }
+
+    // Chuyển sang cột mới và cập nhật lại vị trí các thẻ trong cột đích
+    const targetTasks = tasks.filter((t) => t.status === targetStatus);
+    const overIndex = targetTasks.findIndex((t) => t.id === overId);
+    const insertIndex = overIndex >= 0 ? overIndex : targetTasks.length;
+    const nextTargetTasks = [...targetTasks];
+    nextTargetTasks.splice(insertIndex, 0, { ...draggedTask, status: targetStatus });
+
+    await onReorderTasks(
+      nextTargetTasks.map((t, idx) => ({
+        id: t.id,
+        status: targetStatus,
+        position: idx,
+      }))
+    );
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+    >
+      <div className="flex gap-4 overflow-x-auto pb-4">
+        {STATUS_COLUMNS.map((col) => (
+          <KanbanColumn
+            key={col.id}
+            column={col}
+            tasks={tasks.filter((t) => t.status === col.id)}
+            canEdit={canEdit}
+            onSelectTask={onSelectTask}
+            onQuickCreate={onQuickCreate}
+          />
+        ))}
+      </div>
+
+      <DragOverlay>
+        {activeTask ? (
+          <div className="rounded-xl border border-teal-400/80 bg-white dark:bg-[#0d1d19] p-3.5 shadow-2xl w-72 opacity-95 rotate-1 scale-[1.02]">
+            <div className="font-mono text-[11px] text-teal-600 dark:text-teal-400 mb-1 tabular-nums">
+              {activeTask.code}
+            </div>
+            <div className="text-sm font-medium text-slate-900 dark:text-emerald-50">
+              {activeTask.title}
+            </div>
+          </div>
+        ) : null}
+      </DragOverlay>
+    </DndContext>
+  );
+}

@@ -1,0 +1,108 @@
+import { z } from "zod";
+
+// Các giá trị enum hợp lệ đồng bộ với Prisma Schema
+export const issueTypeSchema = z.enum(["EPIC", "STORY", "TASK", "BUG"]);
+export const taskStatusSchema = z.enum(["BACKLOG", "TODO", "IN_PROGRESS", "DONE"]);
+export const taskPrioritySchema = z.enum(["URGENT", "HIGH", "MEDIUM", "LOW"]);
+export const sprintStatusSchema = z.enum(["PLANNING", "ACTIVE", "COMPLETED"]);
+export const taskLinkTypeSchema = z.enum([
+  "BLOCKS",
+  "IS_BLOCKED_BY",
+  "RELATES_TO",
+  "DUPLICATES",
+]);
+
+// Schema kiểm tra dữ liệu một công việc khi tạo mới
+export const incomingTaskSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Tiêu đề công việc không được để trống")
+    .max(200, "Tiêu đề công việc tối đa 200 ký tự"),
+  description: z.string().max(10000, "Mô tả quá dài").optional().nullable(),
+  type: issueTypeSchema.optional(),
+  status: taskStatusSchema.optional(),
+  priority: taskPrioritySchema.optional(),
+  storyPoints: z
+    .number()
+    .int("Story Points phải là số nguyên")
+    .min(0, "Story Points không được âm")
+    .max(100, "Story Points tối đa là 100")
+    .optional()
+    .nullable(),
+  sprintId: z.string().min(1).optional().nullable(),
+  epicId: z.string().min(1).optional().nullable(),
+  labels: z.array(z.string().trim().min(1).max(40)).max(15).optional(),
+  dueDate: z.string().optional().nullable(),
+  assigneeId: z.string().min(1).optional().nullable(),
+  subtasks: z.array(z.string().trim().min(1).max(200)).max(30).optional(),
+});
+
+// Schema payload cho POST /api/tasks (tạo 1 task hoặc hàng loạt từ AI)
+export const createTasksPayloadSchema = z
+  .object({
+    projectId: z.string().trim().min(1, "Thiếu mã dự án (projectId)"),
+    task: incomingTaskSchema.optional(),
+    tasks: z.array(incomingTaskSchema).max(50, "Tối đa tạo 50 công việc một lúc").optional(),
+  })
+  .refine(
+    (data) => Boolean(data.task) || (Array.isArray(data.tasks) && data.tasks.length > 0),
+    { message: "Cần truyền ít nhất một công việc hợp lệ" }
+  );
+
+// Schema payload cho PATCH /api/tasks/reorder
+export const reorderTasksSchema = z.object({
+  projectId: z.string().trim().min(1, "Thiếu mã dự án (projectId)"),
+  items: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1, "Thiếu mã công việc"),
+        status: taskStatusSchema,
+        position: z.number().int().min(0),
+      })
+    )
+    .min(1, "Danh sách sắp xếp không được rỗng")
+    .max(500, "Danh sách sắp xếp quá lớn"),
+});
+
+// Schema payload cho POST /api/sprints
+export const createSprintSchema = z.object({
+  projectId: z.string().trim().min(1, "Thiếu mã dự án (projectId)"),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Tên Sprint không được để trống")
+    .max(120, "Tên Sprint tối đa 120 ký tự"),
+  goal: z.string().trim().max(500, "Mục tiêu Sprint tối đa 500 ký tự").optional().nullable(),
+  startDate: z.string().optional().nullable(),
+  endDate: z.string().optional().nullable(),
+});
+
+// Schema payload cho POST /api/tasks/[id]/links
+export const createTaskLinkSchema = z.object({
+  targetTaskId: z.string().trim().min(1, "Thiếu công việc đích cần liên kết"),
+  type: taskLinkTypeSchema,
+});
+
+// Schema payload cho POST /api/tasks/[id]/comments
+export const createCommentSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, "Nội dung bình luận không được để trống")
+    .max(5000, "Bình luận tối đa 5000 ký tự"),
+});
+
+// Trích xuất phần số thứ tự từ mã công việc (ví dụ: "LF-12" -> 12)
+export function parseTaskCodeNumber(code: string): number {
+  const match = /-(\d+)$/.exec(code.trim());
+  if (!match) return 0;
+  const parsed = Number.parseInt(match[1], 10);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+// Trích xuất thông điệp lỗi tiếng Việt ngắn gọn từ ZodError
+export function formatZodError(error: z.ZodError): string {
+  const firstIssue = error.issues[0];
+  return firstIssue?.message || "Dữ liệu đầu vào không hợp lệ";
+}

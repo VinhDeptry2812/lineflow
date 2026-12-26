@@ -1,0 +1,250 @@
+// Định nghĩa kiểu dữ liệu dùng chung cho giao diện LineFlow AI
+
+export type RoleType = "ADMIN" | "MEMBER" | "VIEWER";
+export type TaskStatusType = "BACKLOG" | "TODO" | "IN_PROGRESS" | "DONE";
+export type TaskPriorityType = "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+export type IssueTypeValue = "EPIC" | "STORY" | "TASK" | "BUG";
+export type SprintStatusType = "PLANNING" | "ACTIVE" | "COMPLETED";
+export type TaskLinkTypeValue = "BLOCKS" | "IS_BLOCKED_BY" | "RELATES_TO" | "DUPLICATES";
+export type NotificationTypeValue =
+  | "TASK_ASSIGNED"
+  | "MENTIONED"
+  | "TASK_COMMENTED"
+  | "TASK_STATUS_CHANGED"
+  | "TASK_BLOCKED";
+
+export interface UserSummary {
+  id: string;
+  name: string;
+  email?: string;
+  avatarUrl?: string | null;
+}
+
+export interface SubtaskItem {
+  id: string;
+  title: string;
+  completed: boolean;
+  taskId: string;
+}
+
+export interface CommentItem {
+  id: string;
+  content: string;
+  createdAt: string;
+  author: UserSummary;
+}
+
+export interface ActivityItem {
+  id: string;
+  action: string;
+  detail: string;
+  createdAt: string;
+  actor: { id: string; name: string };
+}
+
+export interface AttachmentItem {
+  id: string;
+  fileName: string;
+  fileUrl: string;
+  fileType: string;
+  fileSize: number;
+  publicId?: string | null;
+  taskId: string;
+  createdAt: string;
+  uploader?: UserSummary;
+}
+
+export interface LinkedTaskSummary {
+  id: string;
+  code: string;
+  title: string;
+  status: TaskStatusType;
+  type: IssueTypeValue;
+}
+
+export interface TaskLinkItem {
+  id: string;
+  type: TaskLinkTypeValue;
+  sourceTaskId: string;
+  targetTaskId: string;
+  sourceTask?: LinkedTaskSummary;
+  targetTask?: LinkedTaskSummary;
+}
+
+export interface SprintItem {
+  id: string;
+  name: string;
+  goal: string | null;
+  status: SprintStatusType;
+  startDate: string | null;
+  endDate: string | null;
+  projectId: string;
+  createdAt?: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  type: NotificationTypeValue;
+  title: string;
+  message: string;
+  isRead: boolean;
+  taskId: string | null;
+  createdAt: string;
+  actor: UserSummary | null;
+  task?: { id: string; code: string; title: string; projectId: string } | null;
+}
+
+export interface WorkspaceInvitationItem {
+  id: string;
+  token: string;
+  email: string | null;
+  role: RoleType;
+  expiresAt: string;
+  acceptedAt: string | null;
+  createdAt: string;
+  invitedBy?: UserSummary;
+}
+
+export interface TaskItem {
+  id: string;
+  code: string;
+  title: string;
+  description: string | null;
+  type: IssueTypeValue;
+  status: TaskStatusType;
+  priority: TaskPriorityType;
+  storyPoints: number | null;
+  position: number;
+  labels: string[];
+  dueDate: string | null;
+  projectId: string;
+  sprintId: string | null;
+  epicId: string | null;
+  epic?: { id: string; code: string; title: string } | null;
+  sprint?: { id: string; name: string; status: SprintStatusType } | null;
+  assigneeId: string | null;
+  assignee: UserSummary | null;
+  subtasks: SubtaskItem[];
+  outgoingLinks?: TaskLinkItem[];
+  incomingLinks?: TaskLinkItem[];
+  attachments?: AttachmentItem[];
+  _count?: { comments: number; attachments?: number; epicChildren?: number };
+}
+
+export interface ProjectItem {
+  id: string;
+  name: string;
+  key: string;
+  description: string | null;
+  workspaceId: string;
+}
+
+export interface WorkspaceMemberItem {
+  id: string;
+  role: RoleType;
+  user: UserSummary;
+}
+
+export interface WorkspaceItem {
+  id: string;
+  name: string;
+  slug: string;
+  currentUserRole: RoleType;
+  projects: ProjectItem[];
+  members: WorkspaceMemberItem[];
+}
+
+// Nhãn hiển thị tiếng Việt cho các cột trạng thái
+export const STATUS_COLUMNS: {
+  id: TaskStatusType;
+  label: string;
+  dotColor: string;
+}[] = [
+  { id: "BACKLOG", label: "Backlog", dotColor: "bg-zinc-400" },
+  { id: "TODO", label: "Cần làm", dotColor: "bg-amber-400" },
+  { id: "IN_PROGRESS", label: "Đang làm", dotColor: "bg-indigo-500" },
+  { id: "DONE", label: "Hoàn thành", dotColor: "bg-emerald-500" },
+];
+
+// Cấu hình màu sắc và nhãn tiếng Việt cho độ ưu tiên
+export const PRIORITY_META: Record<
+  TaskPriorityType,
+  { label: string; badgeClass: string }
+> = {
+  URGENT: {
+    label: "Khẩn cấp",
+    badgeClass: "bg-rose-500/15 text-rose-400 border-rose-500/30",
+  },
+  HIGH: {
+    label: "Cao",
+    badgeClass: "bg-orange-500/15 text-orange-400 border-orange-500/30",
+  },
+  MEDIUM: {
+    label: "Trung bình",
+    badgeClass: "bg-sky-500/15 text-sky-400 border-sky-500/30",
+  },
+  LOW: {
+    label: "Thấp",
+    badgeClass: "bg-zinc-500/15 text-zinc-400 border-zinc-500/30",
+  },
+};
+
+// Cấu hình nhãn và màu sắc cho loại Issue (Epic, Story, Task, Bug)
+export const ISSUE_TYPE_META: Record<
+  IssueTypeValue,
+  { label: string; badgeClass: string; shortLabel: string }
+> = {
+  EPIC: {
+    label: "Epic",
+    shortLabel: "EPIC",
+    badgeClass: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+  },
+  STORY: {
+    label: "Story",
+    shortLabel: "STORY",
+    badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  },
+  TASK: {
+    label: "Task",
+    shortLabel: "TASK",
+    badgeClass: "bg-teal-500/15 text-teal-300 border-teal-500/30",
+  },
+  BUG: {
+    label: "Lỗi (Bug)",
+    shortLabel: "BUG",
+    badgeClass: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+  },
+};
+
+// Cấu hình nhãn cho trạng thái Sprint
+export const SPRINT_STATUS_META: Record<
+  SprintStatusType,
+  { label: string; badgeClass: string }
+> = {
+  PLANNING: {
+    label: "Đang lập kế hoạch",
+    badgeClass: "bg-zinc-500/15 text-zinc-300 border-zinc-500/30",
+  },
+  ACTIVE: {
+    label: "Đang chạy",
+    badgeClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+  },
+  COMPLETED: {
+    label: "Đã hoàn thành",
+    badgeClass: "bg-teal-500/15 text-teal-300 border-teal-500/30",
+  },
+};
+
+// Cấu hình nhãn cho liên kết phụ thuộc giữa các Task
+export const TASK_LINK_META: Record<
+  TaskLinkTypeValue,
+  { label: string; inverseLabel: string }
+> = {
+  BLOCKS: { label: "Đang chặn", inverseLabel: "Bị chặn bởi" },
+  IS_BLOCKED_BY: { label: "Bị chặn bởi", inverseLabel: "Đang chặn" },
+  RELATES_TO: { label: "Liên quan đến", inverseLabel: "Liên quan đến" },
+  DUPLICATES: { label: "Trùng lặp với", inverseLabel: "Bị trùng bởi" },
+};
+
+// Thang điểm Fibonacci tiêu chuẩn cho Story Points
+export const STORY_POINTS_OPTIONS = [1, 2, 3, 5, 8, 13];

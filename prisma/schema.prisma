@@ -1,0 +1,300 @@
+// Cấu hình Prisma ORM kết nối PostgreSQL / Supabase
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Vai trò thành viên trong Workspace
+enum Role {
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+// Trạng thái công việc trên Kanban Board
+enum TaskStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+// Mức độ ưu tiên công việc
+enum TaskPriority {
+  URGENT
+  HIGH
+  MEDIUM
+  LOW
+}
+
+// Loại công việc theo chuẩn Agile / Jira
+enum IssueType {
+  EPIC
+  STORY
+  TASK
+  BUG
+}
+
+// Trạng thái chu kỳ Sprint
+enum SprintStatus {
+  PLANNING
+  ACTIVE
+  COMPLETED
+}
+
+// Loại liên kết phụ thuộc giữa các công việc
+enum TaskLinkType {
+  BLOCKS
+  IS_BLOCKED_BY
+  RELATES_TO
+  DUPLICATES
+}
+
+// Loại thông báo trong ứng dụng
+enum NotificationType {
+  TASK_ASSIGNED
+  MENTIONED
+  TASK_COMMENTED
+  TASK_STATUS_CHANGED
+  TASK_BLOCKED
+}
+
+// Bảng người dùng
+model User {
+  id           String            @id @default(cuid())
+  name         String
+  email        String            @unique
+  passwordHash String?
+  avatarUrl    String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  memberships        WorkspaceMember[]
+  assignedTasks      Task[]                @relation("TaskAssignee")
+  createdTasks       Task[]                @relation("TaskCreator")
+  comments           Comment[]
+  activities         ActivityLog[]
+  attachments        Attachment[]
+  notifications      Notification[]        @relation("NotificationRecipient")
+  actedNotifications Notification[]        @relation("NotificationActor")
+  sentInvitations    WorkspaceInvitation[] @relation("InvitationSender")
+}
+
+// Bảng không gian làm việc (Workspace)
+model Workspace {
+  id        String            @id @default(cuid())
+  name      String
+  slug      String            @unique
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  members     WorkspaceMember[]
+  projects    Project[]
+  invitations WorkspaceInvitation[]
+}
+
+// Bảng lời mời tham gia Workspace qua đường dẫn token
+model WorkspaceInvitation {
+  id          String    @id @default(cuid())
+  token       String    @unique
+  email       String?
+  role        Role      @default(MEMBER)
+  workspaceId String
+  invitedById String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invitedBy User      @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+// Bảng trung gian phân quyền thành viên trong Workspace
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  role        Role      @default(MEMBER)
+  userId      String
+  workspaceId String
+  joinedAt    DateTime  @default(now())
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+}
+
+// Bảng dự án
+model Project {
+  id           String    @id @default(cuid())
+  name         String
+  key          String    // Tiền tố mã task, ví dụ: "LF" -> LF-1, LF-2
+  description  String?
+  taskSequence Int       @default(0) // Bộ đếm tuần tự nguyên tử để sinh mã task không bao giờ trùng
+  workspaceId  String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+  sprints     Sprint[]
+
+  @@index([workspaceId])
+}
+
+// Bảng chu kỳ Sprint (Agile Scrum)
+model Sprint {
+  id        String       @id @default(cuid())
+  name      String
+  goal      String?
+  status    SprintStatus @default(PLANNING)
+  startDate DateTime?
+  endDate   DateTime?
+  projectId String
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks   Task[]
+
+  @@index([projectId, status])
+}
+
+// Bảng công việc (Task / Story / Bug / Epic)
+model Task {
+  id          String       @id @default(cuid())
+  code        String       // Mã định danh hiển thị, ví dụ: LF-12
+  title       String
+  description String?
+  type        IssueType    @default(TASK)
+  status      TaskStatus   @default(TODO)
+  priority    TaskPriority @default(MEDIUM)
+  storyPoints Int?
+  position    Int          @default(0) // Thứ tự trong cột Kanban
+  labels      String[]     @default([])
+  dueDate     DateTime?
+  projectId   String
+  sprintId    String?
+  epicId      String?
+  assigneeId  String?
+  creatorId   String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sprint        Sprint?        @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  epic          Task?          @relation("EpicTasks", fields: [epicId], references: [id], onDelete: SetNull)
+  epicChildren  Task[]         @relation("EpicTasks")
+  assignee      User?          @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  creator       User           @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  subtasks      Subtask[]
+  comments      Comment[]
+  activities    ActivityLog[]
+  attachments   Attachment[]
+  outgoingLinks TaskLink[]     @relation("LinkSource")
+  incomingLinks TaskLink[]     @relation("LinkTarget")
+  notifications Notification[]
+
+  @@unique([projectId, code])
+  @@index([projectId, status, position])
+  @@index([sprintId])
+  @@index([epicId])
+}
+
+// Bảng liên kết phụ thuộc giữa các công việc
+model TaskLink {
+  id           String       @id @default(cuid())
+  type         TaskLinkType
+  sourceTaskId String
+  targetTaskId String
+  createdAt    DateTime     @default(now())
+
+  sourceTask Task @relation("LinkSource", fields: [sourceTaskId], references: [id], onDelete: Cascade)
+  targetTask Task @relation("LinkTarget", fields: [targetTaskId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceTaskId, targetTaskId, type])
+}
+
+// Bảng tệp đính kèm trong công việc
+model Attachment {
+  id         String   @id @default(cuid())
+  fileName   String
+  fileUrl    String
+  fileType   String
+  fileSize   Int
+  publicId   String?  // Mã tài nguyên Cloudinary (nếu lưu trên Cloud)
+  taskId     String
+  uploaderId String
+  createdAt  DateTime @default(now())
+
+  task     Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploader User @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+}
+
+// Bảng thông báo trong ứng dụng (In-app Notification)
+model Notification {
+  id        String           @id @default(cuid())
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  userId    String
+  taskId    String?
+  actorId   String?
+  createdAt DateTime         @default(now())
+
+  user  User  @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  task  Task? @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actor User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt])
+}
+
+// Bảng công việc con (Subtask)
+model Subtask {
+  id        String   @id @default(cuid())
+  title     String
+  completed Boolean  @default(false)
+  taskId    String
+  createdAt DateTime @default(now())
+
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+}
+
+// Bảng bình luận trong Task
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  taskId    String
+  authorId  String
+  createdAt DateTime @default(now())
+
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+}
+
+// Bảng nhật ký hoạt động (Activity Log)
+model ActivityLog {
+  id        String   @id @default(cuid())
+  action    String   // Ví dụ: "STATUS_CHANGED", "CREATED", "ASSIGNED"
+  detail    String   // Mô tả tiếng Việt chi tiết hành động
+  taskId    String
+  actorId   String
+  createdAt DateTime @default(now())
+
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actor     User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+}

@@ -1,0 +1,273 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Check, Loader2, Sparkles, X } from "lucide-react";
+import { PRIORITY_META, TaskPriorityType } from "@/types/app";
+import { cn } from "@/lib/utils";
+
+interface GeneratedTaskDraft {
+  title: string;
+  description: string;
+  priority: TaskPriorityType;
+  labels: string[];
+  subtasks: string[];
+  selected: boolean;
+}
+
+interface AiTaskGeneratorModalProps {
+  open: boolean;
+  projectId: string;
+  projectName: string;
+  onClose: () => void;
+  onCreated: () => Promise<void>;
+}
+
+// Hộp thoại AI chia nhỏ mô tả tính năng thành danh sách Task & Subtasks
+export function AiTaskGeneratorModal({
+  open,
+  projectId,
+  projectName,
+  onClose,
+  onCreated,
+}: AiTaskGeneratorModalProps) {
+  const [prompt, setPrompt] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [source, setSource] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<GeneratedTaskDraft[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  async function handleGenerate(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/ai/breakdown", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, projectName }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Không thể phân tích yêu cầu");
+        return;
+      }
+      setSource(data.source);
+      setDrafts(
+        (data.tasks ?? []).map((t: Omit<GeneratedTaskDraft, "selected">) => ({
+          ...t,
+          selected: true,
+        }))
+      );
+    } catch {
+      setError("Lỗi kết nối tới AI service");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleImportSelected() {
+    const selected = drafts.filter((d) => d.selected);
+    if (selected.length === 0) return;
+
+    setSaving(true);
+    try {
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          tasks: selected.map((d) => ({
+            title: d.title,
+            description: d.description,
+            priority: d.priority,
+            labels: d.labels,
+            subtasks: d.subtasks,
+            status: "TODO",
+          })),
+        }),
+      });
+      if (res.ok) {
+        await onCreated();
+        setPrompt("");
+        setDrafts([]);
+        onClose();
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ai-modal-title"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overscroll-contain modal-backdrop"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto overscroll-contain rounded-2xl border border-teal-500/25 border-t-teal-400/30 bg-[#081311] text-emerald-50 shadow-2xl modal-surface"
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-teal-500/15 sticky top-0 bg-[#081311]/90 glass-surface backdrop-blur-xl z-10">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-teal-500/20 text-teal-400">
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h3 id="ai-modal-title" className="text-sm font-semibold tracking-[-0.01em]">
+                AI Chia nhỏ Công việc
+              </h3>
+              <p className="text-xs text-zinc-400">
+                Nhập ý tưởng hoặc ghi chú họp để AI tự động tách thành các Task
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Đóng hộp thoại AI"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-5">
+          <form onSubmit={handleGenerate} className="space-y-3">
+            <textarea
+              aria-label="Mô tả tính năng cần AI chia nhỏ"
+              rows={3}
+              required
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder="Ví dụ: Xây dựng tính năng thanh toán giỏ hàng với mã giảm giá, kiểm tra tồn kho và gửi email xác nhận đơn hàng…"
+              className="w-full rounded-xl bg-zinc-900 border border-zinc-800 p-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500"
+            />
+            {error && (
+              <p role="alert" aria-live="polite" className="text-xs text-rose-400">
+                {error}
+              </p>
+            )}
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={loading}
+                className="px-4 py-2 rounded-lg btn-biolum-gradient disabled:opacity-50 text-xs font-medium inline-flex items-center gap-2 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 cursor-pointer"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    Đang phân tích…
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Phân tích & Đề xuất Task
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+
+          {drafts.length > 0 && (
+            <div className="space-y-3 pt-4 border-t border-zinc-800">
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span>
+                  Đã đề xuất {drafts.length} công việc (tick để chọn thêm vào Board)
+                </span>
+                {source === "demo-fallback" && (
+                  <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                    Chế độ Demo Fallback
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-2.5">
+                {drafts.map((item, idx) => (
+                  <div
+                    key={idx}
+                    onClick={() =>
+                      setDrafts((prev) =>
+                        prev.map((d, i) =>
+                          i === idx ? { ...d, selected: !d.selected } : d
+                        )
+                      )
+                    }
+                    className={cn(
+                      "rounded-xl border p-3.5 cursor-pointer transition",
+                      item.selected
+                        ? "border-indigo-500/60 bg-indigo-500/10"
+                        : "border-zinc-800 bg-zinc-900/40 opacity-60"
+                    )}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={cn(
+                          "mt-0.5 w-4 h-4 rounded flex items-center justify-center border shrink-0",
+                          item.selected
+                            ? "bg-indigo-600 border-indigo-600 text-white"
+                            : "border-zinc-600"
+                        )}
+                      >
+                        {item.selected && <Check className="w-3 h-3" />}
+                      </div>
+                      <div className="flex-1 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="text-sm font-medium text-zinc-100">
+                            {item.title}
+                          </h4>
+                          <span
+                            className={cn(
+                              "text-[10px] px-2 py-0.5 rounded-full border shrink-0",
+                              PRIORITY_META[item.priority].badgeClass
+                            )}
+                          >
+                            {PRIORITY_META[item.priority].label}
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-400">{item.description}</p>
+                        {item.subtasks.length > 0 && (
+                          <ul className="text-[11px] text-zinc-500 list-disc pl-4 space-y-0.5">
+                            {item.subtasks.map((st, sIdx) => (
+                              <li key={sIdx}>{st}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  type="button"
+                  disabled={saving || drafts.every((d) => !d.selected)}
+                  onClick={handleImportSelected}
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
+                >
+                  {saving
+                    ? "Đang lưu vào Board..."
+                    : `Thêm ${drafts.filter((d) => d.selected).length} task vào Board`}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
