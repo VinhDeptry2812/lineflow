@@ -183,13 +183,13 @@ export function AiTaskGeneratorModal({
           </form>
 
           {drafts.length > 0 && (
-            <div className="space-y-3 pt-4 border-t border-zinc-800">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+            <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/[0.08]">
+              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
                 <span>
                   Đã đề xuất {drafts.length} công việc (tick để chọn thêm vào Board)
                 </span>
                 {source === "demo-fallback" && (
-                  <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                  <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25">
                     Chế độ Demo Fallback
                   </span>
                 )}
@@ -209,8 +209,8 @@ export function AiTaskGeneratorModal({
                     className={cn(
                       "rounded-xl border p-3.5 cursor-pointer transition",
                       item.selected
-                        ? "border-indigo-500/60 bg-indigo-500/10"
-                        : "border-zinc-800 bg-zinc-900/40 opacity-60"
+                        ? "border-indigo-500/60 bg-indigo-50/70 dark:bg-indigo-500/10"
+                        : "border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#18181b]/60 opacity-60"
                     )}
                   >
                     <div className="flex items-start gap-3">
@@ -219,14 +219,14 @@ export function AiTaskGeneratorModal({
                           "mt-0.5 w-4 h-4 rounded flex items-center justify-center border shrink-0",
                           item.selected
                             ? "bg-indigo-600 border-indigo-600 text-white"
-                            : "border-zinc-600"
+                            : "border-slate-300 dark:border-zinc-600"
                         )}
                       >
                         {item.selected && <Check className="w-3 h-3" />}
                       </div>
                       <div className="flex-1 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-sm font-medium text-zinc-100">
+                          <h4 className="text-sm font-medium text-slate-900 dark:text-zinc-100">
                             {item.title}
                           </h4>
                           <span
@@ -238,9 +238,11 @@ export function AiTaskGeneratorModal({
                             {PRIORITY_META[item.priority].label}
                           </span>
                         </div>
-                        <p className="text-xs text-zinc-400">{item.description}</p>
+                        <p className="text-xs text-slate-600 dark:text-zinc-400">
+                          {item.description}
+                        </p>
                         {item.subtasks.length > 0 && (
-                          <ul className="text-[11px] text-zinc-500 list-disc pl-4 space-y-0.5">
+                          <ul className="text-[11px] text-slate-500 dark:text-zinc-400 list-disc pl-4 space-y-0.5">
                             {item.subtasks.map((st, sIdx) => (
                               <li key={sIdx}>{st}</li>
                             ))}

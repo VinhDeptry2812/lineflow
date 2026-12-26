@@ -3,36 +3,47 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { WorkspaceShell } from "@/components/workspace/workspace-shell";
-import { WorkspaceItem } from "@/types/app";
+import { SprintItem, TaskItem, WorkspaceItem } from "@/types/app";
 
-// Component Server tải dữ liệu Workspace sau khi xác thực phiên đăng nhập
-async function WorkspaceLoader() {
+interface HomePageProps {
+  searchParams: Promise<{ project?: string }>;
+}
+
+// Component Server tải dữ liệu Workspace + Preload Tasks & Sprints của dự án mặc định
+async function WorkspaceLoader({
+  searchParams,
+}: {
+  searchParams: Promise<{ project?: string }>;
+}) {
   const session = await auth();
 
   if (!session?.user?.id) {
     redirect("/login");
   }
 
-  const memberships = await prisma.workspaceMember.findMany({
-    where: { userId: session.user.id },
-    include: {
-      workspace: {
-        include: {
-          projects: {
-            orderBy: { createdAt: "asc" },
-          },
-          members: {
-            include: {
-              user: {
-                select: { id: true, name: true, email: true, avatarUrl: true },
+  const [resolvedParams, memberships] = await Promise.all([
+    searchParams,
+    prisma.workspaceMember.findMany({
+      where: { userId: session.user.id },
+      include: {
+        workspace: {
+          include: {
+            projects: {
+              orderBy: { createdAt: "asc" },
+            },
+            members: {
+              include: {
+                user: {
+                  select: { id: true, name: true, email: true, avatarUrl: true },
+                },
               },
             },
           },
         },
       },
-    },
-    orderBy: { joinedAt: "asc" },
-  });
+      orderBy: { joinedAt: "asc" },
+    }),
+  ]);
 
   const initialWorkspaces: WorkspaceItem[] = memberships.map((m) => ({
     id: m.workspace.id,
@@ -53,6 +64,112 @@ async function WorkspaceLoader() {
     })),
   }));
 
+  // Xác định dự án đầu tiên cần nạp sẵn dữ liệu ngay trên Server (tránh Client Waterfall)
+  const requestedProjectId = resolvedParams?.project;
+  const allAccessibleProjectIds = new Set(
+    initialWorkspaces.flatMap((w) => w.projects.map((p) => p.id))
+  );
+  const initialProjectId =
+    requestedProjectId && allAccessibleProjectIds.has(requestedProjectId)
+      ? requestedProjectId
+      : initialWorkspaces[0]?.projects[0]?.id ?? null;
+
+  let initialTasks: TaskItem[] = [];
+  let initialSprints: SprintItem[] = [];
+
+  if (initialProjectId) {
+    const [rawTasks, rawSprints] = await Promise.all([
+      prisma.task.findMany({
+        where: { projectId: initialProjectId },
+        include: {
+          assignee: {
+            select: { id: true, name: true, email: true, avatarUrl: true },
+          },
+          epic: { select: { id: true, code: true, title: true } },
+          sprint: { select: { id: true, name: true, status: true } },
+          subtasks: { orderBy: { createdAt: "asc" } },
+          outgoingLinks: {
+            include: {
+              targetTask: {
+                select: {
+                  id: true,
+                  code: true,
+                  title: true,
+                  status: true,
+                  type: true,
+                },
+              },
+            },
+          },
+          incomingLinks: {
+            include: {
+              sourceTask: {
+                select: {
+                  id: true,
+                  code: true,
+                  title: true,
+                  status: true,
+                  type: true,
+                },
+              },
+            },
+          },
+          _count: {
+            select: { comments: true, attachments: true, epicChildren: true },
+          },
+        },
+        orderBy: [{ position: "asc" }, { createdAt: "desc" }],
+        take: 300,
+      }),
+      prisma.sprint.findMany({
+        where: { projectId: initialProjectId },
+        orderBy: [{ createdAt: "desc" }],
+        take: 50,
+      }),
+    ]);
+
+    initialTasks = rawTasks.map((t) => ({
+      id: t.id,
+      code: t.code,
+      title: t.title,
+      description: t.description,
+      type: t.type,
+      status: t.status,
+      priority: t.priority,
+      storyPoints: t.storyPoints,
+      position: t.position,
+      labels: t.labels,
+      dueDate: t.dueDate ? t.dueDate.toISOString() : null,
+      projectId: t.projectId,
+      sprintId: t.sprintId,
+      epicId: t.epicId,
+      epic: t.epic,
+      sprint: t.sprint,
+      assigneeId: t.assigneeId,
+      assignee: t.assignee,
+      subtasks: t.subtasks.map((s) => ({
+        id: s.id,
+        title: s.title,
+        completed: s.completed,
+        taskId: s.taskId,
+      })),
+      outgoingLinks: t.outgoingLinks,
+      incomingLinks: t.incomingLinks,
+      _count: t._count,
+    }));
+
+    initialSprints = rawSprints.map((sp) => ({
+      id: sp.id,
+      name: sp.name,
+      goal: sp.goal,
+      status: sp.status,
+      startDate: sp.startDate ? sp.startDate.toISOString() : null,
+      endDate: sp.endDate ? sp.endDate.toISOString() : null,
+      projectId: sp.projectId,
+      createdAt: sp.createdAt.toISOString(),
+    }));
+  }
+
   return (
     <WorkspaceShell
       user={{
@@ -62,21 +179,24 @@ async function WorkspaceLoader() {
         image: session.user.image,
       }}
       initialWorkspaces={initialWorkspaces}
+      initialProjectId={initialProjectId}
+      initialTasks={initialTasks}
+      initialSprints={initialSprints}
     />
   );
 }
 
 // Trang chủ: Bọc trong Suspense để tương thích cơ chế Streaming / Cache Components của Next.js 16
-export default function HomePage() {
+export default function HomePage({ searchParams }: HomePageProps) {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#0b0c10] text-zinc-400 text-sm">
-          Đang tải không gian làm việc...
+        <div className="min-h-screen flex items-center justify-center bg-app-canvas text-slate-500 dark:text-zinc-400 text-sm">
+          Đang tải không gian làm việc…
         </div>
       }
     >
-      <WorkspaceLoader />
+      <WorkspaceLoader searchParams={searchParams} />
     </Suspense>
   );
 }

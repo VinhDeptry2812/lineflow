@@ -59,11 +59,29 @@ export async function POST(
       );
     }
 
-    const uploaded = await uploadAttachmentFile(file, taskId);
+    // Làm sạch tên tệp chống ký tự điều khiển và path traversal trước khi lưu DB
+    const safeFileName =
+      file.name
+        .replace(/[/\\]/g, "_")
+        .replace(/\.\./g, ".")
+        .replace(/[\u0000-\u001f\u007f]/g, "")
+        .trim()
+        .slice(0, 180) || "attachment";
+
+    let uploaded;
+    try {
+      uploaded = await uploadAttachmentFile(file, taskId);
+    } catch (uploadError) {
+      const msg =
+        uploadError instanceof Error
+          ? uploadError.message
+          : "Không thể tải tệp lên";
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
 
     const attachment = await prisma.attachment.create({
       data: {
-        fileName: file.name,
+        fileName: safeFileName,
         fileUrl: uploaded.fileUrl,
         fileType: mimeType,
         fileSize: file.size,
@@ -79,7 +97,7 @@ export async function POST(
     await prisma.activityLog.create({
       data: {
         action: "ATTACHED",
-        detail: `Đã đính kèm tệp "${file.name}"`,
+        detail: `Đã đính kèm tệp "${safeFileName}"`,
         taskId,
         actorId: session.user.id,
       },

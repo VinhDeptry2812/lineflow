@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { buildProductionCsp, sanitizeAvatarUrl } from "../security";
+
+describe("Kiểm thử sanitizeAvatarUrl (Production Seam 2)", () => {
+  it("chấp nhận URL https/http hợp lệ và trả về null khi rỗng", () => {
+    expect(sanitizeAvatarUrl("https://res.cloudinary.com/demo/image/upload/a.png")).toBe(
+      "https://res.cloudinary.com/demo/image/upload/a.png"
+    );
+    expect(sanitizeAvatarUrl("http://localhost:3000/avatar.png")).toBe(
+      "http://localhost:3000/avatar.png"
+    );
+    expect(sanitizeAvatarUrl("   ")).toBeNull();
+    expect(sanitizeAvatarUrl(null)).toBeNull();
+    expect(sanitizeAvatarUrl(undefined)).toBeNull();
+  });
+
+  it("từ chối các giao thức nguy hiểm (javascript:, data:, vbscript:) và chuỗi sai cú pháp", () => {
+    expect(() => sanitizeAvatarUrl("javascript:alert(1)")).toThrow();
+    expect(() => sanitizeAvatarUrl("data:text/html,<script>alert(1)</script>")).toThrow();
+    expect(() => sanitizeAvatarUrl("vbscript:msgbox(1)")).toThrow();
+    expect(() => sanitizeAvatarUrl("not-a-valid-url")).toThrow();
+    expect(() =>
+      sanitizeAvatarUrl(`https://example.com/${"a".repeat(520)}`)
+    ).toThrow();
+  });
+});
+
+describe("Kiểm thử buildProductionCsp (Production Seam 3)", () => {
+  it("chứa đầy đủ chỉ thị bảo vệ Production và cho phép Cloudinary + DiceBear", () => {
+    const csp = buildProductionCsp();
+
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("base-uri 'self'");
+    expect(csp).toContain("https://res.cloudinary.com");
+    expect(csp).toContain("https://api.dicebear.com");
+  });
+});

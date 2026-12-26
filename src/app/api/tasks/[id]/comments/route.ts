@@ -64,10 +64,20 @@ export async function POST(
     const currentUserId = session.user.id;
     const currentUserName = session.user.name ?? "Thành viên";
 
-    // Tạo thông báo cho các thành viên được @mention trong bình luận
+    // Tạo hàng loạt thông báo cho @mention và người phụ trách (khử N+1 write query bằng createMany)
+    const notificationsToCreate: Array<{
+      type: NotificationType;
+      title: string;
+      message: string;
+      userId: string;
+      taskId: string;
+      actorId: string;
+    }> = [];
+
     const mentionedIds = extractMentionedUserIds(trimmedContent).filter(
       (uid) => uid !== currentUserId
     );
+    const notifiedUserIds = new Set<string>();
 
     if (mentionedIds.length > 0) {
       const validMembers = await prisma.workspaceMember.findMany({
@@ -80,15 +90,14 @@ export async function POST(
 
       const readablePreview = formatMentionText(trimmedContent).slice(0, 120);
       for (const m of validMembers) {
-        await prisma.notification.create({
-          data: {
-            type: NotificationType.MENTIONED,
-            title: `${currentUserName} đã nhắc đến bạn ở ${task.code}`,
-            message: readablePreview,
-            userId: m.userId,
-            taskId: task.id,
-            actorId: currentUserId,
-          },
+        notifiedUserIds.add(m.userId);
+        notificationsToCreate.push({
+          type: NotificationType.MENTIONED,
+          title: `${currentUserName} đã nhắc đến bạn ở ${task.code}`,
+          message: readablePreview,
+          userId: m.userId,
+          taskId: task.id,
+          actorId: currentUserId,
         });
       }
     }
@@ -97,18 +106,20 @@ export async function POST(
     if (
       task.assigneeId &&
       task.assigneeId !== currentUserId &&
-      !mentionedIds.includes(task.assigneeId)
+      !notifiedUserIds.has(task.assigneeId)
     ) {
-      await prisma.notification.create({
-        data: {
-          type: NotificationType.TASK_COMMENTED,
-          title: `Bình luận mới trong ${task.code}`,
-          message: `${currentUserName}: ${formatMentionText(trimmedContent).slice(0, 100)}`,
-          userId: task.assigneeId,
-          taskId: task.id,
-          actorId: currentUserId,
-        },
+      notificationsToCreate.push({
+        type: NotificationType.TASK_COMMENTED,
+        title: `Bình luận mới trong ${task.code}`,
+        message: `${currentUserName}: ${formatMentionText(trimmedContent).slice(0, 100)}`,
+        userId: task.assigneeId,
+        taskId: task.id,
+        actorId: currentUserId,
       });
+    }
+
+    if (notificationsToCreate.length > 0) {
+      await prisma.notification.createMany({ data: notificationsToCreate });
     }
 
     return NextResponse.json({ comment }, { status: 201 });

@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { NotificationType } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
 import { formatZodError, reorderTasksSchema } from "@/lib/validators";
+import { buildNotificationEvents } from "@/lib/notifications";
 
 // Cập nhật hàng loạt thứ tự (position) và trạng thái khi kéo-thả trên Kanban
 export async function PATCH(request: Request) {
@@ -39,6 +41,23 @@ export async function PATCH(request: Request) {
       );
     }
 
+    // Lấy trạng thái trước khi kéo-thả để phát thông báo TASK_STATUS_CHANGED cho các task đổi cột
+    const beforeTasks = await prisma.task.findMany({
+      where: {
+        projectId,
+        id: { in: items.map((i) => i.id) },
+      },
+      select: {
+        id: true,
+        code: true,
+        title: true,
+        status: true,
+        assigneeId: true,
+        creatorId: true,
+      },
+    });
+    const beforeMap = new Map(beforeTasks.map((t) => [t.id, t]));
+
     await prisma.$transaction(
       items.map((item) =>
         prisma.task.updateMany({
@@ -50,6 +69,42 @@ export async function PATCH(request: Request) {
         })
       )
     );
+
+    const statusNotifications: Array<{
+      type: NotificationType;
+      title: string;
+      message: string;
+      userId: string;
+      taskId: string;
+      actorId: string;
+    }> = [];
+
+    for (const item of items) {
+      const prev = beforeMap.get(item.id);
+      if (!prev || prev.status === item.status) continue;
+      const events = buildNotificationEvents({
+        type: "TASK_STATUS_CHANGED",
+        actorId: session.user.id,
+        recipientIds: [prev.assigneeId, prev.creatorId],
+        title: `${prev.code} đã đổi trạng thái`,
+        message: `${session.user.name ?? "Thành viên"} kéo "${prev.title}" từ ${prev.status} sang ${item.status}.`,
+        taskId: prev.id,
+      });
+      for (const ev of events) {
+        statusNotifications.push({
+          type: NotificationType.TASK_STATUS_CHANGED,
+          title: ev.title,
+          message: ev.message,
+          userId: ev.userId,
+          taskId: prev.id,
+          actorId: session.user.id,
+        });
+      }
+    }
+
+    if (statusNotifications.length > 0) {
+      await prisma.notification.createMany({ data: statusNotifications });
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {

@@ -148,7 +148,7 @@ export async function PATCH(request: Request) {
   }
 }
 
-// Xóa thành viên khỏi Workspace (chỉ ADMIN)
+// Xóa thành viên khỏi Workspace (ADMIN) hoặc tự rời Workspace (?leave=1)
 export async function DELETE(request: Request) {
   try {
     const session = await auth();
@@ -159,9 +159,51 @@ export async function DELETE(request: Request) {
     const { searchParams } = new URL(request.url);
     const workspaceId = searchParams.get("workspaceId");
     const memberId = searchParams.get("memberId");
+    const isSelfLeave = searchParams.get("leave") === "1";
 
-    if (!workspaceId || !memberId) {
-      return NextResponse.json({ error: "Thiếu workspaceId hoặc memberId" }, { status: 400 });
+    if (!workspaceId) {
+      return NextResponse.json({ error: "Thiếu workspaceId" }, { status: 400 });
+    }
+
+    // Luồng thành viên tự rời Workspace
+    if (isSelfLeave) {
+      const selfMembership = await prisma.workspaceMember.findUnique({
+        where: {
+          userId_workspaceId: {
+            userId: session.user.id,
+            workspaceId,
+          },
+        },
+      });
+
+      if (!selfMembership) {
+        return NextResponse.json(
+          { error: "Bạn không phải là thành viên của Workspace này" },
+          { status: 404 }
+        );
+      }
+
+      if (selfMembership.role === Role.ADMIN) {
+        const adminCount = await prisma.workspaceMember.count({
+          where: { workspaceId, role: Role.ADMIN },
+        });
+        if (adminCount <= 1) {
+          return NextResponse.json(
+            {
+              error:
+                "Bạn là quản trị viên (ADMIN) duy nhất. Hãy phân quyền ADMIN cho người khác trước khi rời hoặc xóa Workspace.",
+            },
+            { status: 400 }
+          );
+        }
+      }
+
+      await prisma.workspaceMember.delete({ where: { id: selfMembership.id } });
+      return NextResponse.json({ success: true, left: true });
+    }
+
+    if (!memberId) {
+      return NextResponse.json({ error: "Thiếu memberId" }, { status: 400 });
     }
 
     const currentRole = await getUserWorkspaceRole(session.user.id, workspaceId);

@@ -1,44 +1,43 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
-import { Sparkles, User, Mail, Lock, ArrowRight } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
+import { AuthShell } from "@/components/auth/auth-shell";
+import { evaluatePasswordStrength } from "@/lib/password-strength";
 
-gsap.registerPlugin(useGSAP);
+const STRENGTH_BAR_COLORS: Record<number, string> = {
+  1: "bg-rose-500",
+  2: "bg-amber-500",
+  3: "bg-indigo-500",
+  4: "bg-emerald-500",
+};
 
-export default function RegisterPage() {
+const STRENGTH_TEXT_COLORS: Record<number, string> = {
+  0: "text-slate-500 dark:text-zinc-400",
+  1: "text-rose-600 dark:text-rose-400",
+  2: "text-amber-600 dark:text-amber-400",
+  3: "text-indigo-600 dark:text-indigo-400",
+  4: "text-emerald-600 dark:text-emerald-400",
+};
+
+function RegisterFormContent() {
   const router = useRouter();
-  const containerRef = useRef<HTMLDivElement>(null);
+  const searchParams = useSearchParams();
+  const inviteToken = searchParams.get("invite");
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [inviteToken] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    return new URLSearchParams(window.location.search).get("invite");
-  });
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Hiệu ứng GSAP Timeline khi mở trang đăng ký
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.from(".auth-stagger", {
-          y: 16,
-          autoAlpha: 0,
-          duration: 0.45,
-          stagger: 0.08,
-          ease: "power3.out",
-          clearProps: "transform,opacity,visibility",
-        });
-      });
-    },
-    { scope: containerRef }
+  const strength = useMemo(
+    () => evaluatePasswordStrength(password),
+    [password]
   );
 
   async function handleRegister(e: React.FormEvent) {
@@ -50,8 +49,8 @@ export default function RegisterPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name,
-          email,
+          name: name.trim(),
+          email: email.trim(),
           password,
           inviteToken: inviteToken ?? undefined,
         }),
@@ -59,162 +58,195 @@ export default function RegisterPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Không thể đăng ký");
+        setError(data.error ?? "Không thể đăng ký tài khoản.");
         return;
       }
 
       // Tự động đăng nhập ngay sau khi đăng ký thành công
       await signIn("credentials", {
-        email,
+        email: email.trim(),
         password,
         redirect: false,
       });
       router.push("/");
       router.refresh();
     } catch {
-      setError("Lỗi kết nối máy chủ");
+      setError("Lỗi kết nối máy chủ.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div
-      ref={containerRef}
-      className="min-h-screen flex items-center justify-center bg-app-canvas bg-hairline-grid text-slate-900 dark:text-zinc-50 p-4 relative overflow-hidden"
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 w-[620px] h-56 rounded-full bg-gradient-to-r from-indigo-500/20 via-violet-500/15 to-emerald-500/15 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent pointer-events-none"
-      />
-
-      <div className="w-full max-w-md space-y-6 relative z-10">
-        <div className="text-center space-y-2 auth-stagger">
-          <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 mb-2">
-            <Sparkles className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-[-0.025em] text-balance">
-            Tạo tài khoản LineFlow AI
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-zinc-400 text-pretty">
-            Hệ thống sẽ tự khởi tạo Workspace riêng cho bạn
-          </p>
-        </div>
-
-        <div className="auth-stagger rounded-2xl border border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#111114]/95 glass-surface backdrop-blur-md p-6 shadow-2xl">
-          <form onSubmit={handleRegister} className="space-y-4">
-            <div>
-              <label
-                htmlFor="register-name"
-                className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1.5"
-              >
-                Họ và tên
-              </label>
-              <div className="relative">
-                <User
-                  className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  id="register-name"
-                  name="name"
-                  type="text"
-                  autoComplete="name"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Nguyễn Văn A…"
-                  className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition-colors"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="register-email"
-                className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1.5"
-              >
-                Email
-              </label>
-              <div className="relative">
-                <Mail
-                  className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  id="register-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  spellCheck={false}
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com…"
-                  className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition-colors"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="register-password"
-                className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1.5"
-              >
-                Mật khẩu (tối thiểu 6 ký tự)
-              </label>
-              <div className="relative">
-                <Lock
-                  className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  id="register-password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition-colors"
-                />
-              </div>
-            </div>
-
-            {error && (
-              <div
-                role="alert"
-                aria-live="polite"
-                className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2"
-              >
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/25 disabled:opacity-50 text-sm font-semibold flex items-center justify-center gap-2 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
-            >
-              {loading ? "Đang tạo tài khoản…" : "Đăng ký & Bắt đầu"}
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </form>
-        </div>
-
-        <p className="auth-stagger text-center text-xs text-slate-500 dark:text-zinc-400">
+    <AuthShell
+      title="Tạo tài khoản mới"
+      subtitle={
+        inviteToken
+          ? "Hoàn tất đăng ký để tự động tham gia Workspace qua liên kết mời."
+          : "Hệ thống sẽ tự động khởi tạo Workspace riêng cho bạn sau vài giây."
+      }
+      footer={
+        <>
           Đã có tài khoản?{" "}
-          <Link href="/login" className="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">
+          <Link
+            href="/login"
+            className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline"
+          >
             Quay lại đăng nhập
           </Link>
-        </p>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <form onSubmit={handleRegister} className="space-y-4">
+        <div>
+          <label
+            htmlFor="register-name"
+            className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5"
+          >
+            Họ và tên
+          </label>
+          <div className="relative">
+            <User
+              className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              id="register-name"
+              name="name"
+              type="text"
+              autoComplete="name"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nguyễn Văn A"
+              className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg bg-slate-50 dark:bg-[#18181b] text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition-colors"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="register-email"
+            className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5"
+          >
+            Email
+          </label>
+          <div className="relative">
+            <Mail
+              className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              id="register-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              spellCheck={false}
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg bg-slate-50 dark:bg-[#18181b] text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition-colors"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="register-password"
+            className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5"
+          >
+            Mật khẩu (tối thiểu 6 ký tự)
+          </label>
+          <div className="relative">
+            <Lock
+              className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              id="register-password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full pl-9 pr-10 py-2.5 text-sm rounded-lg bg-slate-50 dark:bg-[#18181b] text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition-colors"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 transition-colors cursor-pointer"
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Eye className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
+          {/* Thanh đo độ mạnh mật khẩu 4 cấp độ */}
+          <div className="mt-2 space-y-1">
+            <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
+              {[1, 2, 3, 4].map((level) => (
+                <div
+                  key={level}
+                  className={`h-1 rounded-full transition-colors ${
+                    strength.score >= level
+                      ? STRENGTH_BAR_COLORS[strength.score]
+                      : "bg-slate-200 dark:bg-white/10"
+                  }`}
+                />
+              ))}
+            </div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className={`font-medium ${STRENGTH_TEXT_COLORS[strength.score]}`}>
+                Độ mạnh: {strength.label}
+              </span>
+              <span className="text-slate-500 dark:text-zinc-400 truncate max-w-[240px]">
+                {strength.hint}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            aria-live="polite"
+            className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/25 rounded-lg px-3 py-2"
+          >
+            {error}
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shadow-indigo-600/25 disabled:opacity-50 text-sm font-semibold flex items-center justify-center gap-2 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
+        >
+          {loading ? "Đang tạo tài khoản…" : "Đăng ký & Bắt đầu"}
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </form>
+    </AuthShell>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-app-canvas text-slate-500 dark:text-zinc-400 text-sm">
+          Đang tải trang đăng ký…
+        </div>
+      }
+    >
+      <RegisterFormContent />
+    </Suspense>
   );
 }

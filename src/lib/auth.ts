@@ -20,10 +20,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Mật khẩu", type: "password" },
       },
       async authorize(credentials) {
-        const email = credentials?.email as string | undefined;
+        const rawEmail = credentials?.email as string | undefined;
         const password = credentials?.password as string | undefined;
 
-        if (!email || !password) return null;
+        if (!rawEmail || !password) return null;
+
+        // Chuẩn hóa email chữ thường giống luồng đăng ký và mời thành viên
+        const email = rawEmail.trim().toLowerCase();
 
         const user = await prisma.user.findUnique({
           where: { email },

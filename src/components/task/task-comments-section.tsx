@@ -72,8 +72,8 @@ export function TaskCommentsSection({
   }
 
   return (
-    <div className="space-y-3 pt-4 border-t border-zinc-800">
-      <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+    <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/[0.08]">
+      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
         <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
         Thảo luận ({comments.length})
       </h4>
@@ -85,10 +85,12 @@ export function TaskCommentsSection({
           return (
             <div
               key={c.id}
-              className="rounded-xl bg-zinc-900/60 border border-zinc-800/80 p-3 text-sm space-y-1.5"
+              className="rounded-xl bg-slate-50 dark:bg-[#18181b]/80 border border-slate-200/80 dark:border-white/[0.08] p-3 text-sm space-y-1.5"
             >
-              <div className="flex items-center justify-between text-xs text-zinc-400">
-                <span className="font-medium text-zinc-200">{c.author.name}</span>
+              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+                <span className="font-medium text-slate-800 dark:text-zinc-100">
+                  {c.author.name}
+                </span>
                 <div className="flex items-center gap-2">
                   <span className="tabular-nums">{formatDateShort(c.createdAt)}</span>
                   {isAuthor && !isEditing && (
@@ -99,7 +101,7 @@ export function TaskCommentsSection({
                         setEditingCommentId(c.id);
                         setEditingCommentText(c.content);
                       }}
-                      className="text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                      className="text-slate-400 dark:text-zinc-500 hover:text-slate-800 dark:hover:text-zinc-200 cursor-pointer"
                     >
                       <Pencil className="w-3 h-3" aria-hidden="true" />
                     </button>
@@ -109,7 +111,7 @@ export function TaskCommentsSection({
                       type="button"
                       aria-label="Xóa bình luận"
                       onClick={() => onDeleteComment(c.id)}
-                      className="text-zinc-500 hover:text-rose-400 cursor-pointer"
+                      className="text-slate-400 dark:text-zinc-500 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" aria-hidden="true" />
                     </button>
@@ -122,13 +124,13 @@ export function TaskCommentsSection({
                   <input
                     value={editingCommentText}
                     onChange={(e) => setEditingCommentText(e.target.value)}
-                    className="flex-1 text-xs px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                    className="flex-1 text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0f0f12] text-slate-900 dark:text-zinc-100 border border-slate-300 dark:border-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                   />
                   <button
                     type="button"
                     aria-label="Lưu bình luận"
                     onClick={() => handleSaveEdit(c.id)}
-                    className="p-1.5 rounded-lg btn-biolum-gradient cursor-pointer"
+                    className="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -136,13 +138,13 @@ export function TaskCommentsSection({
                     type="button"
                     aria-label="Hủy sửa bình luận"
                     onClick={() => setEditingCommentId(null)}
-                    className="p-1.5 rounded-lg bg-zinc-800 text-zinc-300 cursor-pointer"
+                    className="p-1.5 rounded-lg bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-zinc-300 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               ) : (
-                <div className="text-zinc-300 text-xs leading-relaxed">
+                <div className="text-slate-700 dark:text-zinc-300 text-xs leading-relaxed">
                   <MarkdownText content={formatMentionText(c.content)} />
                 </div>
               )}
@@ -154,8 +156,8 @@ export function TaskCommentsSection({
       {canEdit && (
         <div className="relative">
           {mentionCandidates.length > 0 && (
-            <div className="absolute bottom-full left-0 mb-1.5 w-64 rounded-xl border border-teal-500/30 bg-[#0b1916] shadow-xl p-1 z-20">
-              <div className="px-2 py-1 text-[10px] text-zinc-400 uppercase">
+            <div className="absolute bottom-full left-0 mb-1.5 w-64 rounded-xl border border-slate-200 dark:border-indigo-500/30 bg-white dark:bg-[#111114] shadow-xl p-1 z-20">
+              <div className="px-2 py-1 text-[10px] text-slate-500 dark:text-zinc-400 uppercase">
                 Nhắc đến thành viên
               </div>
               {mentionCandidates.map((m) => (
@@ -163,10 +165,12 @@ export function TaskCommentsSection({
                   key={m.user.id}
                   type="button"
                   onClick={() => handleSelectMention(m)}
-                  className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-zinc-200 hover:bg-teal-500/15 flex items-center justify-between cursor-pointer"
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-800 dark:text-zinc-200 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 flex items-center justify-between cursor-pointer"
                 >
                   <span>{m.user.name}</span>
-                  <span className="text-[10px] text-zinc-500">{m.role}</span>
+                  <span className="text-[10px] text-slate-400 dark:text-zinc-500">
+                    {m.role}
+                  </span>
                 </button>
               ))}
             </div>
@@ -177,11 +181,11 @@ export function TaskCommentsSection({
               value={newComment}
               onChange={(e) => handleCommentInputChange(e.target.value)}
               placeholder="Viết bình luận… (gõ @ để nhắc tên đồng đội)"
-              className="flex-1 text-xs px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 focus:outline-none focus:border-teal-500"
+              className="flex-1 text-xs px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#18181b] text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-white/10 focus:outline-none focus:border-indigo-500"
             />
             <button
               type="submit"
-              className="px-3 py-2 rounded-lg btn-biolum-gradient text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+              className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" aria-hidden="true" /> Gửi
             </button>

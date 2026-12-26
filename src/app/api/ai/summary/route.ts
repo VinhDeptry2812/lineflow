@@ -3,12 +3,26 @@ import { generateText } from "ai";
 import { google } from "@ai-sdk/google";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getUserWorkspaceRole } from "@/lib/permissions";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Bạn cần đăng nhập" }, { status: 401 });
+    }
+
+    // Giới hạn tần suất gọi AI tóm tắt (20 lần / 10 phút / người dùng)
+    const rate = checkRateLimit(`ai:summary:${session.user.id}`, 20, 10 * 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Bạn đang gửi yêu cầu AI quá nhanh. Vui lòng thử lại sau ít phút." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        }
+      );
     }
 
     const { projectId } = (await request.json()) as { projectId?: string };
@@ -23,12 +37,23 @@ export async function POST(request: Request) {
           include: {
             assignee: { select: { name: true } },
           },
+          orderBy: { updatedAt: "desc" },
+          take: 200,
         },
       },
     });
 
     if (!project) {
       return NextResponse.json({ error: "Không tìm thấy dự án" }, { status: 404 });
+    }
+
+    // Chống Cross-Tenant IDOR: xác minh người dùng là thành viên của Workspace chứa dự án
+    const role = await getUserWorkspaceRole(session.user.id, project.workspaceId);
+    if (!role) {
+      return NextResponse.json(
+        { error: "Bạn không có quyền truy cập dự án này" },
+        { status: 403 }
+      );
     }
 
     const total = project.tasks.length;

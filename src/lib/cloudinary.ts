@@ -22,30 +22,65 @@ export const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // Giới hạn 5MB mỗi 
 export interface UploadResult {
   fileUrl: string;
   publicId: string | null;
-  storageMode: "cloudinary" | "local";
+  storageMode: "cloudinary" | "local" | "data-url";
+}
+
+export interface CloudinaryConfig {
+  cloudName: string;
+  apiKey: string;
+  apiSecret: string;
+}
+
+// Giới hạn tối đa cho chế độ fallback Data URL trên môi trường serverless (1MB)
+const MAX_VERCEL_FALLBACK_BYTES = 1 * 1024 * 1024;
+
+// Phân tích chuỗi CLOUDINARY_URL dạng cloudinary://<api_key>:<api_secret>@<cloud_name>
+export function parseCloudinaryUrl(url?: string | null): CloudinaryConfig | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed.startsWith("cloudinary://")) return null;
+
+  try {
+    const parsed = new URL(trimmed);
+    const cloudName = decodeURIComponent(parsed.hostname || "").trim();
+    const apiKey = decodeURIComponent(parsed.username || "").trim();
+    const apiSecret = decodeURIComponent(parsed.password || "").trim();
+    if (!cloudName || !apiKey || !apiSecret) return null;
+    return { cloudName, apiKey, apiSecret };
+  } catch {
+    return null;
+  }
+}
+
+// Lấy cấu hình Cloudinary: ưu tiên 3 biến rời, fallback sang CLOUDINARY_URL
+export function getCloudinaryConfig(): CloudinaryConfig | null {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+
+  if (cloudName && apiKey && apiSecret) {
+    return { cloudName, apiKey, apiSecret };
+  }
+
+  return parseCloudinaryUrl(process.env.CLOUDINARY_URL);
 }
 
 // Kiểm tra xem môi trường đã cấu hình đầy đủ Cloudinary chưa
 export function isCloudinaryConfigured(): boolean {
-  return Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME &&
-      process.env.CLOUDINARY_API_KEY &&
-      process.env.CLOUDINARY_API_SECRET
-  );
+  return getCloudinaryConfig() !== null;
 }
 
-// Tải tệp lên Cloudinary qua Signed Upload API, hoặc fallback lưu cục bộ nếu chưa cấu hình key
+// Tải tệp lên Cloudinary qua Signed Upload API, hoặc fallback an toàn nếu chưa cấu hình key
 export async function uploadAttachmentFile(
   file: File,
   taskId: string
 ): Promise<UploadResult> {
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
+  const config = getCloudinaryConfig();
 
-  if (isCloudinaryConfigured()) {
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME!;
-    const apiKey = process.env.CLOUDINARY_API_KEY!;
-    const apiSecret = process.env.CLOUDINARY_API_SECRET!;
+  if (config) {
+    const { cloudName, apiKey, apiSecret } = config;
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = `lineflow/tasks/${taskId}`;
 
@@ -90,6 +125,21 @@ export async function uploadAttachmentFile(
     };
   }
 
+  // Fallback an toàn trên Vercel (filesystem chỉ đọc): mã hóa Data URL cho tệp nhỏ <= 1MB
+  if (process.env.VERCEL) {
+    if (buffer.byteLength > MAX_VERCEL_FALLBACK_BYTES) {
+      throw new Error(
+        "Chưa cấu hình Cloudinary trên máy chủ. Chế độ dự phòng chỉ hỗ trợ tệp tối đa 1MB."
+      );
+    }
+    const mime = file.type || "application/octet-stream";
+    return {
+      fileUrl: `data:${mime};base64,${buffer.toString("base64")}`,
+      publicId: null,
+      storageMode: "data-url",
+    };
+  }
+
   // Chế độ fallback cục bộ an toàn khi chưa cấu hình Cloudinary trong .env
   const safeBaseName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
   const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeBaseName}`;
@@ -111,11 +161,10 @@ export async function deleteAttachmentAsset(
   publicId: string | null | undefined,
   fileType: string
 ): Promise<void> {
-  if (publicId && isCloudinaryConfigured()) {
+  const config = getCloudinaryConfig();
+  if (publicId && config) {
     try {
-      const cloudName = process.env.CLOUDINARY_CLOUD_NAME!;
-      const apiKey = process.env.CLOUDINARY_API_KEY!;
-      const apiSecret = process.env.CLOUDINARY_API_SECRET!;
+      const { cloudName, apiKey, apiSecret } = config;
       const timestamp = Math.floor(Date.now() / 1000);
       const paramsToSign = `public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
       const signature = crypto

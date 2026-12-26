@@ -102,7 +102,7 @@ function SortableTaskCard({
           >
             {typeMeta.shortLabel}
           </span>
-          <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
+          <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
             {task.code}
           </span>
           {isBlocked && (
@@ -142,7 +142,7 @@ function SortableTaskCard({
       {(task.epic || task.labels.length > 0) && (
         <div className="flex flex-wrap gap-1 mb-3">
           {task.epic && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 border border-violet-500/25 truncate max-w-[120px]">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 truncate max-w-[120px]">
               {task.epic.code}
             </span>
           )}
@@ -206,7 +206,8 @@ function SortableTaskCard({
               width={20}
               height={20}
               loading="lazy"
-              className="w-5 h-5 rounded-full bg-zinc-800"
+              decoding="async"
+              className="w-5 h-5 rounded-full bg-slate-200 dark:bg-zinc-800"
             />
           </div>
         ) : (
@@ -365,6 +366,7 @@ export function KanbanBoard({
 
   return (
     <DndContext
+      id="lineflow-kanban-dnd"
       sensors={sensors}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}

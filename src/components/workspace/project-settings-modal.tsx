@@ -156,7 +156,7 @@ function ProjectSettingsModalContent({
 
           {project && (
             <>
-              <div className="grid grid-cols-3 gap-3 pt-2 border-t border-zinc-800">
+              <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-200 dark:border-white/[0.08]">
                 <div className="col-span-2">
                   <label htmlFor="settings-proj-name" className="block text-xs text-zinc-400 mb-1">
                     Tên dự án
@@ -203,7 +203,7 @@ function ProjectSettingsModalContent({
             </>
           )}
 
-          <div className="flex items-center justify-between pt-3 border-t border-zinc-800">
+          <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-white/[0.08]">
             <div>
               {isAdmin && project && workspace.projects.length > 1 && (
                 confirmDelete ? (
@@ -241,7 +241,7 @@ function ProjectSettingsModalContent({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                className="px-4 py-2 rounded-lg text-xs text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer"
               >
                 Đóng
               </button>

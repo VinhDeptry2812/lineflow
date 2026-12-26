@@ -26,7 +26,7 @@ export function MarkdownText({
         return (
           <code
             key={idx}
-            className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300"
+            className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300"
           >
             {token.slice(1, -1)}
           </code>

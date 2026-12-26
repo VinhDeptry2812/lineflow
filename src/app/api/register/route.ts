@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 // Schema kiểm tra dữ liệu đăng ký (hỗ trợ inviteToken tùy chọn)
 const registerSchema = z.object({
@@ -14,6 +15,19 @@ const registerSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    // Giới hạn tần suất đăng ký theo IP (tối đa 10 lần / 15 phút) chống spam tài khoản
+    const ip = getClientIp(request);
+    const rate = checkRateLimit(`register:${ip}`, 10, 15 * 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Bạn thao tác đăng ký quá nhiều lần. Vui lòng thử lại sau ít phút." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await request.json();
     const parsed = registerSchema.safeParse(body);
 
@@ -24,7 +38,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const { name, email, password, inviteToken } = parsed.data;
+    const name = parsed.data.name.trim();
+    // Chuẩn hóa email chữ thường khớp hoàn toàn với luồng đăng nhập Auth.js
+    const email = parsed.data.email.trim().toLowerCase();
+    const { password, inviteToken } = parsed.data;
 
     const existingUser = await prisma.user.findUnique({
       where: { email },
@@ -55,28 +72,33 @@ export async function POST(request: Request) {
 
     const user = await prisma.$transaction(async (tx) => {
       if (validInvitation) {
-        const created = await tx.user.create({
-          data: {
-            name,
-            email,
-            passwordHash,
-            avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}`,
-            memberships: {
-              create: {
-                role: validInvitation.role,
-                workspaceId: validInvitation.workspaceId,
-              },
-            },
+        // Khóa nguyên tử token mời để chống dùng trùng đồng thời
+        const claimed = await tx.workspaceInvitation.updateMany({
+          where: {
+            id: validInvitation.id,
+            acceptedAt: null,
+            expiresAt: { gt: new Date() },
           },
-          select: { id: true, name: true, email: true },
-        });
-
-        await tx.workspaceInvitation.update({
-          where: { id: validInvitation.id },
           data: { acceptedAt: new Date() },
         });
 
-        return created;
+        if (claimed.count > 0) {
+          return tx.user.create({
+            data: {
+              name,
+              email,
+              passwordHash,
+              avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}`,
+              memberships: {
+                create: {
+                  role: validInvitation.role,
+                  workspaceId: validInvitation.workspaceId,
+                },
+              },
+            },
+            select: { id: true, name: true, email: true },
+          });
+        }
       }
 
       // Tạo người dùng mới kèm Workspace cá nhân mặc định nếu không có lời mời

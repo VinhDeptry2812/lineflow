@@ -59,6 +59,29 @@ export async function PATCH(
       }
     }
 
+    // Chống Cross-Project IDOR: nếu có Sprint đích khi hoàn thành, xác minh thuộc cùng dự án
+    if (body.moveIncompleteToSprintId) {
+      if (body.moveIncompleteToSprintId === id) {
+        return NextResponse.json(
+          { error: "Không thể chuyển công việc sang chính Sprint đang hoàn thành" },
+          { status: 400 }
+        );
+      }
+      const targetSprint = await prisma.sprint.findFirst({
+        where: {
+          id: body.moveIncompleteToSprintId,
+          projectId: existing.projectId,
+        },
+        select: { id: true },
+      });
+      if (!targetSprint) {
+        return NextResponse.json(
+          { error: "Sprint đích không thuộc dự án hiện tại" },
+          { status: 400 }
+        );
+      }
+    }
+
     // Nếu hoàn thành Sprint: chuyển các task chưa DONE sang Sprint kế tiếp hoặc Backlog trong transaction
     const updated = await prisma.$transaction(async (tx) => {
       if (body.status === SprintStatus.COMPLETED && existing.status !== SprintStatus.COMPLETED) {

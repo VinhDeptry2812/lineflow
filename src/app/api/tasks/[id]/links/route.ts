@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { NotificationType } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
 import { createTaskLinkSchema, formatZodError } from "@/lib/validators";
+import { buildNotificationEvents } from "@/lib/notifications";
 
 // Tạo liên kết phụ thuộc giữa 2 công việc trong cùng dự án
 export async function POST(
@@ -36,7 +38,14 @@ export async function POST(
       }),
       prisma.task.findUnique({
         where: { id: targetTaskId },
-        select: { id: true, code: true, projectId: true },
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          projectId: true,
+          assigneeId: true,
+          creatorId: true,
+        },
       }),
     ]);
 
@@ -83,6 +92,34 @@ export async function POST(
         actorId: session.user.id,
       },
     });
+
+    // Phát thông báo TASK_BLOCKED cho người phụ trách công việc bị chặn
+    if (type === "BLOCKS" || type === "IS_BLOCKED_BY") {
+      const actorId = session.user.id;
+      const blockedTask = type === "BLOCKS" ? targetTask : sourceTask;
+      const blockerCode = type === "BLOCKS" ? sourceTask.code : targetTask.code;
+      const events = buildNotificationEvents({
+        type: "TASK_BLOCKED",
+        actorId,
+        recipientIds: [blockedTask.assigneeId, blockedTask.creatorId],
+        title: `${blockedTask.code} đang bị chặn`,
+        message: `${session.user.name ?? "Thành viên"} đánh dấu "${blockedTask.title}" bị chặn bởi ${blockerCode}.`,
+        taskId: blockedTask.id,
+      });
+
+      if (events.length > 0) {
+        await prisma.notification.createMany({
+          data: events.map((ev) => ({
+            type: NotificationType.TASK_BLOCKED,
+            title: ev.title,
+            message: ev.message,
+            userId: ev.userId,
+            taskId: blockedTask.id,
+            actorId,
+          })),
+        });
+      }
+    }
 
     return NextResponse.json({ link }, { status: 201 });
   } catch (error) {

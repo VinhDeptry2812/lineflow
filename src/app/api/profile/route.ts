@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { sanitizeAvatarUrl } from "@/lib/security";
 
 // Cập nhật hồ sơ cá nhân (tên hiển thị, avatar, đổi mật khẩu)
 export async function PATCH(request: Request) {
@@ -51,11 +52,28 @@ export async function PATCH(request: Request) {
       nextPasswordHash = await bcrypt.hash(newPassword, 10);
     }
 
+    let safeAvatarUrl: string | null | undefined = undefined;
+    if (avatarUrl !== undefined) {
+      try {
+        safeAvatarUrl = sanitizeAvatarUrl(avatarUrl);
+      } catch (err) {
+        return NextResponse.json(
+          {
+            error:
+              err instanceof Error
+                ? err.message
+                : "Đường dẫn ảnh đại diện không hợp lệ",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     const updated = await prisma.user.update({
       where: { id: user.id },
       data: {
         name: name?.trim() ? name.trim() : undefined,
-        avatarUrl: avatarUrl !== undefined ? avatarUrl?.trim() || null : undefined,
+        avatarUrl: safeAvatarUrl,
         passwordHash: nextPasswordHash,
       },
       select: {

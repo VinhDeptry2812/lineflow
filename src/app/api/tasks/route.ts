@@ -75,6 +75,7 @@ export async function GET(request: Request) {
       where: { projectId },
       include: TASK_LIST_INCLUDE,
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      take: 300,
     });
 
     return NextResponse.json({ tasks });

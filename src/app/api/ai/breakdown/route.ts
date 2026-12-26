@@ -3,6 +3,7 @@ import { generateObject } from "ai";
 import { google } from "@ai-sdk/google";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 // Schema dữ liệu có cấu trúc mà AI phải trả về
 const breakdownResponseSchema = z.object({
@@ -67,6 +68,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Bạn cần đăng nhập" }, { status: 401 });
     }
 
+    // Giới hạn tần suất gọi AI chia nhỏ công việc (20 lần / 10 phút / người dùng)
+    const rate = checkRateLimit(`ai:breakdown:${session.user.id}`, 20, 10 * 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Bạn đang gửi yêu cầu AI quá nhanh. Vui lòng thử lại sau ít phút." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        }
+      );
+    }
+
     const { prompt, projectName } = (await request.json()) as {
       prompt?: string;
       projectName?: string;
@@ -75,6 +88,13 @@ export async function POST(request: Request) {
     if (!prompt || prompt.trim().length < 5) {
       return NextResponse.json(
         { error: "Vui lòng nhập mô tả tính năng ít nhất 5 ký tự" },
+        { status: 400 }
+      );
+    }
+
+    if (prompt.trim().length > 2000) {
+      return NextResponse.json(
+        { error: "Mô tả tính năng tối đa 2000 ký tự" },
         { status: 400 }
       );
     }

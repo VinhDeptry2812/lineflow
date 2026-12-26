@@ -93,6 +93,27 @@ export const createCommentSchema = z.object({
     .max(5000, "Bình luận tối đa 5000 ký tự"),
 });
 
+// Schema payload cho POST /api/tasks/bulk (thao tác hàng loạt trên ListView)
+export const bulkTaskActionSchema = z
+  .object({
+    taskIds: z
+      .array(z.string().trim().min(1, "Mã công việc không hợp lệ"))
+      .min(1, "Cần chọn ít nhất một công việc")
+      .max(100, "Tối đa thao tác 100 công việc cùng lúc"),
+    action: z.enum(["update", "delete"]),
+    status: taskStatusSchema.optional(),
+    priority: taskPrioritySchema.optional(),
+    sprintId: z.string().trim().min(1).nullable().optional(),
+  })
+  .refine(
+    (data) =>
+      data.action === "delete" ||
+      data.status !== undefined ||
+      data.priority !== undefined ||
+      data.sprintId !== undefined,
+    { message: "Cần chọn ít nhất một trường để cập nhật hàng loạt" }
+  );
+
 // Trích xuất phần số thứ tự từ mã công việc (ví dụ: "LF-12" -> 12)
 export function parseTaskCodeNumber(code: string): number {
   const match = /-(\d+)$/.exec(code.trim());

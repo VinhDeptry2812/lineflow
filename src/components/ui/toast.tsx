@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { syncThemeFromStorage } from "@/lib/theme";
 
 type ToastType = "success" | "error" | "info";
 
@@ -21,6 +22,11 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 // Provider quản lý thông báo Toast toàn ứng dụng
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  // Đồng bộ giao diện Sáng / Tối từ localStorage cho toàn ứng dụng
+  useEffect(() => {
+    syncThemeFromStorage();
+  }, []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -52,28 +58,28 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             className={cn(
               "pointer-events-auto flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur-xl modal-surface",
               toast.type === "success" &&
-                "border-emerald-500/30 bg-zinc-950/90 text-emerald-300",
+                "border-emerald-300 dark:border-emerald-500/30 bg-white/95 dark:bg-[#111114]/95 text-emerald-700 dark:text-emerald-300",
               toast.type === "error" &&
-                "border-rose-500/30 bg-zinc-950/90 text-rose-300",
+                "border-rose-300 dark:border-rose-500/30 bg-white/95 dark:bg-[#111114]/95 text-rose-700 dark:text-rose-300",
               toast.type === "info" &&
-                "border-zinc-700 bg-zinc-950/90 text-zinc-200"
+                "border-slate-200 dark:border-white/15 bg-white/95 dark:bg-[#111114]/95 text-slate-700 dark:text-zinc-200"
             )}
           >
             {toast.type === "success" && (
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" aria-hidden="true" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             )}
             {toast.type === "error" && (
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" aria-hidden="true" />
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
             )}
             {toast.type === "info" && (
-              <Info className="w-4 h-4 shrink-0 text-indigo-400" aria-hidden="true" />
+              <Info className="w-4 h-4 shrink-0 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
             )}
             <span className="flex-1 text-pretty">{toast.message}</span>
             <button
               type="button"
               aria-label="Đóng thông báo"
               onClick={() => dismissToast(toast.id)}
-              className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 tactile-press cursor-pointer"
+              className="p-1 rounded-md text-slate-400 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 tactile-press cursor-pointer"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>

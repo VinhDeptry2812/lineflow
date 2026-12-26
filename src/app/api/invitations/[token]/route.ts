@@ -80,7 +80,21 @@ export async function POST(
       },
     });
 
-    await prisma.$transaction(async (tx) => {
+    const claimed = await prisma.$transaction(async (tx) => {
+      // Đánh dấu nguyên tử để chống race condition 2 người dùng cùng token 1 lần
+      const claimResult = await tx.workspaceInvitation.updateMany({
+        where: {
+          id: invitation.id,
+          acceptedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        data: { acceptedAt: new Date() },
+      });
+
+      if (claimResult.count === 0) {
+        return false;
+      }
+
       if (!existingMember) {
         await tx.workspaceMember.create({
           data: {
@@ -90,11 +104,16 @@ export async function POST(
           },
         });
       }
-      await tx.workspaceInvitation.update({
-        where: { id: invitation.id },
-        data: { acceptedAt: new Date() },
-      });
+
+      return true;
     });
+
+    if (!claimed) {
+      return NextResponse.json(
+        { error: "Link mời này vừa được sử dụng hoặc đã hết hạn" },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({
       success: true,

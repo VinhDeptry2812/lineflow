@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -23,6 +24,8 @@ import {
 } from "@/components/workspace/workspace-filter-bar";
 import { useToast } from "@/components/ui/toast";
 import { isTaskOverdue } from "@/lib/utils";
+import { toggleAppTheme } from "@/lib/theme";
+import { extractDateKey, formatDateKey } from "@/lib/calendar";
 
 gsap.registerPlugin(useGSAP);
 
@@ -32,6 +35,11 @@ const BacklogSprintsView = dynamic(
     import("@/components/board/backlog-sprints-view").then(
       (m) => m.BacklogSprintsView
     ),
+  { ssr: false }
+);
+const CalendarView = dynamic(
+  () =>
+    import("@/components/board/calendar-view").then((m) => m.CalendarView),
   { ssr: false }
 );
 const AnalyticsView = dynamic(
@@ -87,16 +95,11 @@ const VALID_TABS: ActiveTab[] = [
   "kanban",
   "backlog",
   "list",
+  "calendar",
   "mytasks",
   "analytics",
   "activity",
 ];
-
-// Đọc tham số từ URL query string an toàn cho cả SSR và Client
-function readUrlParam(key: string): string | null {
-  if (typeof window === "undefined") return null;
-  return new URLSearchParams(window.location.search).get(key);
-}
 
 interface WorkspaceShellProps {
   user: {
@@ -106,44 +109,72 @@ interface WorkspaceShellProps {
     image?: string | null;
   };
   initialWorkspaces: WorkspaceItem[];
+  initialProjectId?: string | null;
+  initialTasks?: TaskItem[];
+  initialSprints?: SprintItem[];
 }
 
 export function WorkspaceShell({
   user,
   initialWorkspaces,
+  initialProjectId = null,
+  initialTasks = [],
+  initialSprints = [],
 }: WorkspaceShellProps) {
   const { showToast } = useToast();
+  const searchParams = useSearchParams();
   const mainContainerRef = useRef<HTMLDivElement>(null);
+  const lastSyncRef = useRef<number>(0);
+  const skippedInitialFetchRef = useRef<boolean>(false);
+
   const [currentUser, setCurrentUser] = useState(user);
   const [workspaces, setWorkspaces] = useState<WorkspaceItem[]>(initialWorkspaces);
+
+  // Đọc tham số URL đồng bộ giữa Server và Client qua useSearchParams để tránh lỗi Hydration
+  const initialProjectParam = searchParams.get("project") || initialProjectId;
+  const initialWorkspaceMatch = initialProjectParam
+    ? initialWorkspaces.find((w) =>
+        w.projects.some((p) => p.id === initialProjectParam)
+      )
+    : undefined;
+
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>(
-    initialWorkspaces[0]?.id ?? ""
+    initialWorkspaceMatch?.id ?? initialWorkspaces[0]?.id ?? ""
   );
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
-    () => readUrlParam("project") || initialWorkspaces[0]?.projects[0]?.id || ""
+    () => initialProjectParam || initialWorkspaces[0]?.projects[0]?.id || ""
   );
-  const [tasks, setTasks] = useState<TaskItem[]>([]);
-  const [sprints, setSprints] = useState<SprintItem[]>([]);
-  const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
+  const [tasks, setTasks] = useState<TaskItem[]>(initialTasks);
+  const [sprints, setSprints] = useState<SprintItem[]>(initialSprints);
+  const [loadedProjectId, setLoadedProjectId] = useState<string | null>(
+    initialProjectId
+  );
 
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
-    const tabParam = readUrlParam("tab") as ActiveTab | null;
+    const tabParam = searchParams.get("tab") as ActiveTab | null;
     return tabParam && VALID_TABS.includes(tabParam) ? tabParam : "kanban";
   });
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<string>(
-    () => readUrlParam("priority") || "ALL"
+    () => searchParams.get("priority") || "ALL"
   );
-  const [typeFilter, setTypeFilter] = useState<string>("ALL");
-  const [epicFilter, setEpicFilter] = useState<string>("ALL");
+  const [typeFilter, setTypeFilter] = useState<string>(
+    () => searchParams.get("type") || "ALL"
+  );
+  const [epicFilter, setEpicFilter] = useState<string>(
+    () => searchParams.get("epic") || "ALL"
+  );
+  const [labelFilter, setLabelFilter] = useState<string>(
+    () => searchParams.get("label") || "ALL"
+  );
   const [assigneeFilter, setAssigneeFilter] = useState<string>(
-    () => readUrlParam("assignee") || "ALL"
+    () => searchParams.get("assignee") || "ALL"
   );
   const [statusFilter, setStatusFilter] = useState<string>(
-    () => readUrlParam("status") || "ALL"
+    () => searchParams.get("status") || "ALL"
   );
   const [overdueOnly, setOverdueOnly] = useState<boolean>(
-    () => readUrlParam("overdue") === "1"
+    () => searchParams.get("overdue") === "1"
   );
   const [showAllBoardTasks, setShowAllBoardTasks] = useState(false);
 
@@ -152,6 +183,7 @@ export function WorkspaceShell({
   const [createDefaultStatus, setCreateDefaultStatus] =
     useState<TaskStatusType>("TODO");
   const [createDefaultSprintId, setCreateDefaultSprintId] = useState<string | null>(null);
+  const [createDefaultDueDate, setCreateDefaultDueDate] = useState<string>("");
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [membersModalOpen, setMembersModalOpen] = useState(false);
@@ -159,13 +191,19 @@ export function WorkspaceShell({
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Đồng bộ URL query params khi người dùng chuyển dự án, tab hoặc bộ lọc
+  // Đồng bộ đầy đủ URL query params khi người dùng chuyển dự án, tab hoặc bộ lọc
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (selectedProjectId) params.set("project", selectedProjectId);
     params.set("tab", activeTab);
     if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
     else params.delete("priority");
+    if (typeFilter !== "ALL") params.set("type", typeFilter);
+    else params.delete("type");
+    if (epicFilter !== "ALL") params.set("epic", epicFilter);
+    else params.delete("epic");
+    if (labelFilter !== "ALL") params.set("label", labelFilter);
+    else params.delete("label");
     if (assigneeFilter !== "ALL") params.set("assignee", assigneeFilter);
     else params.delete("assignee");
     if (statusFilter !== "ALL") params.set("status", statusFilter);
@@ -180,6 +218,9 @@ export function WorkspaceShell({
     selectedProjectId,
     activeTab,
     priorityFilter,
+    typeFilter,
+    epicFilter,
+    labelFilter,
     assigneeFilter,
     statusFilter,
     overdueOnly,
@@ -221,10 +262,16 @@ export function WorkspaceShell({
     }
   }, []);
 
-  // Tải danh sách công việc và Sprint mỗi khi chuyển dự án
+  // Tải danh sách công việc và Sprint mỗi khi chuyển dự án (bỏ qua lần đầu nếu Server đã preload)
   useEffect(() => {
     const projectId = currentProject?.id;
     if (!projectId) return;
+
+    if (!skippedInitialFetchRef.current && projectId === initialProjectId) {
+      skippedInitialFetchRef.current = true;
+      return;
+    }
+
     let cancelled = false;
 
     async function loadProjectData() {
@@ -240,6 +287,7 @@ export function WorkspaceShell({
         if (cancelled) return;
         if (tasksData.tasks) setTasks(tasksData.tasks);
         if (sprintsData.sprints) setSprints(sprintsData.sprints);
+        lastSyncRef.current = Date.now();
       } finally {
         if (!cancelled) setLoadedProjectId(projectId ?? null);
       }
@@ -249,7 +297,29 @@ export function WorkspaceShell({
     return () => {
       cancelled = true;
     };
-  }, [currentProject?.id]);
+  }, [currentProject?.id, initialProjectId]);
+
+  // Tự làm mới dữ liệu nhẹ nhàng khi người dùng quay lại tab (giãn cách tối thiểu 15 giây)
+  useEffect(() => {
+    const projectId = currentProject?.id;
+    if (!projectId) return;
+    if (lastSyncRef.current === 0) {
+      lastSyncRef.current = Date.now();
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState !== "visible") return;
+      const elapsed = Date.now() - lastSyncRef.current;
+      if (elapsed < 15000) return;
+      lastSyncRef.current = Date.now();
+      void fetchTasks(projectId!);
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [currentProject?.id, fetchTasks]);
 
   const activeSprint = useMemo(
     () => sprints.find((s) => s.status === "ACTIVE") ?? null,
@@ -260,6 +330,29 @@ export function WorkspaceShell({
     () => tasks.filter((t) => t.type === "EPIC"),
     [tasks]
   );
+
+  const availableLabels = useMemo(() => {
+    const set = new Set<string>();
+    for (const t of tasks) {
+      for (const lb of t.labels ?? []) {
+        if (lb.trim()) set.add(lb.trim());
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "vi"));
+  }, [tasks]);
+
+  // Danh sách công việc của người dùng hiện tại đang quá hạn hoặc đến hạn hôm nay (hiển thị trên Chuông)
+  const dueAlertTasks = useMemo(() => {
+    const now = new Date();
+    const todayKey = formatDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+    return tasks.filter((t) => {
+      if (t.assigneeId !== currentUser.id || t.status === "DONE" || !t.dueDate) {
+        return false;
+      }
+      const key = extractDateKey(t.dueDate);
+      return Boolean(key && key <= todayKey);
+    });
+  }, [tasks, currentUser.id]);
 
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
@@ -272,6 +365,8 @@ export function WorkspaceShell({
       const matchType =
         typeFilter === "ALL" || (t.type ?? "TASK") === (typeFilter as IssueTypeValue);
       const matchEpic = epicFilter === "ALL" || t.epicId === epicFilter;
+      const matchLabel =
+        labelFilter === "ALL" || (t.labels ?? []).includes(labelFilter);
       const matchAssignee =
         activeTab === "mytasks"
           ? t.assigneeId === currentUser.id
@@ -295,6 +390,7 @@ export function WorkspaceShell({
         matchPriority &&
         matchType &&
         matchEpic &&
+        matchLabel &&
         matchAssignee &&
         matchStatus &&
         matchOverdue &&
@@ -307,6 +403,7 @@ export function WorkspaceShell({
     priorityFilter,
     typeFilter,
     epicFilter,
+    labelFilter,
     assigneeFilter,
     statusFilter,
     overdueOnly,
@@ -449,15 +546,15 @@ export function WorkspaceShell({
   );
 
   function handleToggleTheme() {
-    document.documentElement.classList.toggle("dark");
+    toggleAppTheme();
   }
 
   return (
-    <div className="min-h-screen flex bg-biolum-canvas text-slate-900 dark:text-emerald-50 relative">
-      {/* Vầng sáng cực quang Bio-Luminescent dịu ở đỉnh màn hình */}
+    <div className="min-h-screen flex bg-app-canvas text-slate-900 dark:text-zinc-50 relative">
+      {/* Vầng sáng Indigo tinh tế ở đỉnh màn hình */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -top-24 left-1/2 -translate-x-1/2 w-[720px] h-44 rounded-full bg-gradient-to-r from-teal-500/15 via-emerald-500/10 to-cyan-500/15 blur-3xl z-0"
+        className="pointer-events-none fixed -top-24 left-1/2 -translate-x-1/2 w-[720px] h-44 rounded-full bg-gradient-to-r from-indigo-500/12 via-violet-500/8 to-emerald-500/10 blur-3xl z-0"
       />
 
       <WorkspaceSidebar
@@ -535,6 +632,7 @@ export function WorkspaceShell({
 
           <div className="flex items-center gap-2">
             <NotificationBell
+              dueAlertTasks={dueAlertTasks}
               onSelectTaskById={(taskId, projectId) => {
                 if (projectId && projectId !== currentProject?.id) {
                   setSelectedProjectId(projectId);
@@ -575,6 +673,7 @@ export function WorkspaceShell({
                   type="button"
                   onClick={() => {
                     setCreateDefaultStatus("TODO");
+                    setCreateDefaultDueDate("");
                     setCreateModalOpen(true);
                   }}
                   className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/25 text-xs font-semibold inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
@@ -606,6 +705,8 @@ export function WorkspaceShell({
           onTypeFilterChange={setTypeFilter}
           epicFilter={epicFilter}
           onEpicFilterChange={setEpicFilter}
+          labelFilter={labelFilter}
+          onLabelFilterChange={setLabelFilter}
           overdueOnly={overdueOnly}
           onToggleOverdue={() => setOverdueOnly((v) => !v)}
           activeSprint={activeSprint}
@@ -613,6 +714,7 @@ export function WorkspaceShell({
           onToggleShowAllBoardTasks={() => setShowAllBoardTasks((v) => !v)}
           members={currentWorkspace?.members ?? []}
           epics={epics}
+          availableLabels={availableLabels}
         />
 
         {/* Nội dung chính */}
@@ -656,14 +758,33 @@ export function WorkspaceShell({
                 }}
               />
             </div>
+          ) : activeTab === "calendar" ? (
+            <div className="gsap-stage">
+              <CalendarView
+                tasks={filteredTasks}
+                sprints={sprints}
+                canEdit={canEdit}
+                onSelectTask={(t) => setSelectedTask(t)}
+                onQuickCreateForDate={(dateKey) => {
+                  setCreateDefaultStatus("TODO");
+                  setCreateDefaultSprintId(activeSprint?.id ?? null);
+                  setCreateDefaultDueDate(dateKey);
+                  setCreateModalOpen(true);
+                }}
+              />
+            </div>
           ) : activeTab === "list" || activeTab === "mytasks" ? (
             <div className="gsap-stage">
               <ListView
                 tasks={filteredTasks}
+                sprints={sprints}
                 projectKey={currentProject?.key}
                 canEdit={canEdit}
                 onSelectTask={(t) => setSelectedTask(t)}
                 onMoveTask={handleMoveTask}
+                onBulkUpdated={async () => {
+                  if (currentProject?.id) await fetchTasks(currentProject.id);
+                }}
               />
             </div>
           ) : activeTab === "activity" && currentProject ? (
@@ -711,6 +832,7 @@ export function WorkspaceShell({
           open={createModalOpen}
           defaultStatus={createDefaultStatus}
           defaultSprintId={createDefaultSprintId}
+          defaultDueDate={createDefaultDueDate}
           projectId={currentProject.id}
           members={currentWorkspace?.members ?? []}
           sprints={sprints}

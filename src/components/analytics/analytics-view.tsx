@@ -34,6 +34,15 @@ interface AnalyticsViewProps {
 // Bảng màu biểu đồ đồng bộ hệ Precision Indigo & Emerald
 const PIE_COLORS = ["#64748b", "#f59e0b", "#6366f1", "#10b981"];
 
+// Kiểu Tooltip biểu đồ sắc nét trên cả Light Mode và Dark Mode
+const CHART_TOOLTIP_STYLE = {
+  backgroundColor: "var(--surface-card, #18181b)",
+  border: "1px solid rgba(148, 163, 184, 0.25)",
+  borderRadius: "10px",
+  fontSize: "12px",
+  color: "inherit",
+};
+
 // Giao diện thống kê tiến độ dự án, biểu đồ Velocity / Burndown và tóm tắt bằng AI
 export function AnalyticsView({
   projectId,
@@ -260,7 +269,7 @@ export function AnalyticsView({
                     />
                   ))}
                 </Pie>
-                <Tooltip />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -286,7 +295,7 @@ export function AnalyticsView({
               <BarChart data={memberData}>
                 <XAxis dataKey="name" stroke="#71717a" fontSize={12} />
                 <YAxis allowDecimals={false} stroke="#71717a" fontSize={12} />
-                <Tooltip />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                 <Bar dataKey="tasks" fill="#6366f1" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -306,7 +315,7 @@ export function AnalyticsView({
                 <BarChart data={velocityData}>
                   <XAxis dataKey="name" stroke="#71717a" fontSize={12} />
                   <YAxis allowDecimals={false} stroke="#71717a" fontSize={12} />
-                  <Tooltip />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Legend />
                   <Bar dataKey="Cam kết" fill="#6366f1" radius={[6, 6, 0, 0]} />
                   <Bar dataKey="Hoàn thành" fill="#10b981" radius={[6, 6, 0, 0]} />
@@ -324,7 +333,7 @@ export function AnalyticsView({
                 <LineChart data={burndownData}>
                   <XAxis dataKey="day" stroke="#71717a" fontSize={12} />
                   <YAxis allowDecimals={false} stroke="#71717a" fontSize={12} />
-                  <Tooltip />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Legend />
                   <Line
                     type="monotone"

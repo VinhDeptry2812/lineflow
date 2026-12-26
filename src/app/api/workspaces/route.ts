@@ -180,3 +180,55 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Lỗi máy chủ" }, { status: 500 });
   }
 }
+
+// Xóa toàn bộ Workspace (chỉ ADMIN, bắt buộc nhập đúng tên Workspace để xác nhận)
+export async function DELETE(request: Request) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    }
+
+    const { workspaceId, confirmName } = (await request.json()) as {
+      workspaceId?: string;
+      confirmName?: string;
+    };
+
+    if (!workspaceId || !confirmName?.trim()) {
+      return NextResponse.json(
+        { error: "Thiếu mã Workspace hoặc tên xác nhận" },
+        { status: 400 }
+      );
+    }
+
+    const role = await getUserWorkspaceRole(session.user.id, workspaceId);
+    if (!isWorkspaceAdmin(role)) {
+      return NextResponse.json(
+        { error: "Chỉ quản trị viên (ADMIN) mới có quyền xóa Workspace" },
+        { status: 403 }
+      );
+    }
+
+    const workspace = await prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { id: true, name: true },
+    });
+
+    if (!workspace) {
+      return NextResponse.json({ error: "Không tìm thấy Workspace" }, { status: 404 });
+    }
+
+    if (confirmName.trim() !== workspace.name) {
+      return NextResponse.json(
+        { error: "Tên Workspace xác nhận không khớp" },
+        { status: 400 }
+      );
+    }
+
+    await prisma.workspace.delete({ where: { id: workspaceId } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Lỗi xóa workspace:", error);
+    return NextResponse.json({ error: "Không thể xóa Workspace" }, { status: 500 });
+  }
+}

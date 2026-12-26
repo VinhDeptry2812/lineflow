@@ -20,6 +20,7 @@ interface CreateTaskModalProps {
   open: boolean;
   defaultStatus: TaskStatusType;
   defaultSprintId?: string | null;
+  defaultDueDate?: string;
   projectId: string;
   members: WorkspaceMemberItem[];
   sprints: SprintItem[];
@@ -33,7 +34,7 @@ export function CreateTaskModal(props: CreateTaskModalProps) {
   if (!props.open) return null;
   return (
     <CreateTaskModalContent
-      key={`${props.projectId}-${props.defaultStatus}-${props.defaultSprintId ?? "backlog"}`}
+      key={`${props.projectId}-${props.defaultStatus}-${props.defaultSprintId ?? "backlog"}-${props.defaultDueDate ?? ""}`}
       {...props}
     />
   );
@@ -43,6 +44,7 @@ export function CreateTaskModal(props: CreateTaskModalProps) {
 function CreateTaskModalContent({
   defaultStatus,
   defaultSprintId = null,
+  defaultDueDate = "",
   projectId,
   members,
   sprints,
@@ -60,7 +62,7 @@ function CreateTaskModalContent({
   const [sprintId, setSprintId] = useState<string>(defaultSprintId ?? "");
   const [epicId, setEpicId] = useState<string>("");
   const [assigneeId, setAssigneeId] = useState("");
-  const [dueDate, setDueDate] = useState("");
+  const [dueDate, setDueDate] = useState(defaultDueDate);
   const [labelsInput, setLabelsInput] = useState("");
   const [saving, setSaving] = useState(false);
 

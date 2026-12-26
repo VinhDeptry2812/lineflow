@@ -166,26 +166,30 @@ export const STATUS_COLUMNS: {
   { id: "DONE", label: "Hoàn thành", dotColor: "bg-emerald-500" },
 ];
 
-// Cấu hình màu sắc và nhãn tiếng Việt cho độ ưu tiên
+// Cấu hình màu sắc và nhãn tiếng Việt cho độ ưu tiên (đạt chuẩn tương phản WCAG cả Sáng & Tối)
 export const PRIORITY_META: Record<
   TaskPriorityType,
   { label: string; badgeClass: string }
 > = {
   URGENT: {
     label: "Khẩn cấp",
-    badgeClass: "bg-rose-500/15 text-rose-400 border-rose-500/30",
+    badgeClass:
+      "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
   },
   HIGH: {
     label: "Cao",
-    badgeClass: "bg-orange-500/15 text-orange-400 border-orange-500/30",
+    badgeClass:
+      "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30",
   },
   MEDIUM: {
     label: "Trung bình",
-    badgeClass: "bg-sky-500/15 text-sky-400 border-sky-500/30",
+    badgeClass:
+      "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
   },
   LOW: {
     label: "Thấp",
-    badgeClass: "bg-zinc-500/15 text-zinc-400 border-zinc-500/30",
+    badgeClass:
+      "bg-slate-500/15 text-slate-700 dark:text-zinc-300 border-slate-400/30 dark:border-zinc-500/30",
   },
 };
 
@@ -197,22 +201,26 @@ export const ISSUE_TYPE_META: Record<
   EPIC: {
     label: "Epic",
     shortLabel: "EPIC",
-    badgeClass: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+    badgeClass:
+      "bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30",
   },
   STORY: {
     label: "Story",
     shortLabel: "STORY",
-    badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+    badgeClass:
+      "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
   },
   TASK: {
     label: "Task",
     shortLabel: "TASK",
-    badgeClass: "bg-teal-500/15 text-teal-300 border-teal-500/30",
+    badgeClass:
+      "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30",
   },
   BUG: {
     label: "Lỗi (Bug)",
     shortLabel: "BUG",
-    badgeClass: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+    badgeClass:
+      "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
   },
 };
 
@@ -223,15 +231,18 @@ export const SPRINT_STATUS_META: Record<
 > = {
   PLANNING: {
     label: "Đang lập kế hoạch",
-    badgeClass: "bg-zinc-500/15 text-zinc-300 border-zinc-500/30",
+    badgeClass:
+      "bg-slate-500/15 text-slate-700 dark:text-zinc-300 border-slate-400/30 dark:border-zinc-500/30",
   },
   ACTIVE: {
     label: "Đang chạy",
-    badgeClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+    badgeClass:
+      "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35",
   },
   COMPLETED: {
     label: "Đã hoàn thành",
-    badgeClass: "bg-teal-500/15 text-teal-300 border-teal-500/30",
+    badgeClass:
+      "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30",
   },
 };
 

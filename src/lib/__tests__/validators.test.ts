@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bulkTaskActionSchema,
   createCommentSchema,
   createSprintSchema,
   createTaskLinkSchema,
@@ -113,5 +114,45 @@ describe("Kiểm thử hàm parseTaskCodeNumber chống trùng mã Task", () => 
   it("trả về 0 với mã không hợp lệ", () => {
     expect(parseTaskCodeNumber("INVALID")).toBe(0);
     expect(parseTaskCodeNumber("")).toBe(0);
+  });
+});
+
+describe("Kiểm thử bulkTaskActionSchema (Seam 2)", () => {
+  it("chấp nhận hành động update trạng thái/ưu tiên/sprint hợp lệ", () => {
+    const res = bulkTaskActionSchema.safeParse({
+      taskIds: ["task_1", "task_2"],
+      action: "update",
+      status: "IN_PROGRESS",
+      priority: "HIGH",
+      sprintId: null,
+    });
+    expect(res.success).toBe(true);
+  });
+
+  it("chấp nhận hành động delete hàng loạt hợp lệ", () => {
+    const res = bulkTaskActionSchema.safeParse({
+      taskIds: ["task_1"],
+      action: "delete",
+    });
+    expect(res.success).toBe(true);
+  });
+
+  it("từ chối khi danh sách taskIds rỗng hoặc quá 100 mục", () => {
+    expect(
+      bulkTaskActionSchema.safeParse({ taskIds: [], action: "delete" }).success
+    ).toBe(false);
+
+    const tooMany = Array.from({ length: 101 }, (_, i) => `task_${i}`);
+    expect(
+      bulkTaskActionSchema.safeParse({ taskIds: tooMany, action: "delete" }).success
+    ).toBe(false);
+  });
+
+  it("từ chối hành động update nếu không truyền bất kỳ trường cập nhật nào", () => {
+    const res = bulkTaskActionSchema.safeParse({
+      taskIds: ["task_1"],
+      action: "update",
+    });
+    expect(res.success).toBe(false);
   });
 });

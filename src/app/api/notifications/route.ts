@@ -68,3 +68,37 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Lỗi máy chủ" }, { status: 500 });
   }
 }
+
+// Xóa một thông báo cụ thể hoặc dọn toàn bộ thông báo đã đọc
+export async function DELETE(request: Request) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const notificationId = searchParams.get("notificationId");
+    const clearRead = searchParams.get("clearRead") === "1";
+
+    if (clearRead) {
+      const deleted = await prisma.notification.deleteMany({
+        where: { userId: session.user.id, isRead: true },
+      });
+      return NextResponse.json({ success: true, deletedCount: deleted.count });
+    }
+
+    if (!notificationId) {
+      return NextResponse.json({ error: "Thiếu notificationId" }, { status: 400 });
+    }
+
+    await prisma.notification.deleteMany({
+      where: { id: notificationId, userId: session.user.id },
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Lỗi xóa thông báo:", error);
+    return NextResponse.json({ error: "Lỗi máy chủ" }, { status: 500 });
+  }
+}

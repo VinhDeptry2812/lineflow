@@ -3,6 +3,7 @@
 import {
   Activity,
   BarChart3,
+  CalendarDays,
   CheckCircle2,
   Kanban,
   Layers,
@@ -23,6 +24,7 @@ export type ActiveTab =
   | "kanban"
   | "backlog"
   | "list"
+  | "calendar"
   | "mytasks"
   | "analytics"
   | "activity";
@@ -42,6 +44,8 @@ interface WorkspaceFilterBarProps {
   onTypeFilterChange: (value: string) => void;
   epicFilter: string;
   onEpicFilterChange: (value: string) => void;
+  labelFilter: string;
+  onLabelFilterChange: (value: string) => void;
   overdueOnly: boolean;
   onToggleOverdue: () => void;
   activeSprint: SprintItem | null;
@@ -49,12 +53,14 @@ interface WorkspaceFilterBarProps {
   onToggleShowAllBoardTasks: () => void;
   members: WorkspaceMemberItem[];
   epics: TaskItem[];
+  availableLabels: string[];
 }
 
 const TAB_ITEMS: { id: ActiveTab; label: string; icon: typeof Kanban }[] = [
   { id: "kanban", label: "Kanban", icon: Kanban },
   { id: "backlog", label: "Backlog & Sprints", icon: Layers },
   { id: "list", label: "Danh sách", icon: List },
+  { id: "calendar", label: "Lịch", icon: CalendarDays },
   { id: "mytasks", label: "Việc của tôi", icon: CheckCircle2 },
   { id: "analytics", label: "Thống kê & AI", icon: BarChart3 },
   { id: "activity", label: "Hoạt động", icon: Activity },
@@ -79,6 +85,8 @@ export function WorkspaceFilterBar({
   onTypeFilterChange,
   epicFilter,
   onEpicFilterChange,
+  labelFilter,
+  onLabelFilterChange,
   overdueOnly,
   onToggleOverdue,
   activeSprint,
@@ -86,6 +94,7 @@ export function WorkspaceFilterBar({
   onToggleShowAllBoardTasks,
   members,
   epics,
+  availableLabels,
 }: WorkspaceFilterBarProps) {
   return (
     <div className="px-4 lg:px-6 py-2.5 border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-50/70 dark:bg-[#0d0d10]/80 flex flex-wrap items-center justify-between gap-2.5">
@@ -204,6 +213,22 @@ export function WorkspaceFilterBar({
             {epics.map((ep) => (
               <option key={ep.id} value={ep.id}>
                 {ep.code} — {ep.title}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {availableLabels.length > 0 && (
+          <select
+            aria-label="Lọc theo Nhãn"
+            value={labelFilter}
+            onChange={(e) => onLabelFilterChange(e.target.value)}
+            className={cn(CONTROL_CLASS, "max-w-[140px]")}
+          >
+            <option value="ALL">Mọi nhãn</option>
+            {availableLabels.map((lb) => (
+              <option key={lb} value={lb}>
+                #{lb}
               </option>
             ))}
           </select>

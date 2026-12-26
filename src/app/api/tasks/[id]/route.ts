@@ -3,6 +3,7 @@ import { IssueType, NotificationType, TaskPriority, TaskStatus } from "@prisma/c
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
+import { buildNotificationEvents } from "@/lib/notifications";
 
 // Lấy chi tiết một công việc (kèm subtasks, bình luận, tệp đính kèm, liên kết và lịch sử)
 export async function GET(
@@ -141,6 +142,57 @@ export async function PATCH(
       dueDate?: string | null;
     };
 
+    // Chống IDOR chéo Workspace / Project khi gán Sprint, Epic hoặc Người phụ trách
+    if (body.sprintId) {
+      const targetSprint = await prisma.sprint.findFirst({
+        where: { id: body.sprintId, projectId: existing.projectId },
+        select: { id: true },
+      });
+      if (!targetSprint) {
+        return NextResponse.json(
+          { error: "Sprint không thuộc dự án hiện tại" },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (body.epicId) {
+      if (body.epicId === existing.id) {
+        return NextResponse.json(
+          { error: "Không thể tự gán công việc làm Epic của chính nó" },
+          { status: 400 }
+        );
+      }
+      const targetEpic = await prisma.task.findFirst({
+        where: { id: body.epicId, projectId: existing.projectId },
+        select: { id: true },
+      });
+      if (!targetEpic) {
+        return NextResponse.json(
+          { error: "Epic không thuộc dự án hiện tại" },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (body.assigneeId) {
+      const targetMember = await prisma.workspaceMember.findUnique({
+        where: {
+          userId_workspaceId: {
+            userId: body.assigneeId,
+            workspaceId: existing.project.workspaceId,
+          },
+        },
+        select: { id: true },
+      });
+      if (!targetMember) {
+        return NextResponse.json(
+          { error: "Người được giao không thuộc Workspace hiện tại" },
+          { status: 400 }
+        );
+      }
+    }
+
     const activityDetails: string[] = [];
     if (body.status && body.status !== existing.status) {
       activityDetails.push(`Chuyển trạng thái từ ${existing.status} sang ${body.status}`);
@@ -223,22 +275,54 @@ export async function PATCH(
       },
     });
 
-    // Tạo thông báo khi đổi người phụ trách
+    // Tạo thông báo khi đổi người phụ trách hoặc đổi trạng thái công việc
+    const notificationsToCreate: Array<{
+      type: NotificationType;
+      title: string;
+      message: string;
+      userId: string;
+      taskId: string;
+      actorId: string;
+    }> = [];
+
     if (
       body.assigneeId &&
       body.assigneeId !== existing.assigneeId &&
       body.assigneeId !== session.user.id
     ) {
-      await prisma.notification.create({
-        data: {
-          type: NotificationType.TASK_ASSIGNED,
-          title: `Bạn được giao công việc ${updated.code}`,
-          message: `${session.user.name ?? "Thành viên"} đã giao "${updated.title}" cho bạn.`,
-          userId: body.assigneeId,
+      notificationsToCreate.push({
+        type: NotificationType.TASK_ASSIGNED,
+        title: `Bạn được giao công việc ${updated.code}`,
+        message: `${session.user.name ?? "Thành viên"} đã giao "${updated.title}" cho bạn.`,
+        userId: body.assigneeId,
+        taskId: updated.id,
+        actorId: session.user.id,
+      });
+    }
+
+    if (body.status && body.status !== existing.status) {
+      const statusEvents = buildNotificationEvents({
+        type: "TASK_STATUS_CHANGED",
+        actorId: session.user.id,
+        recipientIds: [updated.assigneeId, existing.creatorId],
+        title: `${updated.code} đã đổi trạng thái`,
+        message: `${session.user.name ?? "Thành viên"} chuyển "${updated.title}" từ ${existing.status} sang ${body.status}.`,
+        taskId: updated.id,
+      });
+      for (const ev of statusEvents) {
+        notificationsToCreate.push({
+          type: NotificationType.TASK_STATUS_CHANGED,
+          title: ev.title,
+          message: ev.message,
+          userId: ev.userId,
           taskId: updated.id,
           actorId: session.user.id,
-        },
-      });
+        });
+      }
+    }
+
+    if (notificationsToCreate.length > 0) {
+      await prisma.notification.createMany({ data: notificationsToCreate });
     }
 
     // Kiểm tra các task đang chặn (chưa DONE) để trả cảnh báo cho UI

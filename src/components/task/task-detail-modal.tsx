@@ -468,7 +468,7 @@ function TaskDetailModalContent({
               type="button"
               aria-label="Đóng chi tiết công việc"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 tactile-press cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -477,8 +477,8 @@ function TaskDetailModalContent({
 
         {/* Banner cảnh báo khi công việc đang bị block */}
         {activeBlockers.length > 0 && (
-          <div className="mx-6 mt-4 px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2.5 text-xs text-rose-300">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
+          <div className="mx-6 mt-4 px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2.5 text-xs text-rose-700 dark:text-rose-300">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
             <span>
               Công việc này đang <strong>bị chặn</strong> bởi:{" "}
               {activeBlockers.map((b) => `${b.code} (${b.title})`).join(", ")}
@@ -535,25 +535,31 @@ function TaskDetailModalContent({
             {/* Danh sách công việc con thuộc Epic (nếu đây là EPIC) */}
             {type === "EPIC" && (
               <div className="space-y-2 rounded-xl border border-violet-500/25 bg-violet-500/5 p-3.5">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-violet-300 flex items-center gap-1.5">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5" />
                   Công việc trong Epic ({epicChildren.filter((c) => c.status === "DONE").length}/
                   {epicChildren.length} xong)
                 </h4>
                 {epicChildren.length === 0 ? (
-                  <p className="text-xs text-zinc-500">Chưa có công việc nào gắn với Epic này.</p>
+                  <p className="text-xs text-slate-500 dark:text-zinc-500">
+                    Chưa có công việc nào gắn với Epic này.
+                  </p>
                 ) : (
                   <div className="space-y-1.5">
                     {epicChildren.map((ch) => (
                       <div
                         key={ch.id}
-                        className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-zinc-900/60 border border-zinc-800"
+                        className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/[0.08]"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono text-violet-400">{ch.code}</span>
-                          <span className="truncate text-zinc-200">{ch.title}</span>
+                          <span className="font-mono text-violet-600 dark:text-violet-400">
+                            {ch.code}
+                          </span>
+                          <span className="truncate text-slate-800 dark:text-zinc-200">
+                            {ch.title}
+                          </span>
                         </div>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 shrink-0">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-zinc-300 shrink-0">
                           {ch.status}
                         </span>
                       </div>
@@ -565,7 +571,7 @@ function TaskDetailModalContent({
 
             {/* Nhãn (Labels) */}
             <div className="space-y-2">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5" aria-hidden="true" />
                 Nhãn ({labels.length})
               </h4>
@@ -573,7 +579,7 @@ function TaskDetailModalContent({
                 {labels.map((lb) => (
                   <span
                     key={lb}
-                    className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-300"
+                    className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-slate-100 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300"
                   >
                     {lb}
                     {canEdit && (
@@ -581,7 +587,7 @@ function TaskDetailModalContent({
                         type="button"
                         aria-label={`Gỡ nhãn ${lb}`}
                         onClick={() => handleRemoveLabel(lb)}
-                        className="text-zinc-500 hover:text-rose-400 cursor-pointer"
+                        className="text-slate-400 dark:text-zinc-500 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                       >
                         <X className="w-3 h-3" aria-hidden="true" />
                       </button>
@@ -594,7 +600,7 @@ function TaskDetailModalContent({
                       value={newLabel}
                       onChange={(e) => setNewLabel(e.target.value)}
                       placeholder="+ Thêm nhãn…"
-                      className="w-28 text-xs px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                      className="w-28 text-xs px-2 py-1 rounded-md bg-slate-50 dark:bg-[#18181b] text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                     />
                   </form>
                 )}
@@ -644,7 +650,7 @@ function TaskDetailModalContent({
           <div className="space-y-4 md:border-l md:border-slate-200/80 dark:md:border-white/[0.08] md:pl-5">
             <div className="grid grid-cols-2 md:grid-cols-1 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                   Loại Issue
                 </label>
                 <select
@@ -655,7 +661,7 @@ function TaskDetailModalContent({
                     setType(val);
                     handleSaveMain({ type: val });
                   }}
-                  className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                 >
                   {(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => (
                     <option key={k} value={k}>
@@ -666,7 +672,7 @@ function TaskDetailModalContent({
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                   Trạng thái
                 </label>
                 <select
@@ -677,7 +683,7 @@ function TaskDetailModalContent({
                     setStatus(val);
                     handleSaveMain({ status: val });
                   }}
-                  className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                 >
                   {STATUS_COLUMNS.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -688,7 +694,7 @@ function TaskDetailModalContent({
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                   Độ ưu tiên
                 </label>
                 <select
@@ -699,7 +705,7 @@ function TaskDetailModalContent({
                     setPriority(val);
                     handleSaveMain({ priority: val });
                   }}
-                  className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                 >
                   {(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((key) => (
                     <option key={key} value={key}>
@@ -710,7 +716,7 @@ function TaskDetailModalContent({
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                   Story Points
                 </label>
                 <select
@@ -721,7 +727,7 @@ function TaskDetailModalContent({
                     setStoryPoints(val);
                     handleSaveMain({ storyPoints: val ? Number(val) : null });
                   }}
-                  className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2"
+                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                 >
                   <option value="">Chưa ước lượng</option>
                   {STORY_POINTS_OPTIONS.map((pt) => (
@@ -798,7 +804,7 @@ function TaskDetailModalContent({
                     setAssigneeId(val);
                     handleSaveMain({ assigneeId: val || null });
                   }}
-                  className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                 >
                   <option value="">Chưa giao</option>
                   {members.map((m) => (
@@ -812,7 +818,7 @@ function TaskDetailModalContent({
               <div>
                 <label
                   htmlFor="detail-due-date"
-                  className="block text-[11px] font-medium text-zinc-400 mb-1"
+                  className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1"
                 >
                   Hạn chót
                 </label>
@@ -826,21 +832,26 @@ function TaskDetailModalContent({
                     setDueDate(val);
                     handleSaveMain({ dueDate: val || null });
                   }}
-                  className="w-full text-xs rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                 />
               </div>
             </div>
 
             {/* Nhật ký hoạt động */}
-            <div className="pt-4 border-t border-zinc-800 space-y-2">
-              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <div className="pt-4 border-t border-slate-200 dark:border-white/[0.08] space-y-2">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5" aria-hidden="true" />
                 Lịch sử hoạt động
               </h4>
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 {activities.map((act) => (
-                  <div key={act.id} className="text-[11px] text-zinc-400 leading-snug">
-                    <span className="text-zinc-200 font-medium">{act.actor.name}:</span>{" "}
+                  <div
+                    key={act.id}
+                    className="text-[11px] text-slate-600 dark:text-zinc-400 leading-snug"
+                  >
+                    <span className="text-slate-900 dark:text-zinc-200 font-medium">
+                      {act.actor.name}:
+                    </span>{" "}
                     {act.detail}
                   </div>
                 ))}
