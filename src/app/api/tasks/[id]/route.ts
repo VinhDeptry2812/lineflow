@@ -35,7 +35,18 @@ export async function GET(
           select: { id: true, code: true, title: true, status: true, type: true, storyPoints: true },
           orderBy: { createdAt: "asc" },
         },
-        subtasks: { orderBy: { createdAt: "asc" } },
+        subtasks: {
+          include: {
+            assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
+          },
+          orderBy: { createdAt: "asc" },
+        },
+        watchers: {
+          include: {
+            user: { select: { id: true, name: true, email: true, avatarUrl: true } },
+          },
+          orderBy: { createdAt: "asc" },
+        },
         attachments: {
           include: {
             uploader: { select: { id: true, name: true, avatarUrl: true } },
@@ -107,6 +118,7 @@ export async function PATCH(
       include: {
         project: { select: { workspaceId: true, workflowConfig: true, customStatuses: true } },
         subtasks: { select: { id: true, completed: true } },
+        watchers: { select: { userId: true } },
         incomingLinks: {
           include: {
             sourceTask: {
@@ -370,7 +382,18 @@ export async function PATCH(
         assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
         epic: { select: { id: true, code: true, title: true } },
         sprint: { select: { id: true, name: true, status: true } },
-        subtasks: { orderBy: { createdAt: "asc" } },
+        subtasks: {
+          include: {
+            assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
+          },
+          orderBy: { createdAt: "asc" },
+        },
+        watchers: {
+          include: {
+            user: { select: { id: true, name: true, email: true, avatarUrl: true } },
+          },
+          orderBy: { createdAt: "asc" },
+        },
         outgoingLinks: {
           include: {
             targetTask: {
@@ -415,10 +438,11 @@ export async function PATCH(
     }
 
     if (effectiveStatus && effectiveStatus !== existing.status) {
+      const watcherIds = existing.watchers.map((w) => w.userId);
       const statusEvents = buildNotificationEvents({
         type: "TASK_STATUS_CHANGED",
         actorId: session.user.id,
-        recipientIds: [updated.assigneeId, existing.creatorId],
+        recipientIds: [updated.assigneeId, existing.creatorId, ...watcherIds],
         title: `${updated.code} đã đổi trạng thái`,
         message: `${session.user.name ?? "Thành viên"} chuyển "${updated.title}" từ ${existing.status} sang ${effectiveStatus}.`,
         taskId: updated.id,

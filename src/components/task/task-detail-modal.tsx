@@ -1,16 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, AlertTriangle, Layers, Tag, Trash2, X } from "lucide-react";
+import { Activity, AlertTriangle, Eye, Layers, Tag, Trash2, X } from "lucide-react";
 import {
   ActivityItem,
   AttachmentItem,
   CommentItem,
-  ISSUE_TYPE_META,
   IssueTypeValue,
   LinkedTaskSummary,
   PRIORITY_META,
-  STATUS_COLUMNS,
   STORY_POINTS_OPTIONS,
   SprintItem,
   SubtaskItem,
@@ -19,8 +17,21 @@ import {
   TaskLinkTypeValue,
   TaskPriorityType,
   TaskStatusType,
+  TaskWatcherItem,
   WorkspaceMemberItem,
 } from "@/types/app";
+import {
+  buildIssueTypeSelectOptions,
+  buildStatusSelectOptions,
+  DEFAULT_PROJECT_ISSUE_TYPES,
+  DEFAULT_PROJECT_STATUSES,
+  getCompletedStatusId,
+  getIssueTypeMeta,
+  getStartedStatusId,
+  isCompletedStatus,
+  ProjectIssueTypeConfig,
+  ProjectStatusConfig,
+} from "@/lib/project-schema";
 import { cn, toDateInputValue } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { MarkdownText } from "@/components/ui/markdown-text";
@@ -39,6 +50,8 @@ interface TaskDetailModalProps {
   allTasks: TaskItem[];
   sprints: SprintItem[];
   members: WorkspaceMemberItem[];
+  statuses?: ProjectStatusConfig[];
+  issueTypes?: ProjectIssueTypeConfig[];
   currentUserId: string;
   isAdmin: boolean;
   canEdit: boolean;
@@ -68,6 +81,8 @@ function TaskDetailModalContent({
   allTasks,
   sprints,
   members,
+  statuses = DEFAULT_PROJECT_STATUSES,
+  issueTypes = DEFAULT_PROJECT_ISSUE_TYPES,
   currentUserId,
   isAdmin,
   canEdit,
@@ -76,6 +91,7 @@ function TaskDetailModalContent({
 }: TaskDetailModalContentProps) {
   const { showToast } = useToast();
   const { t, locale, getPriorityLabel, getStatusLabel, getIssueTypeLabel } = useI18n();
+  const legacySuffix = locale === "vi" ? "Đã xóa" : "Legacy";
   const descTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [title, setTitle] = useState(task.title);
@@ -111,6 +127,13 @@ function TaskDetailModalContent({
   const [epicChildren, setEpicChildren] = useState<
     Array<LinkedTaskSummary & { storyPoints?: number | null }>
   >([]);
+  const [watchers, setWatchers] = useState<TaskWatcherItem[]>(task.watchers ?? []);
+  const [togglingWatch, setTogglingWatch] = useState(false);
+
+  const isWatching = useMemo(
+    () => watchers.some((w) => w.userId === currentUserId),
+    [watchers, currentUserId]
+  );
 
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -126,21 +149,21 @@ function TaskDetailModalContent({
     [allTasks, task.id]
   );
 
-  // Danh sách các task đang chặn task hiện tại mà chưa hoàn thành
+  // Danh sách các task đang chặn task hiện tại mà chưa thuộc nhóm Hoàn thành (COMPLETED)
   const activeBlockers = useMemo(() => {
     const list: LinkedTaskSummary[] = [];
     for (const l of incomingLinks) {
-      if (l.type === "BLOCKS" && l.sourceTask && l.sourceTask.status !== "DONE") {
+      if (l.type === "BLOCKS" && l.sourceTask && !isCompletedStatus(l.sourceTask.status, statuses)) {
         list.push(l.sourceTask);
       }
     }
     for (const l of outgoingLinks) {
-      if (l.type === "IS_BLOCKED_BY" && l.targetTask && l.targetTask.status !== "DONE") {
+      if (l.type === "IS_BLOCKED_BY" && l.targetTask && !isCompletedStatus(l.targetTask.status, statuses)) {
         list.push(l.targetTask);
       }
     }
     return list;
-  }, [incomingLinks, outgoingLinks]);
+  }, [incomingLinks, outgoingLinks, statuses]);
 
   const loadTaskDetail = useCallback(async (taskId: string) => {
     try {
@@ -154,13 +177,14 @@ function TaskDetailModalContent({
         setOutgoingLinks(data.task.outgoingLinks ?? []);
         setIncomingLinks(data.task.incomingLinks ?? []);
         setEpicChildren(data.task.epicChildren ?? []);
+        setWatchers(data.task.watchers ?? []);
       }
     } catch {
       // Bỏ qua lỗi mạng tạm thời
     }
   }, []);
 
-  // Tải chi tiết mở rộng (comments, activities, attachments, links, epicChildren)
+  // Tải chi tiết mở rộng (comments, activities, attachments, links, epicChildren, watchers)
   useEffect(() => {
     let cancelled = false;
     async function fetchDetail() {
@@ -175,6 +199,7 @@ function TaskDetailModalContent({
           setOutgoingLinks(data.task.outgoingLinks ?? []);
           setIncomingLinks(data.task.incomingLinks ?? []);
           setEpicChildren(data.task.epicChildren ?? []);
+          setWatchers(data.task.watchers ?? []);
         }
       } catch {
         // Bỏ qua lỗi mạng tạm thời
@@ -211,7 +236,7 @@ function TaskDetailModalContent({
         return;
       }
       if (data.autoMovedToInProgress) {
-        setStatus("IN_PROGRESS");
+        setStatus(getStartedStatusId(statuses));
         showToast(
           locale === "vi"
             ? "Tự động chuyển sang Đang làm khi gán người phụ trách"
@@ -242,7 +267,7 @@ function TaskDetailModalContent({
     });
     const data = await res.json().catch(() => ({}));
     if (data.autoCompletedTask) {
-      setStatus("DONE");
+      setStatus(getCompletedStatusId(statuses));
       showToast(
         locale === "vi"
           ? "100% việc con đã xong — tự động chuyển sang Hoàn thành!"
@@ -253,12 +278,16 @@ function TaskDetailModalContent({
     await onUpdated();
   }
 
-  async function handleAddSubtask(subTitle: string) {
+  async function handleAddSubtask(payload: {
+    title: string;
+    assigneeId?: string | null;
+    dueDate?: string | null;
+  }) {
     if (!canEdit) return false;
     const res = await fetch(`/api/tasks/${task.id}/subtasks`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: subTitle }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json();
     if (data.subtask) {
@@ -267,6 +296,58 @@ function TaskDetailModalContent({
       return true;
     }
     return false;
+  }
+
+  async function handleUpdateSubtask(
+    subtaskId: string,
+    patch: { assigneeId?: string | null; dueDate?: string | null }
+  ) {
+    if (!canEdit) return;
+    const res = await fetch(`/api/tasks/${task.id}/subtasks`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subtaskId, ...patch }),
+    });
+    const data = await res.json();
+    if (res.ok && data.subtask) {
+      setSubtasks((prev) =>
+        prev.map((s) => (s.id === subtaskId ? data.subtask : s))
+      );
+      await onUpdated();
+    } else {
+      showToast(data.error ?? t.common.unknownError, "error");
+    }
+  }
+
+  // Bật/tắt theo dõi công việc (Watchers)
+  async function handleToggleWatch() {
+    if (togglingWatch) return;
+    setTogglingWatch(true);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/watchers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error ?? t.common.unknownError, "error");
+        return;
+      }
+      setWatchers(data.watchers ?? []);
+      showToast(
+        data.watching
+          ? locale === "vi"
+            ? "Đang theo dõi công việc này"
+            : "Now watching this task"
+          : locale === "vi"
+          ? "Đã bỏ theo dõi công việc này"
+          : "Stopped watching this task",
+        "info"
+      );
+    } finally {
+      setTogglingWatch(false);
+    }
   }
 
   async function handleDeleteSubtask(subtaskId: string) {
@@ -434,7 +515,7 @@ function TaskDetailModalContent({
     onClose();
   }
 
-  const typeMeta = ISSUE_TYPE_META[type] ?? ISSUE_TYPE_META.TASK;
+  const typeMeta = getIssueTypeMeta(type, issueTypes);
 
   return (
     <div
@@ -469,6 +550,42 @@ function TaskDetailModalContent({
             )}
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={togglingWatch}
+              onClick={() => void handleToggleWatch()}
+              title={
+                watchers.length > 0
+                  ? `${locale === "vi" ? "Đang theo dõi" : "Watchers"}: ${watchers
+                      .map((w) => w.user.name)
+                      .join(", ")}`
+                  : locale === "vi"
+                  ? "Theo dõi công việc này để nhận thông báo"
+                  : "Watch this task for notifications"
+              }
+              className={cn(
+                "px-2.5 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 tactile-press cursor-pointer transition",
+                isWatching
+                  ? "border-indigo-400/70 dark:border-indigo-500/50 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                  : "border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.06]"
+              )}
+            >
+              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {isWatching
+                  ? locale === "vi"
+                    ? "Đang theo dõi"
+                    : "Watching"
+                  : locale === "vi"
+                  ? "Theo dõi"
+                  : "Watch"}
+              </span>
+              {watchers.length > 0 && (
+                <span className="font-mono text-[10.5px] px-1 rounded bg-black/5 dark:bg-white/10 tabular-nums">
+                  {watchers.length}
+                </span>
+              )}
+            </button>
             {canEdit &&
               (confirmDelete ? (
                 <div className="flex items-center gap-1.5">
@@ -720,14 +837,18 @@ function TaskDetailModalContent({
 
             <TaskSubtasksSection
               subtasks={subtasks}
+              members={members}
               canEdit={canEdit}
               onToggleSubtask={handleToggleSubtask}
               onAddSubtask={handleAddSubtask}
+              onUpdateSubtask={handleUpdateSubtask}
               onDeleteSubtask={handleDeleteSubtask}
             />
 
             <TaskWorklogSection
               taskId={task.id}
+              taskCode={task.code}
+              taskTitle={title}
               estimatedHours={estimatedHours ? Number(estimatedHours) : null}
               currentUserId={currentUserId}
               isAdmin={isAdmin}
@@ -768,11 +889,12 @@ function TaskDetailModalContent({
                   }}
                   searchable={false}
                   className="w-full"
-                  options={(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => ({
-                    value: k,
-                    label: getIssueTypeLabel(k, ISSUE_TYPE_META[k].label),
-                    badge: ISSUE_TYPE_META[k].shortLabel,
-                  }))}
+                  options={buildIssueTypeSelectOptions({
+                    issueTypes,
+                    currentType: type,
+                    getLabel: getIssueTypeLabel,
+                    legacySuffix,
+                  })}
                 />
               </div>
 
@@ -791,11 +913,12 @@ function TaskDetailModalContent({
                   }}
                   searchable={false}
                   className="w-full"
-                  options={STATUS_COLUMNS.map((c) => ({
-                    value: c.id,
-                    label: getStatusLabel(c.id, c.label),
-                    dotClass: c.dotColor,
-                  }))}
+                  options={buildStatusSelectOptions({
+                    statuses,
+                    currentStatus: status,
+                    getLabel: getStatusLabel,
+                    legacySuffix,
+                  })}
                 />
               </div>
 

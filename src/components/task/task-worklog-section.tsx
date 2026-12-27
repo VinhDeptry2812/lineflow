@@ -6,9 +6,18 @@ import { WorklogItem } from "@/types/app";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/providers/i18n-provider";
+import {
+  clearActiveTimer,
+  formatTimerSeconds,
+  getActiveTimer,
+  startActiveTimer,
+  subscribeActiveTimer,
+} from "@/lib/worklog-timer";
 
 interface TaskWorklogSectionProps {
   taskId: string;
+  taskCode: string;
+  taskTitle: string;
   estimatedHours: number | null;
   currentUserId: string;
   isAdmin: boolean;
@@ -16,9 +25,11 @@ interface TaskWorklogSectionProps {
   onChanged: () => Promise<void>;
 }
 
-// Khu vực Time Tracking gọn nhẹ: thanh tiến độ Đã làm / Ước lượng, Timer Start/Stop & Nhật ký Worklog
+// Khu vực Time Tracking gọn nhẹ: thanh tiến độ Đã làm / Ước lượng, Timer bền vững qua localStorage & Nhật ký Worklog
 export function TaskWorklogSection({
   taskId,
+  taskCode,
+  taskTitle,
   estimatedHours,
   currentUserId,
   isAdmin,
@@ -35,9 +46,33 @@ export function TaskWorklogSection({
   const [hoursInput, setHoursInput] = useState("");
   const [noteInput, setNoteInput] = useState("");
 
-  // Bộ đếm thời gian trực tiếp (Timer)
+  // Bộ đếm thời gian bền vững (đồng bộ qua localStorage & Topbar)
   const [timerStartedAt, setTimerStartedAt] = useState<number | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  // Khôi phục và lắng nghe trạng thái timer cho task hiện tại
+  useEffect(() => {
+    const syncFromStorage = () => {
+      const active = getActiveTimer();
+      if (active && active.taskId === taskId) {
+        setTimerStartedAt(active.startedAt);
+        setElapsedSeconds(Math.max(0, Math.floor((Date.now() - active.startedAt) / 1000)));
+      } else {
+        setTimerStartedAt(null);
+        setElapsedSeconds(0);
+      }
+    };
+    syncFromStorage();
+    return subscribeActiveTimer((active) => {
+      if (active && active.taskId === taskId) {
+        setTimerStartedAt(active.startedAt);
+        setElapsedSeconds(Math.max(0, Math.floor((Date.now() - active.startedAt) / 1000)));
+      } else {
+        setTimerStartedAt(null);
+        setElapsedSeconds(0);
+      }
+    });
+  }, [taskId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,11 +147,24 @@ export function TaskWorklogSection({
   async function handleStopTimer() {
     if (!timerStartedAt) return;
     const elapsedSec = Math.max(1, Math.floor((Date.now() - timerStartedAt) / 1000));
+    clearActiveTimer();
     setTimerStartedAt(null);
     setElapsedSeconds(0);
     // Quy đổi sang giờ (tối thiểu 0.1 giờ = 6 phút)
     const hours = Math.max(0.1, Math.round((elapsedSec / 3600) * 10) / 10);
-    await saveWorklog(hours, `Timer (${formatTimer(elapsedSec)})`);
+    await saveWorklog(hours, `Timer (${formatTimerSeconds(elapsedSec)})`);
+  }
+
+  function handleStartTimer() {
+    const now = Date.now();
+    startActiveTimer({
+      taskId,
+      taskCode,
+      taskTitle,
+      startedAt: now,
+    });
+    setTimerStartedAt(now);
+    setElapsedSeconds(0);
   }
 
   async function handleDelete(worklogId: string, hours: number) {
@@ -189,10 +237,7 @@ export function TaskWorklogSection({
           ) : (
             <button
               type="button"
-              onClick={() => {
-                setElapsedSeconds(0);
-                setTimerStartedAt(Date.now());
-              }}
+              onClick={handleStartTimer}
               className="px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-500/35 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Play className="w-3 h-3 fill-current" aria-hidden="true" />

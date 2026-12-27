@@ -20,7 +20,10 @@ export async function POST(
     const { id: taskId } = await context.params;
     const task = await prisma.task.findUnique({
       where: { id: taskId },
-      include: { project: { select: { workspaceId: true } } },
+      include: {
+        project: { select: { workspaceId: true } },
+        watchers: { select: { userId: true } },
+      },
     });
 
     if (!task) {
@@ -102,20 +105,26 @@ export async function POST(
       }
     }
 
-    // Thông báo cho người phụ trách task nếu không phải tác giả và chưa nhận thông báo mention
-    if (
-      task.assigneeId &&
-      task.assigneeId !== currentUserId &&
-      !notifiedUserIds.has(task.assigneeId)
-    ) {
-      notificationsToCreate.push({
-        type: NotificationType.TASK_COMMENTED,
-        title: `Bình luận mới trong ${task.code}`,
-        message: `${currentUserName}: ${formatMentionText(trimmedContent).slice(0, 100)}`,
-        userId: task.assigneeId,
-        taskId: task.id,
-        actorId: currentUserId,
-      });
+    // Thông báo cho người phụ trách task và người theo dõi (Watchers) nếu chưa nhận thông báo mention
+    const commentWatchRecipients = new Set<string>();
+    if (task.assigneeId) commentWatchRecipients.add(task.assigneeId);
+    for (const w of task.watchers) {
+      commentWatchRecipients.add(w.userId);
+    }
+
+    const commentPreview = `${currentUserName}: ${formatMentionText(trimmedContent).slice(0, 100)}`;
+    for (const recipientId of commentWatchRecipients) {
+      if (recipientId !== currentUserId && !notifiedUserIds.has(recipientId)) {
+        notifiedUserIds.add(recipientId);
+        notificationsToCreate.push({
+          type: NotificationType.TASK_COMMENTED,
+          title: `Bình luận mới trong ${task.code}`,
+          message: commentPreview,
+          userId: recipientId,
+          taskId: task.id,
+          actorId: currentUserId,
+        });
+      }
     }
 
     if (notificationsToCreate.length > 0) {

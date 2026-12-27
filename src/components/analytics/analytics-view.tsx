@@ -15,13 +15,25 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import { Download, FileJson, Loader2, Sparkles } from "lucide-react";
+import { AlertTriangle, Download, FileJson, Loader2, Sparkles, Users } from "lucide-react";
 import {
-  STATUS_COLUMNS,
   SprintItem,
   TaskItem,
   WorkspaceMemberItem,
 } from "@/types/app";
+import {
+  DEFAULT_PROJECT_STATUSES,
+  isCompletedStatus,
+  isStartedStatus,
+  ProjectStatusConfig,
+  SCHEMA_COLOR_META,
+} from "@/lib/project-schema";
+import {
+  computeMemberWorkload,
+  WorkloadMetric,
+  WorkloadScope,
+} from "@/lib/workload";
+import { cn } from "@/lib/utils";
 import { MarkdownText } from "@/components/ui/markdown-text";
 import { computeSprintBurndown } from "@/lib/burndown";
 import {
@@ -36,11 +48,9 @@ interface AnalyticsViewProps {
   projectId: string;
   tasks: TaskItem[];
   sprints?: SprintItem[];
+  statuses?: ProjectStatusConfig[];
   members: WorkspaceMemberItem[];
 }
-
-// Bảng màu biểu đồ đồng bộ hệ Precision Indigo & Emerald
-const PIE_COLORS = ["#64748b", "#f59e0b", "#6366f1", "#10b981"];
 
 // Kiểu Tooltip biểu đồ sắc nét trên cả Light Mode và Dark Mode
 const CHART_TOOLTIP_STYLE = {
@@ -56,6 +66,7 @@ export function AnalyticsView({
   projectId,
   tasks,
   sprints = [],
+  statuses = DEFAULT_PROJECT_STATUSES,
   members,
 }: AnalyticsViewProps) {
   const { t, locale, getStatusLabel } = useI18n();
@@ -64,36 +75,65 @@ export function AnalyticsView({
   const [loadingAi, setLoadingAi] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  const statusData = STATUS_COLUMNS.map((col) => ({
-    name: getStatusLabel(col.id, col.label),
-    value: tasks.filter((t) => t.status === col.id).length,
-  }));
+  const activeSprint = sprints.find((s) => s.status === "ACTIVE") ?? sprints[0];
+  const [workloadScope, setWorkloadScope] = useState<WorkloadScope>(
+    activeSprint ? "active_sprint" : "all"
+  );
+  const [workloadMetric, setWorkloadMetric] = useState<WorkloadMetric>("hours");
+  const [capacityHours, setCapacityHours] = useState(40);
+  const [capacityPoints, setCapacityPoints] = useState(20);
+
+  // Dữ liệu phân bố trạng thái đồng bộ 100% theo Custom Statuses của dự án (+ gom mã cũ Legacy nếu có)
+  const statusData = useMemo(() => {
+    const knownIds = new Set(statuses.map((s) => s.id));
+    const list = statuses.map((col) => ({
+      name: getStatusLabel(col.id, col.label),
+      value: tasks.filter((item) => item.status === col.id).length,
+      color: SCHEMA_COLOR_META[col.color]?.hex ?? "#64748b",
+    }));
+    const legacyCount = tasks.filter((item) => !knownIds.has(item.status)).length;
+    if (legacyCount > 0) {
+      list.push({
+        name: locale === "vi" ? "Khác (Đã xóa)" : "Other (Legacy)",
+        value: legacyCount,
+        color: "#94a3b8",
+      });
+    }
+    return list;
+  }, [statuses, tasks, getStatusLabel, locale]);
 
   const memberData = [
     ...members.map((m) => ({
       name: m.user.name.split(" ")[0],
-      tasks: tasks.filter((t) => t.assigneeId === m.user.id).length,
+      tasks: tasks.filter((item) => item.assigneeId === m.user.id).length,
     })),
     {
       name: t.common.unassigned,
-      tasks: tasks.filter((t) => !t.assigneeId).length,
+      tasks: tasks.filter((item) => !item.assigneeId).length,
     },
   ];
 
-  const doneCount = tasks.filter((t) => t.status === "DONE").length;
+  const doneCount = tasks.filter((item) =>
+    isCompletedStatus(item.status, statuses)
+  ).length;
   const progressPercent =
     tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
 
   const committedKey = locale === "vi" ? "Cam kết" : "Committed";
   const completedKey = locale === "vi" ? "Hoàn thành" : "Completed";
 
-  // Dữ liệu Sprint Velocity (Story Points cam kết vs hoàn thành)
+  // Dữ liệu Sprint Velocity (Story Points cam kết vs hoàn thành theo Status Category)
   const velocityData = sprints.slice(0, 6).reverse().map((sp) => {
-    const spTasks = tasks.filter((t) => t.sprintId === sp.id && t.type !== "EPIC");
-    const committed = spTasks.reduce((acc, t) => acc + (t.storyPoints ?? 0), 0);
+    const spTasks = tasks.filter(
+      (item) => item.sprintId === sp.id && item.type !== "EPIC"
+    );
+    const committed = spTasks.reduce(
+      (acc, item) => acc + (item.storyPoints ?? 0),
+      0
+    );
     const completed = spTasks
-      .filter((t) => t.status === "DONE")
-      .reduce((acc, t) => acc + (t.storyPoints ?? 0), 0);
+      .filter((item) => isCompletedStatus(item.status, statuses))
+      .reduce((acc, item) => acc + (item.storyPoints ?? 0), 0);
     return {
       name: sp.name.split("—")[0].trim(),
       [committedKey]: committed,
@@ -101,8 +141,34 @@ export function AnalyticsView({
     };
   });
 
+  // Dữ liệu Workload & Capacity theo từng thành viên
+  const workloadRows = useMemo(
+    () =>
+      computeMemberWorkload({
+        tasks,
+        members,
+        statuses,
+        scope: workloadScope,
+        activeSprintId: activeSprint?.id ?? null,
+        metric: workloadMetric,
+        capacityHours,
+        capacityPoints,
+        unassignedLabel: t.common.unassigned,
+      }),
+    [
+      tasks,
+      members,
+      statuses,
+      workloadScope,
+      activeSprint?.id,
+      workloadMetric,
+      capacityHours,
+      capacityPoints,
+      t.common.unassigned,
+    ]
+  );
+
   // Dữ liệu Burndown thực tế cho Active Sprint dựa trên lịch sử ngày hoàn thành task
-  const activeSprint = sprints.find((s) => s.status === "ACTIVE") ?? sprints[0];
   const burndownResult = useMemo(
     () => computeSprintBurndown(activeSprint, tasks),
     [activeSprint, tasks]
@@ -223,9 +289,11 @@ export function AnalyticsView({
     }
   }
 
-  const inProgressCount = tasks.filter((t) => t.status === "IN_PROGRESS").length;
+  const inProgressCount = tasks.filter((item) =>
+    isStartedStatus(item.status, statuses)
+  ).length;
   const urgentOpenCount = tasks.filter(
-    (t) => t.priority === "URGENT" && t.status !== "DONE"
+    (item) => item.priority === "URGENT" && !isCompletedStatus(item.status, statuses)
   ).length;
 
   return (
@@ -410,10 +478,10 @@ export function AnalyticsView({
                   outerRadius={85}
                   paddingAngle={4}
                 >
-                  {statusData.map((_, index) => (
+                  {statusData.map((entry, index) => (
                     <Cell
                       key={`cell-${index}`}
-                      fill={PIE_COLORS[index % PIE_COLORS.length]}
+                      fill={entry.color}
                     />
                   ))}
                 </Pie>
@@ -422,11 +490,11 @@ export function AnalyticsView({
             </ResponsiveContainer>
           </div>
           <div className="flex flex-wrap justify-center gap-4 text-xs text-zinc-500">
-            {statusData.map((s, idx) => (
+            {statusData.map((s) => (
               <span key={s.name} className="inline-flex items-center gap-1.5">
                 <span
                   className="w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }}
+                  style={{ backgroundColor: s.color }}
                 />
                 {s.name}: {s.value}
               </span>
@@ -546,6 +614,192 @@ export function AnalyticsView({
           </div>
         </div>
       )}
+
+      {/* Bảng Workload & Capacity theo từng thành viên */}
+      <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 shadow-2xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-zinc-200">
+                {locale === "vi" ? "Tải công việc & Năng lực (Workload & Capacity)" : "Workload & Capacity"}
+              </h4>
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                {locale === "vi"
+                  ? "Tính trên các công việc chưa hoàn thành để phát hiện sớm thành viên bị quá tải."
+                  : "Calculated on open tasks to surface overloaded teammates early."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {/* Chuyển phạm vi Active Sprint / Toàn dự án */}
+            <div className="inline-flex rounded-lg border border-slate-200 dark:border-white/10 p-0.5 bg-slate-50 dark:bg-[#18181b]">
+              {activeSprint && (
+                <button
+                  type="button"
+                  onClick={() => setWorkloadScope("active_sprint")}
+                  className={cn(
+                    "px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition",
+                    workloadScope === "active_sprint"
+                      ? "bg-white dark:bg-white/10 text-indigo-700 dark:text-indigo-300 shadow-2xs"
+                      : "text-slate-600 dark:text-zinc-400"
+                  )}
+                >
+                  {locale === "vi" ? "Sprint hiện tại" : "Active Sprint"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setWorkloadScope("all")}
+                className={cn(
+                  "px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition",
+                  workloadScope === "all"
+                    ? "bg-white dark:bg-white/10 text-indigo-700 dark:text-indigo-300 shadow-2xs"
+                    : "text-slate-600 dark:text-zinc-400"
+                )}
+              >
+                {locale === "vi" ? "Toàn dự án" : "All Project"}
+              </button>
+            </div>
+
+            {/* Chuyển đơn vị đo Giờ / Story Points */}
+            <div className="inline-flex rounded-lg border border-slate-200 dark:border-white/10 p-0.5 bg-slate-50 dark:bg-[#18181b]">
+              <button
+                type="button"
+                onClick={() => setWorkloadMetric("hours")}
+                className={cn(
+                  "px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition",
+                  workloadMetric === "hours"
+                    ? "bg-white dark:bg-white/10 text-indigo-700 dark:text-indigo-300 shadow-2xs"
+                    : "text-slate-600 dark:text-zinc-400"
+                )}
+              >
+                {locale === "vi" ? "Giờ (h)" : "Hours"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setWorkloadMetric("points")}
+                className={cn(
+                  "px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition",
+                  workloadMetric === "points"
+                    ? "bg-white dark:bg-white/10 text-indigo-700 dark:text-indigo-300 shadow-2xs"
+                    : "text-slate-600 dark:text-zinc-400"
+                )}
+              >
+                Story Points
+              </button>
+            </div>
+
+            {/* Ô chỉnh ngưỡng năng lực nhanh */}
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
+              <span>{locale === "vi" ? "Ngưỡng:" : "Cap:"}</span>
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={workloadMetric === "hours" ? capacityHours : capacityPoints}
+                onChange={(e) => {
+                  const val = Math.max(1, Number(e.target.value) || 1);
+                  if (workloadMetric === "hours") setCapacityHours(val);
+                  else setCapacityPoints(val);
+                }}
+                className="w-14 h-7 rounded-md bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 px-2 text-xs font-mono text-slate-900 dark:text-zinc-100 tabular-nums focus:outline-none focus:border-indigo-500"
+              />
+              <span>{workloadMetric === "hours" ? "h" : "SP"}</span>
+            </label>
+          </div>
+        </div>
+
+        <div className="space-y-2.5">
+          {workloadRows.map((row) => {
+            const barWidth = Math.min(100, row.utilizationPercent);
+            const capValue =
+              workloadMetric === "hours" ? `${capacityHours}h` : `${capacityPoints} SP`;
+            const currentValue =
+              workloadMetric === "hours" ? `${row.totalHours}h` : `${row.totalPoints} SP`;
+
+            return (
+              <div
+                key={row.userId ?? "unassigned"}
+                className="rounded-lg border border-slate-200/80 dark:border-white/[0.06] bg-slate-50/70 dark:bg-[#18181b]/60 px-3 py-2.5 space-y-1.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {row.userId ? (
+                      <img
+                        src={
+                          row.avatarUrl ??
+                          `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+                            row.name
+                          )}`
+                        }
+                        alt={row.name}
+                        width={22}
+                        height={22}
+                        className="w-5.5 h-5.5 rounded-full bg-slate-200 dark:bg-zinc-800 shrink-0"
+                      />
+                    ) : (
+                      <span className="w-5.5 h-5.5 rounded-full bg-slate-200 dark:bg-zinc-800 inline-flex items-center justify-center text-[10px] text-slate-500">
+                        ?
+                      </span>
+                    )}
+                    <span className="font-medium text-slate-800 dark:text-zinc-100 truncate">
+                      {row.name}
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
+                      {row.openTasks} {t.common.tasks}
+                    </span>
+                    {row.overdueTasks > 0 && (
+                      <span className="inline-flex items-center gap-0.5 text-[10.5px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 font-medium tabular-nums">
+                        <AlertTriangle className="w-2.5 h-2.5" aria-hidden="true" />
+                        {row.overdueTasks} {t.common.overdue}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 tabular-nums">
+                    <span className="font-mono text-[11.5px] font-semibold text-slate-700 dark:text-zinc-200">
+                      {currentValue} / {capValue}
+                    </span>
+                    <span
+                      className={cn(
+                        "text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full",
+                        row.level === "overloaded"
+                          ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
+                          : row.level === "near"
+                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                          : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                      )}
+                    >
+                      {row.utilizationPercent}%
+                      {row.level === "overloaded"
+                        ? locale === "vi"
+                          ? " · Quá tải"
+                          : " · Overloaded"
+                        : ""}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-all duration-300",
+                      row.level === "overloaded"
+                        ? "bg-rose-500"
+                        : row.level === "near"
+                        ? "bg-amber-500"
+                        : "bg-emerald-500"
+                    )}
+                    style={{ width: `${barWidth}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

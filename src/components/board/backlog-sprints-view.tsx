@@ -13,12 +13,19 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  ISSUE_TYPE_META,
   PRIORITY_META,
   SPRINT_STATUS_META,
   SprintItem,
   TaskItem,
 } from "@/types/app";
+import {
+  DEFAULT_PROJECT_ISSUE_TYPES,
+  DEFAULT_PROJECT_STATUSES,
+  getIssueTypeMeta,
+  isCompletedStatus,
+  ProjectIssueTypeConfig,
+  ProjectStatusConfig,
+} from "@/lib/project-schema";
 import { cn, formatDateShort } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { CustomSelect } from "@/components/ui/custom-select";
@@ -28,6 +35,8 @@ interface BacklogSprintsViewProps {
   projectId: string;
   sprints: SprintItem[];
   tasks: TaskItem[];
+  statuses?: ProjectStatusConfig[];
+  issueTypes?: ProjectIssueTypeConfig[];
   canEdit: boolean;
   onSelectTask: (task: TaskItem) => void;
   onRefresh: () => Promise<void>;
@@ -39,6 +48,8 @@ export function BacklogSprintsView({
   projectId,
   sprints,
   tasks,
+  statuses = DEFAULT_PROJECT_STATUSES,
+  issueTypes = DEFAULT_PROJECT_ISSUE_TYPES,
   canEdit,
   onSelectTask,
   onRefresh,
@@ -194,11 +205,15 @@ export function BacklogSprintsView({
   }
 
   function renderTaskRow(task: TaskItem) {
-    const typeMeta = ISSUE_TYPE_META[task.type ?? "TASK"] ?? ISSUE_TYPE_META.TASK;
+    const typeMeta = getIssueTypeMeta(task.type ?? "TASK", issueTypes);
+    const done = isCompletedStatus(task.status, statuses);
     return (
       <div
         key={task.id}
-        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#18181b] hover:border-indigo-400/60 dark:hover:border-indigo-500/45 transition-colors"
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#18181b] hover:border-indigo-400/60 dark:hover:border-indigo-500/45 transition-colors",
+          done && "opacity-75"
+        )}
       >
         <div
           onClick={() => onSelectTask(task)}

@@ -31,7 +31,7 @@ export interface ProjectIssueTypeConfig {
 
 export const SCHEMA_COLOR_META: Record<
   SchemaColorKey,
-  { dot: string; bar: string; badge: string; label: string }
+  { dot: string; bar: string; badge: string; label: string; hex: string }
 > = {
   slate: {
     dot: "bg-slate-400",
@@ -39,6 +39,7 @@ export const SCHEMA_COLOR_META: Record<
     badge:
       "bg-slate-500/15 text-slate-700 dark:text-zinc-300 border-slate-500/30",
     label: "Slate",
+    hex: "#64748b",
   },
   amber: {
     dot: "bg-amber-500",
@@ -46,6 +47,7 @@ export const SCHEMA_COLOR_META: Record<
     badge:
       "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
     label: "Amber",
+    hex: "#f59e0b",
   },
   indigo: {
     dot: "bg-indigo-500",
@@ -53,6 +55,7 @@ export const SCHEMA_COLOR_META: Record<
     badge:
       "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30",
     label: "Indigo",
+    hex: "#6366f1",
   },
   violet: {
     dot: "bg-violet-500",
@@ -60,12 +63,14 @@ export const SCHEMA_COLOR_META: Record<
     badge:
       "bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30",
     label: "Violet",
+    hex: "#8b5cf6",
   },
   sky: {
     dot: "bg-sky-500",
     bar: "bg-sky-600 text-white",
     badge: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
     label: "Sky",
+    hex: "#0ea5e9",
   },
   emerald: {
     dot: "bg-emerald-500",
@@ -73,12 +78,14 @@ export const SCHEMA_COLOR_META: Record<
     badge:
       "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
     label: "Emerald",
+    hex: "#10b981",
   },
   rose: {
     dot: "bg-rose-500",
     bar: "bg-rose-600 text-white",
     badge: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
     label: "Rose",
+    hex: "#f43f5e",
   },
   orange: {
     dot: "bg-orange-500",
@@ -86,6 +93,7 @@ export const SCHEMA_COLOR_META: Record<
     badge:
       "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30",
     label: "Orange",
+    hex: "#f97316",
   },
 };
 
@@ -311,4 +319,68 @@ export function getIssueTypeMeta(
     template: found?.template,
     isSystemEpic: typeId === "EPIC",
   };
+}
+
+// Lấy mã trạng thái đầu tiên thuộc nhóm Hoàn thành (COMPLETED)
+export function getCompletedStatusId(
+  statuses: ProjectStatusConfig[] = DEFAULT_PROJECT_STATUSES
+): string {
+  return statuses.find((s) => s.category === "COMPLETED")?.id ?? "DONE";
+}
+
+// Lấy mã trạng thái đầu tiên thuộc nhóm Đang làm (STARTED)
+export function getStartedStatusId(
+  statuses: ProjectStatusConfig[] = DEFAULT_PROJECT_STATUSES
+): string {
+  return statuses.find((s) => s.category === "STARTED")?.id ?? "IN_PROGRESS";
+}
+
+// Tạo danh sách option cho CustomSelect của Status (tự thêm mục Legacy nếu mã hiện tại không còn trong cấu hình dự án)
+export function buildStatusSelectOptions(params: {
+  statuses: ProjectStatusConfig[];
+  currentStatus?: string | null;
+  getLabel: (statusId: string, fallbackName?: string) => string;
+  legacySuffix: string;
+}): Array<{ value: string; label: string; dotClass: string }> {
+  const { statuses, currentStatus, getLabel, legacySuffix } = params;
+  const list = statuses.length > 0 ? statuses : DEFAULT_PROJECT_STATUSES;
+  const options = list.map((s) => ({
+    value: s.id,
+    label: getLabel(s.id, s.label),
+    dotClass: SCHEMA_COLOR_META[s.color]?.dot ?? "bg-slate-400",
+  }));
+
+  if (currentStatus && !list.some((s) => s.id === currentStatus)) {
+    options.push({
+      value: currentStatus,
+      label: `${getLabel(currentStatus, currentStatus)} (${legacySuffix})`,
+      dotClass: "bg-slate-400",
+    });
+  }
+  return options;
+}
+
+// Tạo danh sách option cho CustomSelect của Issue Type (tự thêm mục Legacy nếu mã hiện tại không còn trong cấu hình dự án)
+export function buildIssueTypeSelectOptions(params: {
+  issueTypes: ProjectIssueTypeConfig[];
+  currentType?: string | null;
+  getLabel: (typeId: string, fallbackName?: string) => string;
+  legacySuffix: string;
+}): Array<{ value: string; label: string; badge: string }> {
+  const { issueTypes, currentType, getLabel, legacySuffix } = params;
+  const list = issueTypes.length > 0 ? issueTypes : DEFAULT_PROJECT_ISSUE_TYPES;
+  const options = list.map((it) => ({
+    value: it.id,
+    label: getLabel(it.id, it.label),
+    badge: it.shortLabel,
+  }));
+
+  if (currentType && !list.some((it) => it.id === currentType)) {
+    options.push({
+      value: currentType,
+      label: `${getLabel(currentType, currentType)} (${legacySuffix})`,
+      badge: currentType.slice(0, 4).toUpperCase(),
+    });
+  }
+  return options;
 }

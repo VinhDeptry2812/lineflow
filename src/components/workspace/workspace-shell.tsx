@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Bot, Menu, PanelLeftOpen, Plus, Settings, Sparkles, Trash2 } from "lucide-react";
+import { Bot, Menu, PanelLeftOpen, Plus, Settings, Sparkles, Square, Trash2 } from "lucide-react";
 import {
   IssueTypeValue,
   SavedViewItem,
@@ -30,9 +30,17 @@ import { extractDateKey, formatDateKey } from "@/lib/calendar";
 import { parseWorkflowConfig } from "@/lib/workflow";
 import { hasPermission } from "@/lib/permissions";
 import {
+  isCompletedStatus,
   parseProjectIssueTypes,
   parseProjectStatuses,
 } from "@/lib/project-schema";
+import {
+  ActiveWorklogTimer,
+  clearActiveTimer,
+  formatTimerSeconds,
+  getActiveTimer,
+  subscribeActiveTimer,
+} from "@/lib/worklog-timer";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 
@@ -486,7 +494,8 @@ export function WorkspaceShell({
               : t.assigneeId === assigneeFilter);
       const matchStatus =
         statusFilter === "ALL" || t.status === (statusFilter as TaskStatusType);
-      const matchOverdue = !overdueOnly || isTaskOverdue(t.dueDate, t.status);
+      const matchOverdue =
+        !overdueOnly || isTaskOverdue(t.dueDate, t.status, projectStatuses);
 
       // Trên Kanban Board: mặc định tập trung vào Active Sprint (nếu có) trừ khi bật Xem tất cả
       const matchSprintOnBoard =
@@ -521,6 +530,7 @@ export function WorkspaceShell({
     currentUser.id,
     showAllBoardTasks,
     activeSprint,
+    projectStatuses,
   ]);
 
   async function refreshWorkspaces(deletedProjectId?: string) {
@@ -771,6 +781,72 @@ export function WorkspaceShell({
     { scope: mainContainerRef, dependencies: [activeTab, selectedProjectId, loadingTasks] }
   );
 
+  // Đồng bộ bộ đếm giờ đang chạy (Persistent Worklog Timer) lên Topbar
+  const [activeTimer, setActiveTimer] = useState<ActiveWorklogTimer | null>(null);
+  const [timerElapsed, setTimerElapsed] = useState(0);
+  const [stoppingTimer, setStoppingTimer] = useState(false);
+
+  useEffect(() => {
+    const syncInitial = () => {
+      const init = getActiveTimer();
+      if (init) {
+        setActiveTimer(init);
+        setTimerElapsed(Math.max(0, Math.floor((Date.now() - init.startedAt) / 1000)));
+      }
+    };
+    const frameId = window.requestAnimationFrame(syncInitial);
+    const unsub = subscribeActiveTimer((next) => {
+      setActiveTimer(next);
+      setTimerElapsed(
+        next ? Math.max(0, Math.floor((Date.now() - next.startedAt) / 1000)) : 0
+      );
+    });
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      unsub();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!activeTimer) return;
+    const id = window.setInterval(() => {
+      setTimerElapsed(Math.max(0, Math.floor((Date.now() - activeTimer.startedAt) / 1000)));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [activeTimer]);
+
+  async function handleStopTopbarTimer() {
+    if (!activeTimer || stoppingTimer) return;
+    setStoppingTimer(true);
+    const snapshot = activeTimer;
+    const elapsedSec = Math.max(1, Math.floor((Date.now() - snapshot.startedAt) / 1000));
+    const hours = Math.max(0.1, Math.round((elapsedSec / 3600) * 10) / 10);
+    try {
+      const res = await fetch(`/api/tasks/${snapshot.taskId}/worklogs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          hours,
+          note: `Timer (${formatTimerSeconds(elapsedSec)})`,
+        }),
+      });
+      clearActiveTimer();
+      if (res.ok) {
+        showToast(
+          locale === "vi"
+            ? `Đã lưu ${hours}h cho ${snapshot.taskCode}`
+            : `Logged ${hours}h to ${snapshot.taskCode}`,
+          "success"
+        );
+        if (currentProject?.id) await fetchTasks(currentProject.id);
+      } else {
+        showToast(t.common.unknownError, "error");
+      }
+    } finally {
+      setStoppingTimer(false);
+    }
+  }
+
   function handleToggleTheme() {
     toggleAppTheme();
   }
@@ -853,16 +929,16 @@ export function WorkspaceShell({
                   <span aria-hidden="true" className="opacity-40">·</span>
                   <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
                     <strong className="font-semibold">
-                      {tasks.filter((t) => t.status === "DONE").length}
+                      {tasks.filter((item) => isCompletedStatus(item.status, projectStatuses)).length}
                     </strong>{" "}
                     {t.common.done}
                   </span>
-                  {tasks.some((t) => isTaskOverdue(t.dueDate, t.status)) && (
+                  {tasks.some((item) => isTaskOverdue(item.dueDate, item.status, projectStatuses)) && (
                     <>
                       <span aria-hidden="true" className="opacity-40">·</span>
                       <span className="tabular-nums text-rose-600 dark:text-rose-400">
                         <strong className="font-semibold">
-                          {tasks.filter((t) => isTaskOverdue(t.dueDate, t.status)).length}
+                          {tasks.filter((item) => isTaskOverdue(item.dueDate, item.status, projectStatuses)).length}
                         </strong>{" "}
                         {t.common.overdue}
                       </span>
@@ -874,6 +950,43 @@ export function WorkspaceShell({
           </div>
 
           <div className="flex items-center gap-1.5">
+            {/* Mini pill bộ đếm giờ Worklog đang chạy (hiển thị xuyên suốt mọi màn hình) */}
+            {activeTimer && (
+              <div className="inline-flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded-lg border border-rose-300/80 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[11px] font-mono tabular-nums">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const hit = tasks.find((item) => item.id === activeTimer.taskId);
+                    if (hit) {
+                      setSelectedTask(hit);
+                    } else {
+                      fetch(`/api/tasks/${activeTimer.taskId}`)
+                        .then((r) => r.json())
+                        .then((d) => {
+                          if (d.task) setSelectedTask(d.task);
+                        })
+                        .catch(() => {});
+                    }
+                  }}
+                  title={activeTimer.taskTitle}
+                  className="hover:underline cursor-pointer font-semibold"
+                >
+                  {activeTimer.taskCode}
+                </button>
+                <span>{formatTimerSeconds(timerElapsed)}</span>
+                <button
+                  type="button"
+                  disabled={stoppingTimer}
+                  onClick={() => void handleStopTopbarTimer()}
+                  aria-label={locale === "vi" ? "Dừng bấm giờ và lưu" : "Stop timer and log"}
+                  title={locale === "vi" ? "Dừng & lưu Worklog" : "Stop & log worklog"}
+                  className="p-1 rounded bg-rose-600 hover:bg-rose-500 text-white cursor-pointer"
+                >
+                  <Square className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <NotificationBell
               dueAlertTasks={dueAlertTasks}
               onSelectTaskById={(taskId, projectId) => {
@@ -1019,6 +1132,8 @@ export function WorkspaceShell({
                 projectId={currentProject.id}
                 sprints={sprints}
                 tasks={tasks}
+                statuses={projectStatuses}
+                issueTypes={projectIssueTypes}
                 canEdit={canManageSprints}
                 onSelectTask={(t) => setSelectedTask(t)}
                 onRefresh={() => fetchTasks(currentProject.id)}
@@ -1049,6 +1164,8 @@ export function WorkspaceShell({
             <div className="gsap-stage">
               <TimelineView
                 tasks={filteredTasks}
+                statuses={projectStatuses}
+                issueTypes={projectIssueTypes}
                 onSelectTask={(t) => setSelectedTask(t)}
               />
             </div>
@@ -1057,6 +1174,8 @@ export function WorkspaceShell({
               <ListView
                 tasks={filteredTasks}
                 sprints={sprints}
+                statuses={projectStatuses}
+                issueTypes={projectIssueTypes}
                 projectId={currentProject?.id}
                 projectKey={currentProject?.key}
                 canEdit={canEdit}
@@ -1083,6 +1202,7 @@ export function WorkspaceShell({
                 projectId={currentProject.id}
                 tasks={tasks}
                 sprints={sprints}
+                statuses={projectStatuses}
                 members={currentWorkspace?.members ?? []}
               />
             </div>
@@ -1097,6 +1217,8 @@ export function WorkspaceShell({
           allTasks={tasks}
           sprints={sprints}
           members={currentWorkspace?.members ?? []}
+          statuses={projectStatuses}
+          issueTypes={projectIssueTypes}
           currentUserId={currentUser.id}
           isAdmin={currentWorkspace?.currentUserRole === "ADMIN"}
           canEdit={canEdit}
@@ -1117,6 +1239,8 @@ export function WorkspaceShell({
           members={currentWorkspace?.members ?? []}
           sprints={sprints}
           epics={epics}
+          statuses={projectStatuses}
+          issueTypes={projectIssueTypes}
           onClose={() => setCreateModalOpen(false)}
           onCreated={async () => {
             await fetchTasks(currentProject.id);

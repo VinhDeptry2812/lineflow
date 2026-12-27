@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { isCompletedStatus, type ProjectStatusConfig } from "@/lib/project-schema";
 
 // Hàm gộp class Tailwind an toàn, tránh xung đột class
 export function cn(...inputs: ClassValue[]) {
@@ -28,16 +29,21 @@ export function toDateInputValue(date: Date | string | null | undefined): string
   return d.toISOString().slice(0, 10);
 }
 
-// Kiểm tra công việc có bị quá hạn hay chưa (chỉ tính khi chưa DONE)
+// Kiểm tra công việc có bị quá hạn hay chưa (bỏ qua mọi trạng thái thuộc nhóm COMPLETED)
 export function isTaskOverdue(
   dueDate: Date | string | null | undefined,
   status: string,
-  now: Date = new Date()
+  statusesOrNow?: ProjectStatusConfig[] | Date,
+  nowOverride?: Date
 ): boolean {
-  if (!dueDate || status === "DONE") return false;
+  const statuses = Array.isArray(statusesOrNow) ? statusesOrNow : undefined;
+  const now =
+    nowOverride ?? (statusesOrNow instanceof Date ? statusesOrNow : new Date());
+
+  if (!dueDate || isCompletedStatus(status, statuses)) return false;
   const due = typeof dueDate === "string" ? new Date(dueDate) : dueDate;
   if (Number.isNaN(due.getTime())) return false;
-  // So sánh theo cuối ngày hạn chót (UTC) hoặc theo mốc ngày hiện tại
+  // So sánh theo mốc đầu ngày để tránh lệch múi giờ trong ngày đến hạn
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const dueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate());
   return dueDay.getTime() < todayStart.getTime();

@@ -28,6 +28,7 @@ import {
   DEFAULT_PROJECT_ISSUE_TYPES,
   DEFAULT_PROJECT_STATUSES,
   getIssueTypeMeta,
+  isCompletedStatus,
   ProjectIssueTypeConfig,
   ProjectStatusConfig,
   SCHEMA_COLOR_META,
@@ -52,11 +53,13 @@ interface KanbanBoardProps {
 function SortableTaskCard({
   task,
   canEdit,
+  statuses,
   issueTypes,
   onSelect,
 }: {
   task: TaskItem;
   canEdit: boolean;
+  statuses: ProjectStatusConfig[];
   issueTypes: ProjectIssueTypeConfig[];
   onSelect: () => void;
 }) {
@@ -74,14 +77,14 @@ function SortableTaskCard({
   };
 
   const completedSubtasks = task.subtasks.filter((s) => s.completed).length;
-  const overdue = isTaskOverdue(task.dueDate, task.status);
+  const overdue = isTaskOverdue(task.dueDate, task.status, statuses);
   const typeMeta = getIssueTypeMeta(task.type ?? "TASK", issueTypes);
   const isBlocked =
     (task.incomingLinks ?? []).some(
-      (l) => l.type === "BLOCKS" && l.sourceTask?.status !== "DONE"
+      (l) => l.type === "BLOCKS" && l.sourceTask && !isCompletedStatus(l.sourceTask.status, statuses)
     ) ||
     (task.outgoingLinks ?? []).some(
-      (l) => l.type === "IS_BLOCKED_BY" && l.targetTask?.status !== "DONE"
+      (l) => l.type === "IS_BLOCKED_BY" && l.targetTask && !isCompletedStatus(l.targetTask.status, statuses)
     );
 
   return (
@@ -237,6 +240,7 @@ function SortableTaskCard({
 function KanbanColumn({
   column,
   tasks,
+  statuses,
   issueTypes,
   wipLimit,
   canEdit,
@@ -245,6 +249,7 @@ function KanbanColumn({
 }: {
   column: { id: string; label: string; dotColor: string };
   tasks: TaskItem[];
+  statuses: ProjectStatusConfig[];
   issueTypes: ProjectIssueTypeConfig[];
   wipLimit?: number | null;
   canEdit: boolean;
@@ -313,6 +318,7 @@ function KanbanColumn({
               key={task.id}
               task={task}
               canEdit={canEdit}
+              statuses={statuses}
               issueTypes={issueTypes}
               onSelect={() => onSelectTask(task)}
             />
@@ -431,6 +437,7 @@ export function KanbanBoard({
             key={col.id}
             column={col}
             tasks={tasks.filter((t) => t.status === col.id)}
+            statuses={statuses}
             issueTypes={issueTypes}
             wipLimit={col.wipLimit}
             canEdit={canEdit}

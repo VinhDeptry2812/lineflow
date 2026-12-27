@@ -35,6 +35,17 @@ export interface SubtaskItem {
   title: string;
   completed: boolean;
   taskId: string;
+  assigneeId?: string | null;
+  assignee?: UserSummary | null;
+  dueDate?: string | null;
+}
+
+export interface TaskWatcherItem {
+  id: string;
+  taskId: string;
+  userId: string;
+  createdAt: string;
+  user: UserSummary;
 }
 
 export interface CommentItem {
@@ -156,7 +167,8 @@ export interface TaskItem {
   outgoingLinks?: TaskLinkItem[];
   incomingLinks?: TaskLinkItem[];
   attachments?: AttachmentItem[];
-  _count?: { comments: number; attachments?: number; epicChildren?: number };
+  watchers?: TaskWatcherItem[];
+  _count?: { comments: number; attachments?: number; epicChildren?: number; watchers?: number };
 }
 
 export interface ProjectItem {

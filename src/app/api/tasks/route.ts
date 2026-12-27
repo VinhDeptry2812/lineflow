@@ -26,6 +26,9 @@ const TASK_LIST_INCLUDE = {
     select: { id: true, name: true, status: true },
   },
   subtasks: {
+    include: {
+      assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
+    },
     orderBy: { createdAt: "asc" as const },
   },
   worklogs: {

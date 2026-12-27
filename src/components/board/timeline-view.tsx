@@ -9,34 +9,40 @@ import {
   GanttChart,
 } from "lucide-react";
 import {
-  ISSUE_TYPE_META,
   PRIORITY_META,
   TaskItem,
-  TaskStatusType,
 } from "@/types/app";
+import {
+  DEFAULT_PROJECT_ISSUE_TYPES,
+  DEFAULT_PROJECT_STATUSES,
+  getIssueTypeMeta,
+  getStatusMeta,
+  ProjectIssueTypeConfig,
+  ProjectStatusConfig,
+} from "@/lib/project-schema";
 import { cn, formatDateShort, isTaskOverdue } from "@/lib/utils";
 import { useI18n } from "@/components/providers/i18n-provider";
 
 interface TimelineViewProps {
   tasks: TaskItem[];
+  statuses?: ProjectStatusConfig[];
+  issueTypes?: ProjectIssueTypeConfig[];
   onSelectTask: (task: TaskItem) => void;
 }
 
 type ZoomDays = 14 | 30 | 60;
-
-const STATUS_BAR_CLASS: Record<TaskStatusType, string> = {
-  BACKLOG: "bg-slate-500/80 dark:bg-zinc-600/90 text-white",
-  TODO: "bg-amber-500/90 text-white",
-  IN_PROGRESS: "bg-indigo-600 text-white",
-  DONE: "bg-emerald-600 text-white",
-};
 
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 // Góc nhìn Timeline / Gantt ngang hiển thị khoảng thời gian Start Date -> Due Date
-export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
+export function TimelineView({
+  tasks,
+  statuses = DEFAULT_PROJECT_STATUSES,
+  issueTypes = DEFAULT_PROJECT_ISSUE_TYPES,
+  onSelectTask,
+}: TimelineViewProps) {
   const { t, locale, getPriorityLabel } = useI18n();
   const [zoomDays, setZoomDays] = useState<ZoomDays>(30);
   const [anchorDate, setAnchorDate] = useState<Date>(() => {
@@ -205,8 +211,9 @@ export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
                   2.5,
                   ((clampedEnd - clampedStart) / rangeTotalMs) * 100
                 );
-                const overdue = isTaskOverdue(task.dueDate, task.status);
-                const typeMeta = ISSUE_TYPE_META[task.type ?? "TASK"] ?? ISSUE_TYPE_META.TASK;
+                const overdue = isTaskOverdue(task.dueDate, task.status, statuses);
+                const typeMeta = getIssueTypeMeta(task.type ?? "TASK", issueTypes);
+                const statusMeta = getStatusMeta(task.status, statuses);
 
                 return (
                   <div
@@ -263,7 +270,7 @@ export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
                           }}
                           className={cn(
                             "absolute h-6 rounded-md px-2 text-[11px] font-medium flex items-center gap-1.5 shadow-xs truncate cursor-pointer hover:brightness-110 transition",
-                            STATUS_BAR_CLASS[task.status] ?? "bg-indigo-600 text-white",
+                            statusMeta.barClass,
                             overdue && "ring-2 ring-rose-500/70"
                           )}
                         >

@@ -7,10 +7,8 @@ import { CustomSelect } from "@/components/ui/custom-select";
 import { ISSUE_TEMPLATES, isDefaultTemplateOrEmpty } from "@/lib/issue-templates";
 import { useI18n } from "@/components/providers/i18n-provider";
 import {
-  ISSUE_TYPE_META,
   IssueTypeValue,
   PRIORITY_META,
-  STATUS_COLUMNS,
   STORY_POINTS_OPTIONS,
   SprintItem,
   TaskItem,
@@ -18,6 +16,15 @@ import {
   TaskStatusType,
   WorkspaceMemberItem,
 } from "@/types/app";
+import {
+  buildIssueTypeSelectOptions,
+  buildStatusSelectOptions,
+  DEFAULT_PROJECT_ISSUE_TYPES,
+  DEFAULT_PROJECT_STATUSES,
+  getIssueTypeMeta,
+  ProjectIssueTypeConfig,
+  ProjectStatusConfig,
+} from "@/lib/project-schema";
 
 interface CreateTaskModalProps {
   open: boolean;
@@ -28,6 +35,8 @@ interface CreateTaskModalProps {
   members: WorkspaceMemberItem[];
   sprints: SprintItem[];
   epics: TaskItem[];
+  statuses?: ProjectStatusConfig[];
+  issueTypes?: ProjectIssueTypeConfig[];
   onClose: () => void;
   onCreated: () => Promise<void>;
 }
@@ -52,15 +61,32 @@ function CreateTaskModalContent({
   members,
   sprints,
   epics,
+  statuses = DEFAULT_PROJECT_STATUSES,
+  issueTypes = DEFAULT_PROJECT_ISSUE_TYPES,
   onClose,
   onCreated,
 }: CreateTaskModalProps) {
   const { showToast } = useToast();
   const { t, locale, getPriorityLabel, getStatusLabel, getIssueTypeLabel } = useI18n();
+  const legacySuffix = locale === "vi" ? "Đã xóa" : "Legacy";
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState<IssueTypeValue>("TASK");
   const [status, setStatus] = useState<TaskStatusType>(defaultStatus);
+
+  // Lấy Markdown template ưu tiên theo Custom Issue Type của dự án, fallback về mẫu mặc định
+  function resolveTemplateForType(typeId: string): string {
+    const custom = issueTypes.find((it) => it.id === typeId);
+    if (custom?.template?.trim()) return custom.template;
+    return ISSUE_TEMPLATES[typeId] ?? "";
+  }
+
+  // Kiểm tra mô tả hiện tại có rỗng hoặc đang chứa mẫu cũ (mặc định hoặc custom) hay không
+  function isTemplateOrEmptyText(text: string): boolean {
+    if (isDefaultTemplateOrEmpty(text)) return true;
+    const trimmed = text.trim();
+    return issueTypes.some((it) => it.template && it.template.trim() === trimmed);
+  }
   const [priority, setPriority] = useState<TaskPriorityType>("MEDIUM");
   const [storyPoints, setStoryPoints] = useState<string>("");
   const [estimatedHours, setEstimatedHours] = useState<string>("");
@@ -171,18 +197,20 @@ function CreateTaskModalContent({
                 onChange={(v) => {
                   const nextType = v as IssueTypeValue;
                   setType(nextType);
-                  // Tự động điền mẫu chuẩn nếu ô mô tả đang trống hoặc đang chứa mẫu cũ
-                  if (isDefaultTemplateOrEmpty(description) && nextType !== "TASK") {
-                    setDescription(ISSUE_TEMPLATES[nextType]);
+                  // Tự động điền mẫu chuẩn (ưu tiên custom template của dự án) nếu ô mô tả đang trống hoặc chứa mẫu cũ
+                  const nextTpl = resolveTemplateForType(nextType);
+                  if (isTemplateOrEmptyText(description) && nextTpl && (nextType !== "TASK" || Boolean(issueTypes.find((it) => it.id === nextType)?.template))) {
+                    setDescription(nextTpl);
                   }
                 }}
                 searchable={false}
                 className="w-full"
-                options={(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => ({
-                  value: k,
-                  label: getIssueTypeLabel(k, ISSUE_TYPE_META[k].label),
-                  badge: ISSUE_TYPE_META[k].shortLabel,
-                }))}
+                options={buildIssueTypeSelectOptions({
+                  issueTypes,
+                  currentType: type,
+                  getLabel: getIssueTypeLabel,
+                  legacySuffix,
+                })}
               />
             </div>
             <div>
@@ -229,10 +257,10 @@ function CreateTaskModalContent({
               </label>
               <button
                 type="button"
-                onClick={() => setDescription(ISSUE_TEMPLATES[type])}
+                onClick={() => setDescription(resolveTemplateForType(type))}
                 className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
               >
-                {t.task.templateLabel}: {getIssueTypeLabel(type, ISSUE_TYPE_META[type]?.label)}
+                {t.task.templateLabel}: {getIssueTypeLabel(type, getIssueTypeMeta(type, issueTypes).label)}
               </button>
             </div>
             <textarea
@@ -256,11 +284,12 @@ function CreateTaskModalContent({
                 onChange={(v) => setStatus(v as TaskStatusType)}
                 searchable={false}
                 className="w-full"
-                options={STATUS_COLUMNS.map((c) => ({
-                  value: c.id,
-                  label: getStatusLabel(c.id, c.label),
-                  dotClass: c.dotColor,
-                }))}
+                options={buildStatusSelectOptions({
+                  statuses,
+                  currentStatus: status,
+                  getLabel: getStatusLabel,
+                  legacySuffix,
+                })}
               />
             </div>
             <div>

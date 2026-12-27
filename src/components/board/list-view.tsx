@@ -12,14 +12,21 @@ import {
   X,
 } from "lucide-react";
 import {
-  ISSUE_TYPE_META,
   PRIORITY_META,
-  STATUS_COLUMNS,
   SprintItem,
   TaskItem,
   TaskPriorityType,
   TaskStatusType,
 } from "@/types/app";
+import {
+  buildStatusSelectOptions,
+  DEFAULT_PROJECT_ISSUE_TYPES,
+  DEFAULT_PROJECT_STATUSES,
+  getIssueTypeMeta,
+  isCompletedStatus,
+  ProjectIssueTypeConfig,
+  ProjectStatusConfig,
+} from "@/lib/project-schema";
 import { cn, formatDateShort, isTaskOverdue } from "@/lib/utils";
 import { exportTasksToCsv } from "@/lib/csv";
 import { ImportCsvModal } from "@/components/task/import-csv-modal";
@@ -30,6 +37,8 @@ import { useI18n } from "@/components/providers/i18n-provider";
 interface ListViewProps {
   tasks: TaskItem[];
   sprints?: SprintItem[];
+  statuses?: ProjectStatusConfig[];
+  issueTypes?: ProjectIssueTypeConfig[];
   projectId?: string;
   projectKey?: string;
   canEdit: boolean;
@@ -42,6 +51,8 @@ interface ListViewProps {
 export function ListView({
   tasks,
   sprints = [],
+  statuses = DEFAULT_PROJECT_STATUSES,
+  issueTypes = DEFAULT_PROJECT_ISSUE_TYPES,
   projectId,
   projectKey = "lineflow",
   canEdit,
@@ -51,6 +62,7 @@ export function ListView({
 }: ListViewProps) {
   const { showToast } = useToast();
   const { t, locale, getPriorityLabel, getStatusLabel } = useI18n();
+  const legacySuffix = locale === "vi" ? "Đã xóa" : "Legacy";
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
@@ -211,8 +223,9 @@ export function ListView({
             <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] text-[13px]">
               {tasks.map((task) => {
                 const completedSub = task.subtasks.filter((s) => s.completed).length;
-                const overdue = isTaskOverdue(task.dueDate, task.status);
+                const overdue = isTaskOverdue(task.dueDate, task.status, statuses);
                 const isSelected = selectedIds.has(task.id);
+                const typeMeta = getIssueTypeMeta(task.type ?? "TASK", issueTypes);
                 return (
                   <tr
                     key={task.id}
@@ -248,10 +261,10 @@ export function ListView({
                         <span
                           className={cn(
                             "text-[9px] font-semibold px-1 py-0.5 rounded border",
-                            (ISSUE_TYPE_META[task.type ?? "TASK"] ?? ISSUE_TYPE_META.TASK).badgeClass
+                            typeMeta.badgeClass
                           )}
                         >
-                          {(ISSUE_TYPE_META[task.type ?? "TASK"] ?? ISSUE_TYPE_META.TASK).shortLabel}
+                          {typeMeta.shortLabel}
                         </span>
                         <span>{task.code}</span>
                       </div>
@@ -267,12 +280,15 @@ export function ListView({
                           )}
                         {((task.incomingLinks ?? []).some(
                           (l) =>
-                            l.type === "BLOCKS" && l.sourceTask?.status !== "DONE"
+                            l.type === "BLOCKS" &&
+                            l.sourceTask &&
+                            !isCompletedStatus(l.sourceTask.status, statuses)
                         ) ||
                           (task.outgoingLinks ?? []).some(
                             (l) =>
                               l.type === "IS_BLOCKED_BY" &&
-                              l.targetTask?.status !== "DONE"
+                              l.targetTask &&
+                              !isCompletedStatus(l.targetTask.status, statuses)
                           )) && (
                           <span
                             title={t.board.blockedBadge}
@@ -309,11 +325,12 @@ export function ListView({
                         searchable={false}
                         size="xs"
                         className="min-w-[116px]"
-                        options={STATUS_COLUMNS.map((col) => ({
-                          value: col.id,
-                          label: getStatusLabel(col.id, col.label),
-                          dotClass: col.dotColor,
-                        }))}
+                        options={buildStatusSelectOptions({
+                          statuses,
+                          currentStatus: task.status,
+                          getLabel: getStatusLabel,
+                          legacySuffix,
+                        })}
                       />
                     </td>
                     <td className="py-2 px-3">
@@ -416,11 +433,11 @@ export function ListView({
             searchable={false}
             size="xs"
             className="h-8"
-            options={STATUS_COLUMNS.map((c) => ({
-              value: c.id,
-              label: getStatusLabel(c.id, c.label),
-              dotClass: c.dotColor,
-            }))}
+            options={buildStatusSelectOptions({
+              statuses,
+              getLabel: getStatusLabel,
+              legacySuffix,
+            })}
           />
 
           <CustomSelect
