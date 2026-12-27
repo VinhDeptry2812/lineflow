@@ -31,6 +31,7 @@ import { cn, formatDateShort, isTaskOverdue } from "@/lib/utils";
 interface KanbanBoardProps {
   tasks: TaskItem[];
   canEdit: boolean;
+  wipLimitInProgress?: number | null;
   onSelectTask: (task: TaskItem) => void;
   onReorderTasks: (
     updates: Array<{ id: string; status: TaskStatusType; position: number }>
@@ -222,12 +223,14 @@ function SortableTaskCard({
 function KanbanColumn({
   column,
   tasks,
+  wipLimit,
   canEdit,
   onSelectTask,
   onQuickCreate,
 }: {
   column: (typeof STATUS_COLUMNS)[number];
   tasks: TaskItem[];
+  wipLimit?: number | null;
   canEdit: boolean;
   onSelectTask: (task: TaskItem) => void;
   onQuickCreate: (status: TaskStatusType) => void;
@@ -235,12 +238,16 @@ function KanbanColumn({
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
   });
+  const isOverWip = Boolean(wipLimit && tasks.length > wipLimit);
 
   return (
     <div
       ref={setNodeRef}
       className={cn(
-        "flex flex-col rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-100/75 dark:bg-[#111114] p-3 min-h-[540px] w-72 shrink-0 lg:w-auto lg:flex-1 transition-colors",
+        "flex flex-col rounded-xl border bg-slate-100/75 dark:bg-[#111114] p-3 min-h-[540px] w-72 shrink-0 lg:w-auto lg:flex-1 transition-colors",
+        isOverWip
+          ? "border-amber-400/80 dark:border-amber-500/50 bg-amber-50/40 dark:bg-amber-500/[0.05]"
+          : "border-slate-200/80 dark:border-white/[0.08]",
         isOver && "border-indigo-500/60 bg-indigo-50/80 dark:bg-indigo-500/[0.08]"
       )}
     >
@@ -250,8 +257,22 @@ function KanbanColumn({
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-zinc-300">
             {column.label}
           </h3>
-          <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-zinc-400 bg-white dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.08] px-1.5 py-0.5 rounded-md">
-            {tasks.length}
+          <span
+            title={
+              isOverWip
+                ? `Vượt giới hạn WIP (${tasks.length}/${wipLimit}) — có nguy cơ tắc nghẽn cổ chai`
+                : wipLimit
+                ? `Giới hạn WIP: tối đa ${wipLimit} công việc`
+                : undefined
+            }
+            className={cn(
+              "text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded-md border",
+              isOverWip
+                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-400/60 font-semibold"
+                : "text-slate-600 dark:text-zinc-400 bg-white dark:bg-white/[0.06] border-slate-200/80 dark:border-white/[0.08]"
+            )}
+          >
+            {wipLimit ? `${tasks.length}/${wipLimit}` : tasks.length}
           </span>
         </div>
         {canEdit && (
@@ -291,6 +312,7 @@ function KanbanColumn({
 export function KanbanBoard({
   tasks,
   canEdit,
+  wipLimitInProgress = null,
   onSelectTask,
   onReorderTasks,
   onQuickCreate,
@@ -377,6 +399,7 @@ export function KanbanBoard({
             key={col.id}
             column={col}
             tasks={tasks.filter((t) => t.status === col.id)}
+            wipLimit={col.id === "IN_PROGRESS" ? wipLimitInProgress : null}
             canEdit={canEdit}
             onSelectTask={onSelectTask}
             onQuickCreate={onQuickCreate}

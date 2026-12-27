@@ -59,6 +59,7 @@ export async function POST(request: Request) {
       where: { id: projectId },
       include: {
         tasks: {
+          where: { deletedAt: null },
           include: {
             assignee: { select: { name: true } },
           },

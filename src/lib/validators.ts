@@ -30,9 +30,16 @@ export const incomingTaskSchema = z.object({
     .max(100, "Story Points tối đa là 100")
     .optional()
     .nullable(),
+  estimatedHours: z
+    .number()
+    .min(0, "Số giờ ước lượng không được âm")
+    .max(1000, "Số giờ ước lượng tối đa là 1000")
+    .optional()
+    .nullable(),
   sprintId: z.string().min(1).optional().nullable(),
   epicId: z.string().min(1).optional().nullable(),
   labels: z.array(z.string().trim().min(1).max(40)).max(15).optional(),
+  startDate: z.string().optional().nullable(),
   dueDate: z.string().optional().nullable(),
   assigneeId: z.string().min(1).optional().nullable(),
   subtasks: z.array(z.string().trim().min(1).max(200)).max(30).optional(),

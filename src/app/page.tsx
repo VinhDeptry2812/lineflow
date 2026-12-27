@@ -55,6 +55,7 @@ async function WorkspaceLoader({
       name: p.name,
       key: p.key,
       description: p.description,
+      workflowConfig: (p.workflowConfig as Record<string, unknown> | null) ?? null,
       workspaceId: p.workspaceId,
     })),
     members: m.workspace.members.map((mem) => ({
@@ -80,7 +81,7 @@ async function WorkspaceLoader({
   if (initialProjectId) {
     const [rawTasks, rawSprints] = await Promise.all([
       prisma.task.findMany({
-        where: { projectId: initialProjectId },
+        where: { projectId: initialProjectId, deletedAt: null },
         include: {
           assignee: {
             select: { id: true, name: true, email: true, avatarUrl: true },
@@ -88,6 +89,7 @@ async function WorkspaceLoader({
           epic: { select: { id: true, code: true, title: true } },
           sprint: { select: { id: true, name: true, status: true } },
           subtasks: { orderBy: { createdAt: "asc" } },
+          worklogs: { select: { hours: true } },
           outgoingLinks: {
             include: {
               targetTask: {
@@ -137,9 +139,17 @@ async function WorkspaceLoader({
       status: t.status,
       priority: t.priority,
       storyPoints: t.storyPoints,
+      estimatedHours: t.estimatedHours,
+      loggedHours:
+        Math.round(t.worklogs.reduce((sum, w) => sum + w.hours, 0) * 100) / 100,
       position: t.position,
       labels: t.labels,
+      startDate: t.startDate ? t.startDate.toISOString() : null,
       dueDate: t.dueDate ? t.dueDate.toISOString() : null,
+      startedAt: t.startedAt ? t.startedAt.toISOString() : null,
+      completedAt: t.completedAt ? t.completedAt.toISOString() : null,
+      createdAt: t.createdAt.toISOString(),
+      updatedAt: t.updatedAt.toISOString(),
       projectId: t.projectId,
       sprintId: t.sprintId,
       epicId: t.epicId,

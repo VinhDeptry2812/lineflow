@@ -7,6 +7,7 @@ import {
   BookmarkPlus,
   CalendarDays,
   CheckCircle2,
+  GanttChart,
   Kanban,
   Layers,
   List,
@@ -28,6 +29,7 @@ export type ActiveTab =
   | "backlog"
   | "list"
   | "calendar"
+  | "timeline"
   | "mytasks"
   | "analytics"
   | "activity";
@@ -65,6 +67,7 @@ const TAB_ITEMS: { id: ActiveTab; label: string; icon: typeof Kanban }[] = [
   { id: "backlog", label: "Backlog & Sprints", icon: Layers },
   { id: "list", label: "Danh sách", icon: List },
   { id: "calendar", label: "Lịch", icon: CalendarDays },
+  { id: "timeline", label: "Timeline", icon: GanttChart },
   { id: "mytasks", label: "Việc của tôi", icon: CheckCircle2 },
   { id: "analytics", label: "Thống kê & AI", icon: BarChart3 },
   { id: "activity", label: "Hoạt động", icon: Activity },

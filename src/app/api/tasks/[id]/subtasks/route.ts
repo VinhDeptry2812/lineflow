@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { TaskStatus } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
+import { parseWorkflowConfig } from "@/lib/workflow";
 
 // Thêm subtask mới hoặc bật/tắt trạng thái hoàn thành của subtask
 export async function POST(
@@ -17,7 +19,17 @@ export async function POST(
     const { id: taskId } = await context.params;
     const task = await prisma.task.findUnique({
       where: { id: taskId },
-      include: { project: { select: { workspaceId: true } } },
+      include: {
+        project: { select: { workspaceId: true, workflowConfig: true } },
+        incomingLinks: {
+          where: { type: "BLOCKS" },
+          include: { sourceTask: { select: { status: true } } },
+        },
+        outgoingLinks: {
+          where: { type: "IS_BLOCKED_BY" },
+          include: { targetTask: { select: { status: true } } },
+        },
+      },
     });
 
     if (!task) {
@@ -40,7 +52,44 @@ export async function POST(
         where: { id: subtaskId },
         data: { completed },
       });
-      return NextResponse.json({ subtask: updated });
+
+      // Luật Automation: tự động chuyển Task cha sang DONE khi 100% Subtasks đã hoàn thành
+      let autoCompletedTask = false;
+      const wf = parseWorkflowConfig(task.project.workflowConfig);
+      if (completed && wf.autoDoneOnAllSubtasks && task.status !== TaskStatus.DONE) {
+        const allSubtasks = await prisma.subtask.findMany({
+          where: { taskId },
+          select: { completed: true },
+        });
+        const hasOpenBlocker =
+          task.incomingLinks.some((l) => l.sourceTask.status !== TaskStatus.DONE) ||
+          task.outgoingLinks.some((l) => l.targetTask.status !== TaskStatus.DONE);
+
+        if (
+          allSubtasks.length > 0 &&
+          allSubtasks.every((s) => s.completed) &&
+          (!wf.blockDoneIfBlocked || !hasOpenBlocker)
+        ) {
+          await prisma.task.update({
+            where: { id: taskId },
+            data: {
+              status: TaskStatus.DONE,
+              completedAt: new Date(),
+              startedAt: task.startedAt ?? new Date(),
+              activities: {
+                create: {
+                  action: "AUTOMATION",
+                  detail: "Tự động chuyển sang Hoàn thành (100% Subtasks đã xong)",
+                  actorId: session.user.id,
+                },
+              },
+            },
+          });
+          autoCompletedTask = true;
+        }
+      }
+
+      return NextResponse.json({ subtask: updated, autoCompletedTask });
     }
 
     if (title && title.trim()) {
@@ -81,7 +130,17 @@ export async function DELETE(
 
     const task = await prisma.task.findUnique({
       where: { id: taskId },
-      include: { project: { select: { workspaceId: true } } },
+      include: {
+        project: { select: { workspaceId: true, workflowConfig: true } },
+        incomingLinks: {
+          where: { type: "BLOCKS" },
+          include: { sourceTask: { select: { status: true } } },
+        },
+        outgoingLinks: {
+          where: { type: "IS_BLOCKED_BY" },
+          include: { targetTask: { select: { status: true } } },
+        },
+      },
     });
 
     if (!task) {

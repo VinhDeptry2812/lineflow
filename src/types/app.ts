@@ -105,6 +105,16 @@ export interface WorkspaceInvitationItem {
   invitedBy?: UserSummary;
 }
 
+export interface WorklogItem {
+  id: string;
+  hours: number;
+  note: string | null;
+  loggedAt: string;
+  taskId: string;
+  userId: string;
+  user?: UserSummary;
+}
+
 export interface TaskItem {
   id: string;
   code: string;
@@ -114,9 +124,15 @@ export interface TaskItem {
   status: TaskStatusType;
   priority: TaskPriorityType;
   storyPoints: number | null;
+  estimatedHours?: number | null;
+  loggedHours?: number;
   position: number;
   labels: string[];
+  startDate?: string | null;
   dueDate: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  deletedAt?: string | null;
   projectId: string;
   createdAt?: string;
   updatedAt?: string;
@@ -138,6 +154,7 @@ export interface ProjectItem {
   name: string;
   key: string;
   description: string | null;
+  workflowConfig?: Record<string, unknown> | null;
   workspaceId: string;
 }
 

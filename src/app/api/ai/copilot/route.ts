@@ -34,7 +34,7 @@ async function buildFallbackCopilotReply(
 ): Promise<string> {
   const [tasks, members] = await Promise.all([
     prisma.task.findMany({
-      where: { projectId },
+      where: { projectId, deletedAt: null },
       include: { assignee: { select: { name: true } } },
       orderBy: { updatedAt: "desc" },
       take: 200,
@@ -267,6 +267,7 @@ export async function POST(request: Request) {
           const allTasks = await prisma.task.findMany({
             where: {
               projectId: project.id,
+              deletedAt: null,
               ...(status ? { status } : {}),
               ...(priority ? { priority } : {}),
             },
@@ -324,7 +325,7 @@ export async function POST(request: Request) {
         execute: async () => {
           const [tasks, activeSprint] = await Promise.all([
             prisma.task.findMany({
-              where: { projectId: project.id },
+              where: { projectId: project.id, deletedAt: null },
               select: { status: true, priority: true, dueDate: true, storyPoints: true },
             }),
             prisma.sprint.findFirst({
@@ -372,7 +373,7 @@ export async function POST(request: Request) {
         inputSchema: z.object({}),
         execute: async () => {
           const openTasks = await prisma.task.findMany({
-            where: { projectId: project.id, status: { not: "DONE" } },
+            where: { projectId: project.id, deletedAt: null, status: { not: "DONE" } },
             select: { assigneeId: true, storyPoints: true, priority: true },
           });
 

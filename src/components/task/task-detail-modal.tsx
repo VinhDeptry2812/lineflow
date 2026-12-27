@@ -30,6 +30,7 @@ import { TaskAttachmentsSection } from "./task-attachments-section";
 import { TaskSubtasksSection } from "./task-subtasks-section";
 import { TaskCommentsSection } from "./task-comments-section";
 import { TaskAiToolbar } from "./task-ai-toolbar";
+import { TaskWorklogSection } from "./task-worklog-section";
 import { CustomSelect } from "@/components/ui/custom-select";
 
 interface TaskDetailModalProps {
@@ -84,9 +85,13 @@ function TaskDetailModalContent({
   const [storyPoints, setStoryPoints] = useState<string>(
     task.storyPoints ? String(task.storyPoints) : ""
   );
+  const [estimatedHours, setEstimatedHours] = useState<string>(
+    task.estimatedHours ? String(task.estimatedHours) : ""
+  );
   const [sprintId, setSprintId] = useState<string>(task.sprintId ?? "");
   const [epicId, setEpicId] = useState<string>(task.epicId ?? "");
   const [assigneeId, setAssigneeId] = useState<string>(task.assigneeId ?? "");
+  const [startDate, setStartDate] = useState<string>(toDateInputValue(task.startDate ?? null));
   const [dueDate, setDueDate] = useState<string>(toDateInputValue(task.dueDate));
   const [labels, setLabels] = useState<string[]>(task.labels ?? []);
   const [newLabel, setNewLabel] = useState("");
@@ -196,8 +201,16 @@ function TaskDetailModalContent({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        // Nếu bị Workflow Guard chặn chuyển trạng thái, hoàn tác lại trạng thái hiển thị
+        if (data.guardBlocked) {
+          setStatus(task.status);
+        }
         showToast(data.error ?? "Không thể lưu thay đổi", "error");
         return;
+      }
+      if (data.autoMovedToInProgress) {
+        setStatus("IN_PROGRESS");
+        showToast("Tự động chuyển sang Đang thực hiện khi gán người phụ trách", "info");
       }
       if (data.blockWarning) {
         showToast(data.blockWarning, "info");
@@ -215,11 +228,16 @@ function TaskDetailModalContent({
     setSubtasks((prev) =>
       prev.map((s) => (s.id === sub.id ? { ...s, completed: nextCompleted } : s))
     );
-    await fetch(`/api/tasks/${task.id}/subtasks`, {
+    const res = await fetch(`/api/tasks/${task.id}/subtasks`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ subtaskId: sub.id, completed: nextCompleted }),
     });
+    const data = await res.json().catch(() => ({}));
+    if (data.autoCompletedTask) {
+      setStatus("DONE");
+      showToast("100% Subtasks đã xong — tự động chuyển công việc sang Hoàn thành!", "success");
+    }
     await onUpdated();
   }
 
@@ -696,6 +714,18 @@ function TaskDetailModalContent({
               onDeleteSubtask={handleDeleteSubtask}
             />
 
+            <TaskWorklogSection
+              taskId={task.id}
+              estimatedHours={estimatedHours ? Number(estimatedHours) : null}
+              currentUserId={currentUserId}
+              isAdmin={isAdmin}
+              canEdit={canEdit}
+              onChanged={async () => {
+                await onUpdated();
+                await loadTaskDetail(task.id);
+              }}
+            />
+
             <TaskCommentsSection
               comments={comments}
               members={members}
@@ -896,6 +926,54 @@ function TaskDetailModalContent({
                       avatarFallback: m.user.name.slice(0, 1).toUpperCase(),
                     })),
                   ]}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="detail-estimated-hours"
+                  className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1"
+                >
+                  Ước lượng (giờ)
+                </label>
+                <input
+                  id="detail-estimated-hours"
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="1000"
+                  disabled={!canEdit}
+                  value={estimatedHours}
+                  placeholder="Ví dụ: 8"
+                  onChange={(e) => setEstimatedHours(e.target.value)}
+                  onBlur={() => {
+                    const num = estimatedHours.trim() ? Number(estimatedHours) : null;
+                    if (num !== (task.estimatedHours ?? null)) {
+                      void handleSaveMain({ estimatedHours: num });
+                    }
+                  }}
+                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="detail-start-date"
+                  className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1"
+                >
+                  Ngày bắt đầu
+                </label>
+                <input
+                  id="detail-start-date"
+                  type="date"
+                  disabled={!canEdit}
+                  value={startDate}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setStartDate(val);
+                    handleSaveMain({ startDate: val || null });
+                  }}
+                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                 />
               </div>
 

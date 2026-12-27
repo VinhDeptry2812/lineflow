@@ -23,6 +23,9 @@ const TASK_LIST_INCLUDE = {
   subtasks: {
     orderBy: { createdAt: "asc" as const },
   },
+  worklogs: {
+    select: { hours: true },
+  },
   outgoingLinks: {
     include: {
       targetTask: {
@@ -71,12 +74,25 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Không có quyền truy cập dự án này" }, { status: 403 });
     }
 
-    const tasks = await prisma.task.findMany({
-      where: { projectId },
+    const isTrash = searchParams.get("trash") === "1";
+
+    const rawTasks = await prisma.task.findMany({
+      where: {
+        projectId,
+        deletedAt: isTrash ? { not: null } : null,
+      },
       include: TASK_LIST_INCLUDE,
-      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      orderBy: isTrash
+        ? [{ deletedAt: "desc" }]
+        : [{ position: "asc" }, { createdAt: "asc" }],
       take: 300,
     });
+
+    const tasks = rawTasks.map(({ worklogs, ...rest }) => ({
+      ...rest,
+      loggedHours:
+        Math.round(worklogs.reduce((sum, w) => sum + w.hours, 0) * 100) / 100,
+    }));
 
     return NextResponse.json({ tasks });
   } catch (error) {
@@ -157,9 +173,13 @@ export async function POST(request: Request) {
             status,
             priority: item.priority ?? TaskPriority.MEDIUM,
             storyPoints: item.storyPoints ?? null,
+            estimatedHours: item.estimatedHours ?? null,
             position: currentCount + i,
             labels: item.labels ?? [],
+            startDate: item.startDate ? new Date(item.startDate) : null,
             dueDate: item.dueDate ? new Date(item.dueDate) : null,
+            startedAt: status === TaskStatus.IN_PROGRESS || status === TaskStatus.DONE ? new Date() : null,
+            completedAt: status === TaskStatus.DONE ? new Date() : null,
             projectId: project.id,
             sprintId: item.sprintId || null,
             epicId: item.epicId || null,

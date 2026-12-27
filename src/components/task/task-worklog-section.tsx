@@ -1,0 +1,273 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Clock, Loader2, Play, Plus, Square, Trash2 } from "lucide-react";
+import { WorklogItem } from "@/types/app";
+import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
+
+interface TaskWorklogSectionProps {
+  taskId: string;
+  estimatedHours: number | null;
+  currentUserId: string;
+  isAdmin: boolean;
+  canEdit: boolean;
+  onChanged: () => Promise<void>;
+}
+
+// Khu vực Time Tracking gọn nhẹ: thanh tiến độ Đã làm / Ước lượng, Timer Start/Stop & Nhật ký Worklog
+export function TaskWorklogSection({
+  taskId,
+  estimatedHours,
+  currentUserId,
+  isAdmin,
+  canEdit,
+  onChanged,
+}: TaskWorklogSectionProps) {
+  const { showToast } = useToast();
+  const [worklogs, setWorklogs] = useState<WorklogItem[]>([]);
+  const [totalHours, setTotalHours] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [hoursInput, setHoursInput] = useState("");
+  const [noteInput, setNoteInput] = useState("");
+
+  // Bộ đếm thời gian trực tiếp (Timer)
+  const [timerStartedAt, setTimerStartedAt] = useState<number | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/tasks/${taskId}/worklogs`);
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          worklogs?: WorklogItem[];
+          totalLoggedHours?: number;
+        };
+        if (cancelled) return;
+        setWorklogs(data.worklogs ?? []);
+        setTotalHours(data.totalLoggedHours ?? 0);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [taskId]);
+
+  useEffect(() => {
+    if (!timerStartedAt) return;
+    const id = window.setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - timerStartedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timerStartedAt]);
+
+  function formatTimer(sec: number) {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
+  }
+
+  async function saveWorklog(hours: number, note: string) {
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/tasks/${taskId}/worklogs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hours, note }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error ?? "Không thể lưu thời gian", "error");
+        return;
+      }
+      if (data.worklog) {
+        setWorklogs((prev) => [data.worklog, ...prev]);
+        setTotalHours((prev) => Math.round((prev + data.worklog.hours) * 100) / 100);
+        setHoursInput("");
+        setNoteInput("");
+        showToast(`Đã ghi nhận ${data.worklog.hours} giờ`, "success");
+        await onChanged();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleStopTimer() {
+    if (!timerStartedAt) return;
+    const elapsedSec = Math.max(1, Math.floor((Date.now() - timerStartedAt) / 1000));
+    setTimerStartedAt(null);
+    setElapsedSeconds(0);
+    // Quy đổi sang giờ (tối thiểu 0.1 giờ = 6 phút)
+    const hours = Math.max(0.1, Math.round((elapsedSec / 3600) * 10) / 10);
+    await saveWorklog(hours, `Bấm giờ trực tiếp (${formatTimer(elapsedSec)})`);
+  }
+
+  async function handleDelete(worklogId: string, hours: number) {
+    const res = await fetch(
+      `/api/tasks/${taskId}/worklogs?worklogId=${encodeURIComponent(worklogId)}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      setWorklogs((prev) => prev.filter((w) => w.id !== worklogId));
+      setTotalHours((prev) => Math.max(0, Math.round((prev - hours) * 100) / 100));
+      await onChanged();
+    }
+  }
+
+  const ratio =
+    estimatedHours && estimatedHours > 0
+      ? Math.min(100, Math.round((totalHours / estimatedHours) * 100))
+      : 0;
+  const isOverBudget = Boolean(estimatedHours && totalHours > estimatedHours);
+
+  return (
+    <div className="space-y-3 pt-4 border-t border-slate-200/80 dark:border-white/[0.08]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 inline-flex items-center gap-1.5">
+          <Clock className="w-3.5 h-3.5 text-indigo-500" aria-hidden="true" />
+          Thời gian thực hiện (Worklog)
+        </h4>
+        <span
+          className={cn(
+            "text-xs font-mono tabular-nums font-semibold",
+            isOverBudget
+              ? "text-rose-600 dark:text-rose-400"
+              : "text-slate-700 dark:text-zinc-200"
+          )}
+        >
+          {totalHours}h {estimatedHours ? `/ ${estimatedHours}h` : "(chưa đặt ước lượng)"}
+        </span>
+      </div>
+
+      {/* Thanh tiến độ thời gian */}
+      {estimatedHours && estimatedHours > 0 && (
+        <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+          <div
+            className={cn(
+              "h-full rounded-full transition-all duration-300",
+              isOverBudget
+                ? "bg-rose-500"
+                : ratio >= 80
+                ? "bg-amber-500"
+                : "bg-indigo-500"
+            )}
+            style={{ width: `${ratio}%` }}
+          />
+        </div>
+      )}
+
+      {/* Bộ đếm Timer + Form nhập tay */}
+      {canEdit && (
+        <div className="flex flex-wrap items-center gap-2">
+          {timerStartedAt ? (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleStopTimer()}
+              className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 tabular-nums cursor-pointer"
+            >
+              <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+              Dừng ({formatTimer(elapsedSeconds)})
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setElapsedSeconds(0);
+                setTimerStartedAt(Date.now());
+              }}
+              className="px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-500/35 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+              Bấm giờ
+            </button>
+          )}
+
+          <input
+            type="number"
+            step="0.25"
+            min="0.1"
+            max="24"
+            aria-label="Số giờ làm việc"
+            value={hoursInput}
+            onChange={(e) => setHoursInput(e.target.value)}
+            placeholder="Giờ (vd 1.5)"
+            className="w-24 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 px-2.5 py-1.5 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+          />
+          <input
+            type="text"
+            aria-label="Ghi chú công việc đã làm"
+            value={noteInput}
+            onChange={(e) => setNoteInput(e.target.value)}
+            placeholder="Ghi chú ngắn (tùy chọn)…"
+            className="flex-1 min-w-[140px] rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 px-2.5 py-1.5 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+          />
+          <button
+            type="button"
+            disabled={submitting || !hoursInput || Number(hoursInput) < 0.1}
+            onClick={() => void saveWorklog(Number(hoursInput), noteInput)}
+            className="px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 disabled:opacity-45 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+          >
+            {submitting ? (
+              <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+            ) : (
+              <Plus className="w-3 h-3" aria-hidden="true" />
+            )}
+            Ghi giờ
+          </button>
+        </div>
+      )}
+
+      {/* Danh sách bản ghi thời gian */}
+      {loading ? (
+        <p className="text-xs text-slate-400 dark:text-zinc-500">Đang tải nhật ký thời gian…</p>
+      ) : worklogs.length > 0 ? (
+        <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+          {worklogs.map((w) => {
+            const canDelete = isAdmin || w.userId === currentUserId;
+            return (
+              <div
+                key={w.id}
+                className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#18181b]/70 border border-slate-200/70 dark:border-white/[0.06] text-xs"
+              >
+                <div className="min-w-0 flex items-center gap-2">
+                  <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
+                    +{w.hours}h
+                  </span>
+                  <span className="text-slate-700 dark:text-zinc-200 font-medium shrink-0">
+                    {w.user?.name ?? "Thành viên"}
+                  </span>
+                  {w.note && (
+                    <span className="text-slate-500 dark:text-zinc-400 truncate">
+                      — {w.note}
+                    </span>
+                  )}
+                </div>
+                {canDelete && (
+                  <button
+                    type="button"
+                    aria-label="Xóa bản ghi thời gian"
+                    onClick={() => void handleDelete(w.id, w.hours)}
+                    className="p-1 text-slate-400 hover:text-rose-500 cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}

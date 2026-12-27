@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Settings, Trash2, X } from "lucide-react";
+import { Settings, ShieldCheck, Trash2, X, Zap } from "lucide-react";
 import { ProjectItem, WorkspaceItem } from "@/types/app";
 import { useToast } from "@/components/ui/toast";
+import { parseWorkflowConfig, ProjectWorkflowConfig } from "@/lib/workflow";
 
 interface ProjectSettingsModalProps {
   open: boolean;
@@ -40,6 +41,13 @@ function ProjectSettingsModalContent({
   const [projName, setProjName] = useState(project?.name ?? "");
   const [projKey, setProjKey] = useState(project?.key ?? "");
   const [projDesc, setProjDesc] = useState(project?.description ?? "");
+  const [wfConfig, setWfConfig] = useState<ProjectWorkflowConfig>(() =>
+    parseWorkflowConfig(project?.workflowConfig)
+  );
+  const [wipInput, setWipInput] = useState<string>(() => {
+    const parsed = parseWorkflowConfig(project?.workflowConfig);
+    return parsed.wipLimitInProgress ? String(parsed.wipLimitInProgress) : "";
+  });
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -69,6 +77,7 @@ function ProjectSettingsModalContent({
       }
 
       if (canEdit && project) {
+        const wipNum = wipInput.trim() ? Number(wipInput.trim()) : null;
         const pRes = await fetch(`/api/projects/${project.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -76,6 +85,11 @@ function ProjectSettingsModalContent({
             name: projName.trim(),
             key: projKey.trim(),
             description: projDesc.trim() || null,
+            workflowConfig: {
+              ...wfConfig,
+              wipLimitInProgress:
+                wipNum && Number.isFinite(wipNum) && wipNum >= 1 ? Math.round(wipNum) : null,
+            },
           }),
         });
         if (!pRes.ok) {
@@ -121,7 +135,7 @@ function ProjectSettingsModalContent({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] text-slate-900 dark:text-zinc-100 shadow-2xl modal-surface"
+        className="w-full max-w-lg max-h-[88vh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] text-slate-900 dark:text-zinc-100 shadow-2xl modal-surface"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-white/[0.08]">
           <div className="flex items-center gap-2">
@@ -199,6 +213,112 @@ function ProjectSettingsModalContent({
                   placeholder="Mục tiêu và phạm vi của dự án…"
                   className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                 />
+              </div>
+
+              {/* Khu vực cấu hình Workflow Guards, WIP Limit & Automation Rules */}
+              <div className="pt-3 border-t border-slate-200 dark:border-white/[0.08] space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-800 dark:text-zinc-200 inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" aria-hidden="true" />
+                    Workflow Guards &amp; Giới hạn WIP
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <label htmlFor="settings-wip-limit" className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      WIP Đang làm:
+                    </label>
+                    <input
+                      id="settings-wip-limit"
+                      type="number"
+                      min={1}
+                      max={50}
+                      disabled={!canEdit}
+                      value={wipInput}
+                      onChange={(e) => setWipInput(e.target.value)}
+                      placeholder="∞"
+                      className="w-14 text-center rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 px-2 py-1 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <span className="text-slate-600 dark:text-zinc-300">
+                      Chặn chuyển sang Hoàn thành nếu còn công việc chặn (Blocker)
+                    </span>
+                    <input
+                      type="checkbox"
+                      disabled={!canEdit}
+                      checked={wfConfig.blockDoneIfBlocked}
+                      onChange={(e) =>
+                        setWfConfig((p) => ({ ...p, blockDoneIfBlocked: e.target.checked }))
+                      }
+                      className="accent-indigo-600 w-4 h-4 rounded"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <span className="text-slate-600 dark:text-zinc-300">
+                      Chặn chuyển sang Hoàn thành nếu còn Subtask chưa tick xong
+                    </span>
+                    <input
+                      type="checkbox"
+                      disabled={!canEdit}
+                      checked={wfConfig.blockDoneIfOpenSubtasks}
+                      onChange={(e) =>
+                        setWfConfig((p) => ({ ...p, blockDoneIfOpenSubtasks: e.target.checked }))
+                      }
+                      className="accent-indigo-600 w-4 h-4 rounded"
+                    />
+                  </label>
+                </div>
+
+                <div className="pt-2 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2 text-xs">
+                  <div className="font-semibold text-slate-800 dark:text-zinc-200 inline-flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
+                    Luật tự động hóa (Automation)
+                  </div>
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <span className="text-slate-600 dark:text-zinc-300">
+                      Tự động chuyển sang Hoàn thành khi 100% Subtasks đã xong
+                    </span>
+                    <input
+                      type="checkbox"
+                      disabled={!canEdit}
+                      checked={wfConfig.autoDoneOnAllSubtasks}
+                      onChange={(e) =>
+                        setWfConfig((p) => ({ ...p, autoDoneOnAllSubtasks: e.target.checked }))
+                      }
+                      className="accent-indigo-600 w-4 h-4 rounded"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <span className="text-slate-600 dark:text-zinc-300">
+                      Tự động chuyển TODO → Đang thực hiện khi gán người phụ trách
+                    </span>
+                    <input
+                      type="checkbox"
+                      disabled={!canEdit}
+                      checked={wfConfig.autoInProgressOnAssign}
+                      onChange={(e) =>
+                        setWfConfig((p) => ({ ...p, autoInProgressOnAssign: e.target.checked }))
+                      }
+                      className="accent-indigo-600 w-4 h-4 rounded"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <span className="text-slate-600 dark:text-zinc-300">
+                      Tự động báo cho người phụ trách khi Blocker hoàn thành
+                    </span>
+                    <input
+                      type="checkbox"
+                      disabled={!canEdit}
+                      checked={wfConfig.notifyOnUnblock}
+                      onChange={(e) =>
+                        setWfConfig((p) => ({ ...p, notifyOnUnblock: e.target.checked }))
+                      }
+                      className="accent-indigo-600 w-4 h-4 rounded"
+                    />
+                  </label>
+                </div>
               </div>
             </>
           )}

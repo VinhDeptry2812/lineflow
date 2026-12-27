@@ -6,6 +6,7 @@ import {
   getUserWorkspaceRole,
   isWorkspaceAdmin,
 } from "@/lib/permissions";
+import { parseWorkflowConfig } from "@/lib/workflow";
 
 // Cập nhật thông tin Dự án (ADMIN hoặc MEMBER)
 export async function PATCH(
@@ -36,11 +37,15 @@ export async function PATCH(
       );
     }
 
-    const { name, key, description } = (await request.json()) as {
+    const { name, key, description, workflowConfig } = (await request.json()) as {
       name?: string;
       key?: string;
       description?: string | null;
+      workflowConfig?: Record<string, unknown>;
     };
+
+    const normalizedWorkflow =
+      workflowConfig !== undefined ? parseWorkflowConfig(workflowConfig) : undefined;
 
     const updated = await prisma.project.update({
       where: { id },
@@ -48,6 +53,7 @@ export async function PATCH(
         name: name?.trim() ? name.trim() : undefined,
         key: key?.trim() ? key.trim().toUpperCase().slice(0, 5) : undefined,
         description: description !== undefined ? description?.trim() || null : undefined,
+        workflowConfig: normalizedWorkflow ? (normalizedWorkflow as object) : undefined,
       },
     });
 

@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Bot, Menu, Plus, Settings, Sparkles } from "lucide-react";
+import { Bot, Menu, Plus, Settings, Sparkles, Trash2 } from "lucide-react";
 import {
   IssueTypeValue,
   SavedViewItem,
@@ -27,6 +27,7 @@ import { useToast } from "@/components/ui/toast";
 import { isTaskOverdue } from "@/lib/utils";
 import { toggleAppTheme } from "@/lib/theme";
 import { extractDateKey, formatDateKey } from "@/lib/calendar";
+import { parseWorkflowConfig } from "@/lib/workflow";
 
 gsap.registerPlugin(useGSAP);
 
@@ -41,6 +42,16 @@ const BacklogSprintsView = dynamic(
 const CalendarView = dynamic(
   () =>
     import("@/components/board/calendar-view").then((m) => m.CalendarView),
+  { ssr: false }
+);
+const TimelineView = dynamic(
+  () =>
+    import("@/components/board/timeline-view").then((m) => m.TimelineView),
+  { ssr: false }
+);
+const TrashModal = dynamic(
+  () =>
+    import("@/components/workspace/trash-modal").then((m) => m.TrashModal),
   { ssr: false }
 );
 const AnalyticsView = dynamic(
@@ -197,6 +208,7 @@ export function WorkspaceShell({
   const [membersModalOpen, setMembersModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [trashModalOpen, setTrashModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Phím tắt Alt+A để mở/đóng nhanh AI Copilot Drawer
@@ -793,6 +805,15 @@ export function WorkspaceShell({
             </button>
             <button
               type="button"
+              aria-label="Mở Thùng rác công việc"
+              onClick={() => setTrashModalOpen(true)}
+              title="Thùng rác (Khôi phục công việc đã xóa)"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               aria-label="Cài đặt Workspace và Dự án"
               onClick={() => setSettingsModalOpen(true)}
               title="Cài đặt Dự án"
@@ -875,6 +896,9 @@ export function WorkspaceShell({
               <KanbanBoard
                 tasks={filteredTasks}
                 canEdit={canEdit}
+                wipLimitInProgress={
+                  parseWorkflowConfig(currentProject?.workflowConfig).wipLimitInProgress
+                }
                 onSelectTask={(t) => setSelectedTask(t)}
                 onReorderTasks={handleReorderTasks}
                 onQuickCreate={(status) => {
@@ -914,6 +938,13 @@ export function WorkspaceShell({
                   setCreateModalOpen(true);
                 }}
                 onRescheduleTask={handleRescheduleTask}
+              />
+            </div>
+          ) : activeTab === "timeline" ? (
+            <div className="gsap-stage">
+              <TimelineView
+                tasks={filteredTasks}
+                onSelectTask={(t) => setSelectedTask(t)}
               />
             </div>
           ) : activeTab === "list" || activeTab === "mytasks" ? (
@@ -1054,6 +1085,20 @@ export function WorkspaceShell({
           members={currentWorkspace.members}
           onClose={() => setMembersModalOpen(false)}
           onUpdated={refreshWorkspaces}
+        />
+      )}
+
+      {currentProject && trashModalOpen && (
+        <TrashModal
+          open={trashModalOpen}
+          projectId={currentProject.id}
+          projectName={currentProject.name}
+          canEdit={canEdit}
+          isAdmin={currentWorkspace?.currentUserRole === "ADMIN"}
+          onClose={() => setTrashModalOpen(false)}
+          onRestored={async () => {
+            await fetchTasks(currentProject.id);
+          }}
         />
       )}
 

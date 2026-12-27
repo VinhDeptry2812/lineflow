@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { ISSUE_TEMPLATES, isDefaultTemplateOrEmpty } from "@/lib/issue-templates";
 import {
   ISSUE_TYPE_META,
   IssueTypeValue,
@@ -60,9 +61,11 @@ function CreateTaskModalContent({
   const [status, setStatus] = useState<TaskStatusType>(defaultStatus);
   const [priority, setPriority] = useState<TaskPriorityType>("MEDIUM");
   const [storyPoints, setStoryPoints] = useState<string>("");
+  const [estimatedHours, setEstimatedHours] = useState<string>("");
   const [sprintId, setSprintId] = useState<string>(defaultSprintId ?? "");
   const [epicId, setEpicId] = useState<string>("");
   const [assigneeId, setAssigneeId] = useState("");
+  const [startDate, setStartDate] = useState("");
   const [dueDate, setDueDate] = useState(defaultDueDate);
   const [labelsInput, setLabelsInput] = useState("");
   const [saving, setSaving] = useState(false);
@@ -98,9 +101,11 @@ function CreateTaskModalContent({
             status,
             priority,
             storyPoints: storyPoints ? Number(storyPoints) : null,
+            estimatedHours: estimatedHours ? Number(estimatedHours) : null,
             sprintId: type === "EPIC" ? null : sprintId || null,
             epicId: type === "EPIC" ? null : epicId || null,
             assigneeId: assigneeId || null,
+            startDate: startDate || null,
             dueDate: dueDate || null,
             labels,
           },
@@ -159,7 +164,14 @@ function CreateTaskModalContent({
               <CustomSelect
                 ariaLabel="Loại Issue"
                 value={type}
-                onChange={(v) => setType(v as IssueTypeValue)}
+                onChange={(v) => {
+                  const nextType = v as IssueTypeValue;
+                  setType(nextType);
+                  // Tự động điền mẫu chuẩn nếu ô mô tả đang trống hoặc đang chứa mẫu cũ
+                  if (isDefaultTemplateOrEmpty(description) && nextType !== "TASK") {
+                    setDescription(ISSUE_TEMPLATES[nextType]);
+                  }
+                }}
                 searchable={false}
                 className="w-full"
                 options={(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => ({
@@ -205,12 +217,21 @@ function CreateTaskModalContent({
           </div>
 
           <div>
-            <label htmlFor="create-task-desc" className="block text-xs text-zinc-400 mb-1">
-              Mô tả
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label htmlFor="create-task-desc" className="block text-xs text-slate-500 dark:text-zinc-400">
+                Mô tả
+              </label>
+              <button
+                type="button"
+                onClick={() => setDescription(ISSUE_TEMPLATES[type])}
+                className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              >
+                Chèn mẫu {ISSUE_TYPE_META[type].label}
+              </button>
+            </div>
             <textarea
               id="create-task-desc"
-              rows={3}
+              rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Chi tiết yêu cầu hoặc tiêu chí hoàn thành…"
@@ -337,17 +358,47 @@ function CreateTaskModalContent({
             </div>
           </div>
 
-          <div>
-            <label htmlFor="create-task-due-date" className="block text-xs text-zinc-400 mb-1">
-              Hạn chót (tùy chọn)
-            </label>
-            <input
-              id="create-task-due-date"
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-            />
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label htmlFor="create-task-start-date" className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
+                Ngày bắt đầu
+              </label>
+              <input
+                id="create-task-start-date"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+              />
+            </div>
+            <div>
+              <label htmlFor="create-task-due-date" className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
+                Hạn chót
+              </label>
+              <input
+                id="create-task-due-date"
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+              />
+            </div>
+            <div>
+              <label htmlFor="create-task-est-hours" className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
+                Ước lượng (giờ)
+              </label>
+              <input
+                id="create-task-est-hours"
+                type="number"
+                step="0.5"
+                min="0"
+                max="1000"
+                value={estimatedHours}
+                onChange={(e) => setEstimatedHours(e.target.value)}
+                placeholder="Vd: 6"
+                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+              />
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

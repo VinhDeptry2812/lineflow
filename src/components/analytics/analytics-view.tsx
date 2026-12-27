@@ -24,6 +24,11 @@ import {
 } from "@/types/app";
 import { MarkdownText } from "@/components/ui/markdown-text";
 import { computeSprintBurndown } from "@/lib/burndown";
+import {
+  computeCycleAndLeadTime,
+  computeSprintBurnup,
+  formatDurationHours,
+} from "@/lib/metrics";
 import { exportTasksToCsv } from "@/lib/csv";
 
 interface AnalyticsViewProps {
@@ -98,6 +103,12 @@ export function AnalyticsView({
     [activeSprint, tasks]
   );
   const burndownData = burndownResult.points;
+
+  const burnupResult = useMemo(
+    () => computeSprintBurnup(activeSprint, tasks),
+    [activeSprint, tasks]
+  );
+  const cycleLead = useMemo(() => computeCycleAndLeadTime(tasks), [tasks]);
 
   // Tải file báo cáo xuống máy người dùng
   function triggerDownload(content: string, fileName: string, mimeType: string) {
@@ -245,7 +256,7 @@ export function AnalyticsView({
       </div>
 
       {/* Thẻ chỉ số tổng quan dạng Bento KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
         <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
           <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
             Tổng số công việc
@@ -288,6 +299,30 @@ export function AnalyticsView({
           </div>
           <div className="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400 mt-1.5 tabular-nums">
             {urgentOpenCount}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+          <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+            Cycle Time TB
+          </div>
+          <div className="text-xl font-bold tracking-tight text-indigo-600 dark:text-indigo-400 mt-1.5 tabular-nums">
+            {formatDurationHours(cycleLead.avgCycleTimeHours)}
+          </div>
+          <div className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1">
+            Từ Đang làm → Xong
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+          <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+            Lead Time TB
+          </div>
+          <div className="text-xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 mt-1.5 tabular-nums">
+            {formatDurationHours(cycleLead.avgLeadTimeHours)}
+          </div>
+          <div className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1">
+            Từ Tạo mới → Xong
           </div>
         </div>
       </div>
@@ -458,6 +493,45 @@ export function AnalyticsView({
                 </LineChart>
               </ResponsiveContainer>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Biểu đồ Sprint Burnup phát hiện Scope Creep */}
+      {burnupResult.points.length > 0 && (
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              Sprint Burnup &amp; Phạm vi ({activeSprint?.name ?? "Sprint hiện tại"})
+            </h4>
+            {burnupResult.scopeIncreased && (
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                Phát hiện mở rộng phạm vi (Scope Creep)
+              </span>
+            )}
+          </div>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={burnupResult.points}>
+                <XAxis dataKey="day" stroke="#71717a" fontSize={12} />
+                <YAxis allowDecimals={false} stroke="#71717a" fontSize={12} />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                <Legend />
+                <Line
+                  type="stepAfter"
+                  dataKey="Tổng phạm vi"
+                  stroke="#f59e0b"
+                  strokeWidth={2}
+                  dot={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="Hoàn thành"
+                  stroke="#10b981"
+                  strokeWidth={2.5}
+                  connectNulls={false}
+                />
+              </LineChart>
+            </ResponsiveContainer>
           </div>
         </div>
       )}
