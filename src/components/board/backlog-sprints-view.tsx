@@ -21,6 +21,7 @@ import {
 } from "@/types/app";
 import { cn, formatDateShort } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
+import { CustomSelect } from "@/components/ui/custom-select";
 
 interface BacklogSprintsViewProps {
   projectId: string;
@@ -216,19 +217,23 @@ export function BacklogSprintsView({
             {PRIORITY_META[task.priority].label}
           </span>
           {canEdit && (
-            <select
-              aria-label={`Chuyển Sprint cho ${task.code}`}
+            <CustomSelect
+              ariaLabel={`Chuyển Sprint cho ${task.code}`}
               value={task.sprintId ?? ""}
-              onChange={(e) => handleAssignSprint(task.id, e.target.value || null)}
-              className="text-xs px-2 py-1 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#111114] text-slate-700 dark:text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-            >
-              <option value="">Backlog</option>
-              {planningAndActiveSprints.map((sp) => (
-                <option key={sp.id} value={sp.id}>
-                  {sp.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => handleAssignSprint(task.id, val || null)}
+              searchable={planningAndActiveSprints.length > 4}
+              size="xs"
+              align="right"
+              className="max-w-[160px]"
+              options={[
+                { value: "", label: "Backlog" },
+                ...planningAndActiveSprints.map((sp) => ({
+                  value: sp.id,
+                  label: sp.name,
+                  badge: sp.status,
+                })),
+              ]}
+            />
           )}
         </div>
       </div>
@@ -534,20 +539,24 @@ export function BacklogSprintsView({
             <p className="text-xs text-slate-600 dark:text-zinc-400">
               Các công việc chưa ở trạng thái &quot;Hoàn thành&quot; (DONE) sẽ được tự động di chuyển sang:
             </p>
-            <select
+            <CustomSelect
+              ariaLabel="Chọn Sprint chuyển tiếp công việc chưa xong"
               value={moveTargetSprintId}
-              onChange={(e) => setMoveTargetSprintId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#18181b] text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-            >
-              <option value="">Đưa về Backlog</option>
-              {planningAndActiveSprints
-                .filter((s) => s.id !== completingSprint.id)
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    Chuyển sang {s.name}
-                  </option>
-                ))}
-            </select>
+              onChange={setMoveTargetSprintId}
+              searchable={planningAndActiveSprints.length > 4}
+              size="md"
+              className="w-full"
+              options={[
+                { value: "", label: "Đưa về Backlog" },
+                ...planningAndActiveSprints
+                  .filter((s) => s.id !== completingSprint.id)
+                  .map((s) => ({
+                    value: s.id,
+                    label: `Chuyển sang ${s.name}`,
+                    badge: s.status,
+                  })),
+              ]}
+            />
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   BarChart,
   Bar,
@@ -55,6 +55,7 @@ export function AnalyticsView({
   const [summary, setSummary] = useState<string>("");
   const [aiSource, setAiSource] = useState<string | null>(null);
   const [loadingAi, setLoadingAi] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   const statusData = STATUS_COLUMNS.map((col) => ({
     name: col.label,
@@ -148,20 +149,60 @@ export function AnalyticsView({
     );
   }
 
+  function handleStopSummary() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoadingAi(false);
+  }
+
   async function handleGenerateSummary() {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoadingAi(true);
+    setSummary("");
+    setAiSource(null);
+
     try {
       const res = await fetch("/api/ai/summary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ projectId }),
+        signal: controller.signal,
       });
-      const data = await res.json();
-      if (data.summary) {
-        setSummary(data.summary);
-        setAiSource(data.source ?? null);
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setSummary(errData.error ?? "Không thể tóm tắt tiến độ lúc này.");
+        return;
+      }
+
+      const headerSource = res.headers.get("X-AI-Source");
+      if (headerSource) setAiSource(headerSource);
+
+      const reader = res.body?.getReader();
+      if (!reader) {
+        const text = await res.text();
+        setSummary(text);
+        return;
+      }
+
+      const decoder = new TextDecoder();
+      let accumulated = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        accumulated += decoder.decode(value, { stream: true });
+        setSummary(accumulated);
+      }
+      accumulated += decoder.decode();
+      setSummary(accumulated);
+    } catch (err) {
+      if ((err as { name?: string })?.name !== "AbortError") {
+        setSummary("Lỗi kết nối khi nhận luồng tóm tắt AI.");
       }
     } finally {
+      abortRef.current = null;
       setLoadingAi(false);
     }
   }
@@ -265,24 +306,35 @@ export function AnalyticsView({
               </span>
             )}
           </div>
-          <button
-            type="button"
-            disabled={loadingAi}
-            onClick={handleGenerateSummary}
-            className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shadow-indigo-600/25 disabled:opacity-50 text-xs font-semibold inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
-          >
-            {loadingAi ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                Đang phân tích...
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-3.5 h-3.5" />
-                Tạo báo cáo AI
-              </>
+          <div className="flex items-center gap-2">
+            {loadingAi && (
+              <button
+                type="button"
+                onClick={handleStopSummary}
+                className="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-xs font-semibold cursor-pointer"
+              >
+                Dừng
+              </button>
             )}
-          </button>
+            <button
+              type="button"
+              disabled={loadingAi}
+              onClick={handleGenerateSummary}
+              className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shadow-indigo-600/25 disabled:opacity-50 text-xs font-semibold inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
+            >
+              {loadingAi ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  Đang stream báo cáo…
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  Tạo báo cáo AI
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {summary ? (

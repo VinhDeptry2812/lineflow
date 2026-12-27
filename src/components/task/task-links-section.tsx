@@ -8,6 +8,7 @@ import {
   TaskLinkItem,
   TaskLinkTypeValue,
 } from "@/types/app";
+import { CustomSelect } from "@/components/ui/custom-select";
 
 interface TaskLinksSectionProps {
   outgoingLinks: TaskLinkItem[];
@@ -106,29 +107,33 @@ export function TaskLinksSection({
 
       {canEdit && linkableTasks.length > 0 && (
         <form onSubmit={handleSubmit} className="flex flex-wrap gap-2">
-          <select
+          <CustomSelect
+            ariaLabel="Chọn loại liên kết"
             value={linkType}
-            onChange={(e) => setLinkType(e.target.value as TaskLinkTypeValue)}
-            className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#18181b] text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-white/10"
-          >
-            {(Object.keys(TASK_LINK_META) as TaskLinkTypeValue[]).map((k) => (
-              <option key={k} value={k}>
-                {TASK_LINK_META[k].label}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={(val) => setLinkType(val as TaskLinkTypeValue)}
+            searchable={false}
+            size="sm"
+            options={(Object.keys(TASK_LINK_META) as TaskLinkTypeValue[]).map((k) => ({
+              value: k,
+              label: TASK_LINK_META[k].label,
+            }))}
+          />
+          <CustomSelect
+            ariaLabel="Chọn công việc liên kết"
             value={linkTargetId}
-            onChange={(e) => setLinkTargetId(e.target.value)}
-            className="flex-1 min-w-[180px] text-xs px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#18181b] text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-white/10"
-          >
-            <option value="">Chọn công việc liên kết…</option>
-            {linkableTasks.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.code} — {t.title}
-              </option>
-            ))}
-          </select>
+            onChange={setLinkTargetId}
+            searchable
+            searchPlaceholder="Tìm theo mã hoặc tiêu đề…"
+            placeholder="Chọn công việc liên kết…"
+            size="sm"
+            className="flex-1 min-w-[200px]"
+            options={linkableTasks.map((t) => ({
+              value: t.id,
+              label: t.title,
+              badge: t.code,
+              keywords: `${t.code} ${t.title}`,
+            }))}
+          />
           <button
             type="submit"
             disabled={!linkTargetId}

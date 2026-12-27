@@ -15,6 +15,13 @@ import {
 } from "lucide-react";
 import { RoleType, WorkspaceInvitationItem, WorkspaceMemberItem } from "@/types/app";
 import { useToast } from "@/components/ui/toast";
+import { CustomSelect } from "@/components/ui/custom-select";
+
+const ROLE_SELECT_OPTIONS = [
+  { value: "ADMIN", label: "ADMIN", sublabel: "Toàn quyền quản trị", dotClass: "bg-indigo-500" },
+  { value: "MEMBER", label: "MEMBER", sublabel: "Tạo & chỉnh sửa task", dotClass: "bg-emerald-500" },
+  { value: "VIEWER", label: "VIEWER", sublabel: "Chỉ xem dữ liệu", dotClass: "bg-amber-500" },
+];
 
 interface MembersModalProps {
   open: boolean;
@@ -306,16 +313,15 @@ function MembersModalContent({
                     placeholder="Nhập email người dùng…"
                     className="flex-1 rounded-lg bg-white dark:bg-[#111114] border border-slate-200 dark:border-white/10 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                   />
-                  <select
-                    aria-label="Chọn vai trò thành viên mới"
+                  <CustomSelect
+                    ariaLabel="Chọn vai trò thành viên mới"
                     value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value as RoleType)}
-                    className="rounded-lg bg-white dark:bg-[#111114] border border-slate-200 dark:border-white/10 px-2.5 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                  >
-                    <option value="MEMBER">MEMBER</option>
-                    <option value="VIEWER">VIEWER</option>
-                    <option value="ADMIN">ADMIN</option>
-                  </select>
+                    onChange={(val) => setInviteRole(val as RoleType)}
+                    options={ROLE_SELECT_OPTIONS}
+                    searchable={false}
+                    size="sm"
+                    className="w-32 bg-white dark:bg-[#111114]"
+                  />
                   <button
                     type="submit"
                     disabled={submitting}
@@ -334,16 +340,15 @@ function MembersModalContent({
                     <span>Link mời (cho người chưa có tài khoản)</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <select
-                      aria-label="Vai trò cho link mời"
+                    <CustomSelect
+                      ariaLabel="Vai trò cho link mời"
                       value={linkRole}
-                      onChange={(e) => setLinkRole(e.target.value as RoleType)}
-                      className="rounded-lg bg-white dark:bg-[#111114] border border-slate-200 dark:border-white/10 px-2 py-1 text-xs"
-                    >
-                      <option value="MEMBER">MEMBER</option>
-                      <option value="VIEWER">VIEWER</option>
-                      <option value="ADMIN">ADMIN</option>
-                    </select>
+                      onChange={(val) => setLinkRole(val as RoleType)}
+                      options={ROLE_SELECT_OPTIONS}
+                      searchable={false}
+                      size="xs"
+                      className="w-28 bg-white dark:bg-[#111114]"
+                    />
                     <button
                       type="button"
                       disabled={creatingLink}
@@ -435,19 +440,19 @@ function MembersModalContent({
                     <div className="flex items-center gap-2 shrink-0">
                       {isAdmin ? (
                         <>
-                          <select
-                            aria-label={`Vai trò của ${m.user.name}`}
+                          <CustomSelect
+                            ariaLabel={`Vai trò của ${m.user.name}`}
                             disabled={isBusy}
                             value={m.role}
-                            onChange={(e) =>
-                              handleChangeRole(m.id, e.target.value as RoleType)
+                            onChange={(val) =>
+                              handleChangeRole(m.id, val as RoleType)
                             }
-                            className="text-xs rounded-lg bg-white dark:bg-[#111114] text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-white/10 px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                          >
-                            <option value="ADMIN">ADMIN</option>
-                            <option value="MEMBER">MEMBER</option>
-                            <option value="VIEWER">VIEWER</option>
-                          </select>
+                            options={ROLE_SELECT_OPTIONS}
+                            searchable={false}
+                            size="xs"
+                            align="right"
+                            className="w-28 bg-white dark:bg-[#111114]"
+                          />
                           {confirmRemoveId === m.id ? (
                             <div className="flex items-center gap-1">
                               <button

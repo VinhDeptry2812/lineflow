@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { ProjectItem, SavedViewItem, WorkspaceItem } from "@/types/app";
 import { cn } from "@/lib/utils";
+import { CustomSelect } from "@/components/ui/custom-select";
 
 interface WorkspaceSidebarProps {
   mobileMenuOpen: boolean;
@@ -176,18 +177,20 @@ export function WorkspaceSidebar({
                 </button>
               </form>
             )}
-            <select
+            <CustomSelect
               id="workspace-select"
+              ariaLabel="Chọn Workspace"
               value={currentWorkspace?.id ?? ""}
-              onChange={(e) => onSelectWorkspace(e.target.value)}
-              className="w-full text-xs font-medium rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-2.5 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-            >
-              {workspaces.map((ws) => (
-                <option key={ws.id} value={ws.id}>
-                  {ws.name}
-                </option>
-              ))}
-            </select>
+              onChange={onSelectWorkspace}
+              options={workspaces.map((ws) => ({
+                value: ws.id,
+                label: ws.name,
+                badge: `${ws.projects.length} dự án`,
+                avatarFallback: ws.name.slice(0, 1).toUpperCase(),
+              }))}
+              searchable={workspaces.length > 5}
+              className="w-full font-medium"
+            />
           </div>
 
           {/* Nút Command Palette */}

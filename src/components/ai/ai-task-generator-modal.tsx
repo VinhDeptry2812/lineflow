@@ -1,14 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Loader2, Sparkles, X } from "lucide-react";
-import { PRIORITY_META, TaskPriorityType } from "@/types/app";
+import {
+  PRIORITY_META,
+  STORY_POINTS_OPTIONS,
+  SprintItem,
+  TaskPriorityType,
+} from "@/types/app";
+import { CustomSelect } from "@/components/ui/custom-select";
 import { cn } from "@/lib/utils";
 
 interface GeneratedTaskDraft {
   title: string;
   description: string;
   priority: TaskPriorityType;
+  storyPoints: number;
   labels: string[];
   subtasks: string[];
   selected: boolean;
@@ -18,15 +25,37 @@ interface AiTaskGeneratorModalProps {
   open: boolean;
   projectId: string;
   projectName: string;
+  sprints?: SprintItem[];
   onClose: () => void;
   onCreated: () => Promise<void>;
 }
 
-// Hộp thoại AI chia nhỏ mô tả tính năng thành danh sách Task & Subtasks
+const PRIORITY_OPTIONS = (
+  ["URGENT", "HIGH", "MEDIUM", "LOW"] as TaskPriorityType[]
+).map((p) => ({
+  value: p,
+  label: PRIORITY_META[p].label,
+  dotClass:
+    p === "URGENT"
+      ? "bg-rose-500"
+      : p === "HIGH"
+      ? "bg-amber-500"
+      : p === "MEDIUM"
+      ? "bg-indigo-500"
+      : "bg-slate-400",
+}));
+
+const STORY_POINT_SELECT_OPTIONS = STORY_POINTS_OPTIONS.map((sp) => ({
+  value: String(sp),
+  label: `${sp} SP`,
+}));
+
+// Hộp thoại AI chia nhỏ mô tả tính năng thành danh sách Task & Subtasks (có sửa trực tiếp & chọn Sprint đích)
 export function AiTaskGeneratorModal({
   open,
   projectId,
   projectName,
+  sprints = [],
   onClose,
   onCreated,
 }: AiTaskGeneratorModalProps) {
@@ -35,7 +64,20 @@ export function AiTaskGeneratorModal({
   const [saving, setSaving] = useState(false);
   const [source, setSource] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<GeneratedTaskDraft[]>([]);
+  const [targetSprintId, setTargetSprintId] = useState<string>("");
   const [error, setError] = useState("");
+
+  const sprintOptions = useMemo(
+    () => [
+      { value: "", label: "Không gán Sprint (Backlog / To Do)" },
+      ...sprints.map((sp) => ({
+        value: sp.id,
+        label: sp.name,
+        badge: sp.status,
+      })),
+    ],
+    [sprints]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -56,7 +98,7 @@ export function AiTaskGeneratorModal({
       const res = await fetch("/api/ai/breakdown", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, projectName }),
+        body: JSON.stringify({ prompt, projectName, projectId }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -65,10 +107,13 @@ export function AiTaskGeneratorModal({
       }
       setSource(data.source);
       setDrafts(
-        (data.tasks ?? []).map((t: Omit<GeneratedTaskDraft, "selected">) => ({
-          ...t,
-          selected: true,
-        }))
+        (data.tasks ?? []).map(
+          (t: Omit<GeneratedTaskDraft, "selected" | "storyPoints"> & { storyPoints?: number }) => ({
+            ...t,
+            storyPoints: t.storyPoints ?? 3,
+            selected: true,
+          })
+        )
       );
     } catch {
       setError("Lỗi kết nối tới AI service");
@@ -77,8 +122,14 @@ export function AiTaskGeneratorModal({
     }
   }
 
+  function updateDraft(idx: number, patch: Partial<GeneratedTaskDraft>) {
+    setDrafts((prev) =>
+      prev.map((d, i) => (i === idx ? { ...d, ...patch } : d))
+    );
+  }
+
   async function handleImportSelected() {
-    const selected = drafts.filter((d) => d.selected);
+    const selected = drafts.filter((d) => d.selected && d.title.trim());
     if (selected.length === 0) return;
 
     setSaving(true);
@@ -89,9 +140,11 @@ export function AiTaskGeneratorModal({
         body: JSON.stringify({
           projectId,
           tasks: selected.map((d) => ({
-            title: d.title,
-            description: d.description,
+            title: d.title.trim(),
+            description: d.description.trim(),
             priority: d.priority,
+            storyPoints: d.storyPoints,
+            sprintId: targetSprintId || null,
             labels: d.labels,
             subtasks: d.subtasks,
             status: "TODO",
@@ -102,6 +155,7 @@ export function AiTaskGeneratorModal({
         await onCreated();
         setPrompt("");
         setDrafts([]);
+        setTargetSprintId("");
         onClose();
       }
     } finally {
@@ -131,7 +185,7 @@ export function AiTaskGeneratorModal({
                 AI Chia nhỏ Công việc
               </h3>
               <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Nhập ý tưởng hoặc ghi chú họp để AI tự động tách thành các Task
+                Tự động tách yêu cầu thành Task kèm Story Points, tránh trùng lặp &amp; chỉnh sửa trước khi lưu
               </p>
             </div>
           </div>
@@ -174,8 +228,8 @@ export function AiTaskGeneratorModal({
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Phân tích & Đề xuất Task
+                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                    Phân tích &amp; Đề xuất Task
                   </>
                 )}
               </button>
@@ -184,9 +238,9 @@ export function AiTaskGeneratorModal({
 
           {drafts.length > 0 && (
             <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/[0.08]">
-              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400">
                 <span>
-                  Đã đề xuất {drafts.length} công việc (tick để chọn thêm vào Board)
+                  Đã đề xuất {drafts.length} công việc (bạn có thể sửa trực tiếp trước khi lưu)
                 </span>
                 {source === "demo-fallback" && (
                   <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25">
@@ -195,52 +249,90 @@ export function AiTaskGeneratorModal({
                 )}
               </div>
 
+              {/* Chọn Sprint đích cho toàn bộ task vừa sinh */}
+              {sprints.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-slate-600 dark:text-zinc-300 shrink-0">
+                    Sprint đích:
+                  </span>
+                  <CustomSelect
+                    ariaLabel="Chọn Sprint đích"
+                    value={targetSprintId}
+                    onChange={setTargetSprintId}
+                    options={sprintOptions}
+                    size="xs"
+                    className="w-64"
+                  />
+                </div>
+              )}
+
               <div className="space-y-2.5">
                 {drafts.map((item, idx) => (
                   <div
                     key={idx}
-                    onClick={() =>
-                      setDrafts((prev) =>
-                        prev.map((d, i) =>
-                          i === idx ? { ...d, selected: !d.selected } : d
-                        )
-                      )
-                    }
                     className={cn(
-                      "rounded-xl border p-3.5 cursor-pointer transition",
+                      "rounded-xl border p-3.5 transition",
                       item.selected
-                        ? "border-indigo-500/60 bg-indigo-50/70 dark:bg-indigo-500/10"
+                        ? "border-indigo-500/60 bg-indigo-50/50 dark:bg-indigo-500/10"
                         : "border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#18181b]/60 opacity-60"
                     )}
                   >
                     <div className="flex items-start gap-3">
-                      <div
+                      <button
+                        type="button"
+                        aria-label={item.selected ? "Bỏ chọn công việc này" : "Chọn công việc này"}
+                        onClick={() => updateDraft(idx, { selected: !item.selected })}
                         className={cn(
-                          "mt-0.5 w-4 h-4 rounded flex items-center justify-center border shrink-0",
+                          "mt-1 w-4 h-4 rounded flex items-center justify-center border shrink-0 cursor-pointer",
                           item.selected
                             ? "bg-indigo-600 border-indigo-600 text-white"
                             : "border-slate-300 dark:border-zinc-600"
                         )}
                       >
-                        {item.selected && <Check className="w-3 h-3" />}
-                      </div>
-                      <div className="flex-1 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-sm font-medium text-slate-900 dark:text-zinc-100">
-                            {item.title}
-                          </h4>
-                          <span
-                            className={cn(
-                              "text-[10px] px-2 py-0.5 rounded-full border shrink-0",
-                              PRIORITY_META[item.priority].badgeClass
-                            )}
-                          >
-                            {PRIORITY_META[item.priority].label}
-                          </span>
+                        {item.selected && <Check className="w-3 h-3" aria-hidden="true" />}
+                      </button>
+
+                      <div className="flex-1 space-y-2 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="text"
+                            value={item.title}
+                            onChange={(e) => updateDraft(idx, { title: e.target.value })}
+                            aria-label={`Tiêu đề công việc ${idx + 1}`}
+                            className="flex-1 min-w-[200px] bg-white dark:bg-[#141418] border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
+                          />
+                          <CustomSelect
+                            ariaLabel="Mức độ ưu tiên"
+                            value={item.priority}
+                            onChange={(val) =>
+                              updateDraft(idx, { priority: val as TaskPriorityType })
+                            }
+                            options={PRIORITY_OPTIONS}
+                            searchable={false}
+                            size="xs"
+                            className="w-28"
+                          />
+                          <CustomSelect
+                            ariaLabel="Story Points"
+                            value={String(item.storyPoints)}
+                            onChange={(val) =>
+                              updateDraft(idx, { storyPoints: Number(val) })
+                            }
+                            options={STORY_POINT_SELECT_OPTIONS}
+                            searchable={false}
+                            size="xs"
+                            className="w-20"
+                          />
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-zinc-400">
-                          {item.description}
-                        </p>
+
+                        <textarea
+                          rows={2}
+                          value={item.description}
+                          onChange={(e) => updateDraft(idx, { description: e.target.value })}
+                          aria-label={`Mô tả công việc ${idx + 1}`}
+                          className="w-full bg-white dark:bg-[#141418] border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-slate-600 dark:text-zinc-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
+                        />
+
                         {item.subtasks.length > 0 && (
                           <ul className="text-[11px] text-slate-500 dark:text-zinc-400 list-disc pl-4 space-y-0.5">
                             {item.subtasks.map((st, sIdx) => (

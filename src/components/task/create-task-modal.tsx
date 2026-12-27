@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
+import { CustomSelect } from "@/components/ui/custom-select";
 import {
   ISSUE_TYPE_META,
   IssueTypeValue,
@@ -154,33 +155,37 @@ function CreateTaskModalContent({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Loại Issue</label>
-              <select
+              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Loại Issue</label>
+              <CustomSelect
+                ariaLabel="Loại Issue"
                 value={type}
-                onChange={(e) => setType(e.target.value as IssueTypeValue)}
-                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-              >
-                {(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => (
-                  <option key={k} value={k}>
-                    {ISSUE_TYPE_META[k].label}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => setType(v as IssueTypeValue)}
+                searchable={false}
+                className="w-full"
+                options={(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => ({
+                  value: k,
+                  label: ISSUE_TYPE_META[k].label,
+                  badge: ISSUE_TYPE_META[k].shortLabel,
+                }))}
+              />
             </div>
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Story Points</label>
-              <select
+              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Story Points</label>
+              <CustomSelect
+                ariaLabel="Story Points"
                 value={storyPoints}
-                onChange={(e) => setStoryPoints(e.target.value)}
-                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-              >
-                <option value="">Chưa ước lượng</option>
-                {STORY_POINTS_OPTIONS.map((pt) => (
-                  <option key={pt} value={pt}>
-                    {pt} điểm
-                  </option>
-                ))}
-              </select>
+                onChange={setStoryPoints}
+                searchable={false}
+                className="w-full"
+                options={[
+                  { value: "", label: "Chưa ước lượng" },
+                  ...STORY_POINTS_OPTIONS.map((pt) => ({
+                    value: String(pt),
+                    label: `${pt} điểm`,
+                    badge: `${pt} SP`,
+                  })),
+                ]}
+              />
             </div>
           </div>
 
@@ -215,87 +220,108 @@ function CreateTaskModalContent({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Trạng thái</label>
-              <select
+              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Trạng thái</label>
+              <CustomSelect
+                ariaLabel="Trạng thái"
                 value={status}
-                onChange={(e) => setStatus(e.target.value as TaskStatusType)}
-                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-              >
-                {STATUS_COLUMNS.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => setStatus(v as TaskStatusType)}
+                searchable={false}
+                className="w-full"
+                options={STATUS_COLUMNS.map((c) => ({
+                  value: c.id,
+                  label: c.label,
+                  dotClass: c.dotColor,
+                }))}
+              />
             </div>
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Độ ưu tiên</label>
-              <select
+              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Độ ưu tiên</label>
+              <CustomSelect
+                ariaLabel="Độ ưu tiên"
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriorityType)}
-                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-              >
-                {(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((key) => (
-                  <option key={key} value={key}>
-                    {PRIORITY_META[key].label}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => setPriority(v as TaskPriorityType)}
+                searchable={false}
+                className="w-full"
+                options={(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((key) => ({
+                  value: key,
+                  label: PRIORITY_META[key].label,
+                  dotClass:
+                    key === "URGENT"
+                      ? "bg-rose-500"
+                      : key === "HIGH"
+                      ? "bg-amber-500"
+                      : key === "MEDIUM"
+                      ? "bg-indigo-500"
+                      : "bg-slate-400",
+                }))}
+              />
             </div>
           </div>
 
           {type !== "EPIC" && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">Sprint</label>
-                <select
+                <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Sprint</label>
+                <CustomSelect
+                  ariaLabel="Chọn Sprint"
                   value={sprintId}
-                  onChange={(e) => setSprintId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                >
-                  <option value="">Backlog</option>
-                  {sprints
-                    .filter((s) => s.status !== "COMPLETED")
-                    .map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                </select>
+                  onChange={setSprintId}
+                  searchable={sprints.length > 4}
+                  searchPlaceholder="Tìm Sprint…"
+                  className="w-full"
+                  options={[
+                    { value: "", label: "Backlog" },
+                    ...sprints
+                      .filter((s) => s.status !== "COMPLETED")
+                      .map((s) => ({
+                        value: s.id,
+                        label: s.name,
+                        badge: s.status,
+                      })),
+                  ]}
+                />
               </div>
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">Thuộc Epic</label>
-                <select
+                <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Thuộc Epic</label>
+                <CustomSelect
+                  ariaLabel="Chọn Epic"
                   value={epicId}
-                  onChange={(e) => setEpicId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                >
-                  <option value="">Không thuộc Epic</option>
-                  {epics.map((ep) => (
-                    <option key={ep.id} value={ep.id}>
-                      {ep.code} — {ep.title}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setEpicId}
+                  searchable={epics.length > 4}
+                  searchPlaceholder="Tìm Epic…"
+                  className="w-full"
+                  options={[
+                    { value: "", label: "Không thuộc Epic" },
+                    ...epics.map((ep) => ({
+                      value: ep.id,
+                      label: ep.title,
+                      badge: ep.code,
+                    })),
+                  ]}
+                />
               </div>
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Người phụ trách</label>
-              <select
+              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Người phụ trách</label>
+              <CustomSelect
+                ariaLabel="Người phụ trách"
                 value={assigneeId}
-                onChange={(e) => setAssigneeId(e.target.value)}
-                className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-              >
-                <option value="">Chưa giao</option>
-                {members.map((m) => (
-                  <option key={m.user.id} value={m.user.id}>
-                    {m.user.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setAssigneeId}
+                searchable={members.length > 4}
+                searchPlaceholder="Tìm thành viên…"
+                className="w-full"
+                options={[
+                  { value: "", label: "Chưa giao" },
+                  ...members.map((m) => ({
+                    value: m.user.id,
+                    label: m.user.name,
+                    avatarFallback: m.user.name.slice(0, 1).toUpperCase(),
+                  })),
+                ]}
+              />
             </div>
             <div>
               <label htmlFor="create-task-labels" className="block text-xs text-zinc-400 mb-1">

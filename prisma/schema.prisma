@@ -85,6 +85,7 @@ model User {
   accounts           Account[]
   passwordResets     PasswordResetToken[]
   savedViews         SavedView[]
+  aiChatMessages     AiChatMessage[]
 }
 
 // Bảng liên kết tài khoản đăng nhập Social (Google / GitHub)
@@ -172,12 +173,29 @@ model Project {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  tasks       Task[]
-  sprints     Sprint[]
-  savedViews  SavedView[]
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tasks          Task[]
+  sprints        Sprint[]
+  savedViews     SavedView[]
+  aiChatMessages AiChatMessage[]
 
   @@index([workspaceId])
+}
+
+// Bảng lưu lịch sử hội thoại AI Copilot theo từng người dùng và dự án
+model AiChatMessage {
+  id        String   @id @default(cuid())
+  role      String   // "user" | "assistant"
+  content   String   @db.Text
+  toolCalls Json?    // Lưu tóm tắt thẻ hành động (action cards) đã thực thi hoặc đề xuất
+  userId    String
+  projectId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([userId, projectId, createdAt])
 }
 
 // Bảng chế độ xem bộ lọc đã lưu (Saved Views giống Linear)

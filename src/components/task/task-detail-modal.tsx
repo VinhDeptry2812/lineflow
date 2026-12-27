@@ -29,6 +29,8 @@ import { TaskLinksSection } from "./task-links-section";
 import { TaskAttachmentsSection } from "./task-attachments-section";
 import { TaskSubtasksSection } from "./task-subtasks-section";
 import { TaskCommentsSection } from "./task-comments-section";
+import { TaskAiToolbar } from "./task-ai-toolbar";
+import { CustomSelect } from "@/components/ui/custom-select";
 
 interface TaskDetailModalProps {
   task: TaskItem | null;
@@ -503,6 +505,50 @@ function TaskDetailModalContent({
                 }}
                 className="w-full text-lg font-semibold bg-transparent border-b border-transparent focus:border-indigo-500 focus:outline-none pb-1 text-slate-900 dark:text-zinc-50"
               />
+              <div className="mt-3">
+                <TaskAiToolbar
+                  taskId={task.id}
+                  title={title}
+                  description={description}
+                  type={type}
+                  commentCount={comments.length}
+                  canEdit={canEdit}
+                  onApplyDescription={(markdown) => {
+                    setDescription(markdown);
+                    setEditingDesc(false);
+                    void handleSaveMain({ description: markdown });
+                  }}
+                  onAddSubtasks={async (newTitles) => {
+                    const created: SubtaskItem[] = [];
+                    for (const stTitle of newTitles) {
+                      const res = await fetch(`/api/tasks/${task.id}/subtasks`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ title: stTitle }),
+                      });
+                      if (res.ok) {
+                        const d = await res.json();
+                        if (d.subtask) created.push(d.subtask);
+                      }
+                    }
+                    if (created.length > 0) {
+                      setSubtasks((prev) => [...prev, ...created]);
+                      await onUpdated();
+                    }
+                  }}
+                  onApplyEstimate={({ storyPoints: sp, priority: prio, labels: newLabels }) => {
+                    const mergedLabels = Array.from(new Set([...labels, ...newLabels]));
+                    setStoryPoints(String(sp));
+                    setPriority(prio);
+                    setLabels(mergedLabels);
+                    void handleSaveMain({
+                      storyPoints: sp,
+                      priority: prio,
+                      labels: mergedLabels,
+                    });
+                  }}
+                />
+              </div>
               {editingDesc || !description.trim() ? (
                 <div className="mt-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#18181b] overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500/40 focus-within:border-indigo-500 transition">
                   {canEdit && (
@@ -669,137 +715,155 @@ function TaskDetailModalContent({
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                   Loại Issue
                 </label>
-                <select
+                <CustomSelect
+                  ariaLabel="Loại Issue"
                   disabled={!canEdit}
                   value={type}
-                  onChange={(e) => {
-                    const val = e.target.value as IssueTypeValue;
+                  onChange={(v) => {
+                    const val = v as IssueTypeValue;
                     setType(val);
                     handleSaveMain({ type: val });
                   }}
-                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                >
-                  {(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => (
-                    <option key={k} value={k}>
-                      {ISSUE_TYPE_META[k].label}
-                    </option>
-                  ))}
-                </select>
+                  searchable={false}
+                  className="w-full"
+                  options={(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => ({
+                    value: k,
+                    label: ISSUE_TYPE_META[k].label,
+                    badge: ISSUE_TYPE_META[k].shortLabel,
+                  }))}
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                   Trạng thái
                 </label>
-                <select
+                <CustomSelect
+                  ariaLabel="Trạng thái công việc"
                   disabled={!canEdit}
                   value={status}
-                  onChange={(e) => {
-                    const val = e.target.value as TaskStatusType;
+                  onChange={(v) => {
+                    const val = v as TaskStatusType;
                     setStatus(val);
                     handleSaveMain({ status: val });
                   }}
-                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                >
-                  {STATUS_COLUMNS.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
+                  searchable={false}
+                  className="w-full"
+                  options={STATUS_COLUMNS.map((c) => ({
+                    value: c.id,
+                    label: c.label,
+                    dotClass: c.dotColor,
+                  }))}
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                   Độ ưu tiên
                 </label>
-                <select
+                <CustomSelect
+                  ariaLabel="Độ ưu tiên công việc"
                   disabled={!canEdit}
                   value={priority}
-                  onChange={(e) => {
-                    const val = e.target.value as TaskPriorityType;
+                  onChange={(v) => {
+                    const val = v as TaskPriorityType;
                     setPriority(val);
                     handleSaveMain({ priority: val });
                   }}
-                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                >
-                  {(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((key) => (
-                    <option key={key} value={key}>
-                      {PRIORITY_META[key].label}
-                    </option>
-                  ))}
-                </select>
+                  searchable={false}
+                  className="w-full"
+                  options={(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((key) => ({
+                    value: key,
+                    label: PRIORITY_META[key].label,
+                    dotClass:
+                      key === "URGENT"
+                        ? "bg-rose-500"
+                        : key === "HIGH"
+                        ? "bg-amber-500"
+                        : key === "MEDIUM"
+                        ? "bg-indigo-500"
+                        : "bg-slate-400",
+                  }))}
+                />
               </div>
 
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                   Story Points
                 </label>
-                <select
+                <CustomSelect
+                  ariaLabel="Story Points"
                   disabled={!canEdit}
                   value={storyPoints}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                  onChange={(val) => {
                     setStoryPoints(val);
                     handleSaveMain({ storyPoints: val ? Number(val) : null });
                   }}
-                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                >
-                  <option value="">Chưa ước lượng</option>
-                  {STORY_POINTS_OPTIONS.map((pt) => (
-                    <option key={pt} value={pt}>
-                      {pt} điểm
-                    </option>
-                  ))}
-                </select>
+                  searchable={false}
+                  className="w-full"
+                  options={[
+                    { value: "", label: "Chưa ước lượng" },
+                    ...STORY_POINTS_OPTIONS.map((pt) => ({
+                      value: String(pt),
+                      label: `${pt} điểm`,
+                      badge: `${pt} SP`,
+                    })),
+                  ]}
+                />
               </div>
 
               {type !== "EPIC" && (
                 <>
                   <div>
-                    <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                    <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                       Sprint
                     </label>
-                    <select
+                    <CustomSelect
+                      ariaLabel="Chọn Sprint"
                       disabled={!canEdit}
                       value={sprintId}
-                      onChange={(e) => {
-                        const val = e.target.value;
+                      onChange={(val) => {
                         setSprintId(val);
                         handleSaveMain({ sprintId: val || null });
                       }}
-                      className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                    >
-                      <option value="">Backlog</option>
-                      {sprints.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
+                      searchable={sprints.length > 4}
+                      searchPlaceholder="Tìm Sprint…"
+                      className="w-full"
+                      options={[
+                        { value: "", label: "Backlog" },
+                        ...sprints.map((s) => ({
+                          value: s.id,
+                          label: s.name,
+                          badge: s.status,
+                        })),
+                      ]}
+                    />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                    <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                       Thuộc Epic
                     </label>
-                    <select
+                    <CustomSelect
+                      ariaLabel="Chọn Epic"
                       disabled={!canEdit}
                       value={epicId}
-                      onChange={(e) => {
-                        const val = e.target.value;
+                      onChange={(val) => {
                         setEpicId(val);
                         handleSaveMain({ epicId: val || null });
                       }}
-                      className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                    >
-                      <option value="">Không thuộc Epic</option>
-                      {epics.map((ep) => (
-                        <option key={ep.id} value={ep.id}>
-                          {ep.code} — {ep.title}
-                        </option>
-                      ))}
-                    </select>
+                      searchable={epics.length > 4}
+                      searchPlaceholder="Tìm Epic…"
+                      className="w-full"
+                      options={[
+                        { value: "", label: "Không thuộc Epic" },
+                        ...epics.map((ep) => ({
+                          value: ep.id,
+                          label: ep.title,
+                          badge: ep.code,
+                        })),
+                      ]}
+                    />
                   </div>
                 </>
               )}
@@ -807,28 +871,32 @@ function TaskDetailModalContent({
               <div>
                 <label
                   htmlFor="detail-assignee"
-                  className="block text-[11px] font-medium text-zinc-400 mb-1"
+                  className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1"
                 >
                   Người phụ trách
                 </label>
-                <select
+                <CustomSelect
                   id="detail-assignee"
+                  ariaLabel="Người phụ trách"
                   disabled={!canEdit}
                   value={assigneeId}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                  onChange={(val) => {
                     setAssigneeId(val);
                     handleSaveMain({ assigneeId: val || null });
                   }}
-                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                >
-                  <option value="">Chưa giao</option>
-                  {members.map((m) => (
-                    <option key={m.user.id} value={m.user.id}>
-                      {m.user.name} ({m.role})
-                    </option>
-                  ))}
-                </select>
+                  searchable={members.length > 4}
+                  searchPlaceholder="Tìm thành viên…"
+                  className="w-full"
+                  options={[
+                    { value: "", label: "Chưa giao" },
+                    ...members.map((m) => ({
+                      value: m.user.id,
+                      label: m.user.name,
+                      badge: m.role,
+                      avatarFallback: m.user.name.slice(0, 1).toUpperCase(),
+                    })),
+                  ]}
+                />
               </div>
 
               <div>

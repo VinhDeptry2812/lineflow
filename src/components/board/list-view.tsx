@@ -24,6 +24,7 @@ import { cn, formatDateShort, isTaskOverdue } from "@/lib/utils";
 import { exportTasksToCsv } from "@/lib/csv";
 import { ImportCsvModal } from "@/components/task/import-csv-modal";
 import { useToast } from "@/components/ui/toast";
+import { CustomSelect } from "@/components/ui/custom-select";
 
 interface ListViewProps {
   tasks: TaskItem[];
@@ -292,21 +293,22 @@ export function ListView({
                       className="py-3 px-4"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <select
-                        aria-label={`Trạng thái của ${task.code}`}
+                      <CustomSelect
+                        ariaLabel={`Trạng thái của ${task.code}`}
                         disabled={!canEdit}
                         value={task.status}
-                        onChange={(e) =>
-                          onMoveTask(task.id, e.target.value as TaskStatusType)
+                        onChange={(val) =>
+                          onMoveTask(task.id, val as TaskStatusType)
                         }
-                        className="text-xs rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 disabled:opacity-60"
-                      >
-                        {STATUS_COLUMNS.map((col) => (
-                          <option key={col.id} value={col.id}>
-                            {col.label}
-                          </option>
-                        ))}
-                      </select>
+                        searchable={false}
+                        size="xs"
+                        className="min-w-[120px]"
+                        options={STATUS_COLUMNS.map((col) => ({
+                          value: col.id,
+                          label: col.label,
+                          dotClass: col.dotColor,
+                        }))}
+                      />
                     </td>
                     <td className="py-3 px-4">
                       <span
@@ -397,70 +399,76 @@ export function ListView({
             Đã chọn {activeSelectedIds.length} việc
           </span>
 
-          <select
-            aria-label="Đổi trạng thái hàng loạt"
+          <CustomSelect
+            ariaLabel="Đổi trạng thái hàng loạt"
             disabled={bulkBusy}
-            defaultValue=""
-            onChange={(e) => {
-              const val = e.target.value as TaskStatusType | "";
-              if (val) void runBulkAction({ action: "update", status: val });
-              e.target.value = "";
+            value=""
+            placeholder="Đổi trạng thái…"
+            onChange={(val) => {
+              if (val) void runBulkAction({ action: "update", status: val as TaskStatusType });
             }}
-            className="h-8 text-xs px-2.5 rounded-lg bg-slate-50 dark:bg-[#1c1c22] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200"
-          >
-            <option value="">Đổi trạng thái…</option>
-            {STATUS_COLUMNS.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+            searchable={false}
+            size="xs"
+            className="h-8"
+            options={STATUS_COLUMNS.map((c) => ({
+              value: c.id,
+              label: c.label,
+              dotClass: c.dotColor,
+            }))}
+          />
 
-          <select
-            aria-label="Đổi độ ưu tiên hàng loạt"
+          <CustomSelect
+            ariaLabel="Đổi độ ưu tiên hàng loạt"
             disabled={bulkBusy}
-            defaultValue=""
-            onChange={(e) => {
-              const val = e.target.value as TaskPriorityType | "";
-              if (val) void runBulkAction({ action: "update", priority: val });
-              e.target.value = "";
+            value=""
+            placeholder="Đổi ưu tiên…"
+            onChange={(val) => {
+              if (val) void runBulkAction({ action: "update", priority: val as TaskPriorityType });
             }}
-            className="h-8 text-xs px-2.5 rounded-lg bg-slate-50 dark:bg-[#1c1c22] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200"
-          >
-            <option value="">Đổi ưu tiên…</option>
-            {(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((k) => (
-              <option key={k} value={k}>
-                {PRIORITY_META[k].label}
-              </option>
-            ))}
-          </select>
+            searchable={false}
+            size="xs"
+            className="h-8"
+            options={(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((k) => ({
+              value: k,
+              label: PRIORITY_META[k].label,
+              dotClass:
+                k === "URGENT"
+                  ? "bg-rose-500"
+                  : k === "HIGH"
+                  ? "bg-amber-500"
+                  : k === "MEDIUM"
+                  ? "bg-indigo-500"
+                  : "bg-slate-400",
+            }))}
+          />
 
           {sprints.length > 0 && (
-            <select
-              aria-label="Gán Sprint hàng loạt"
+            <CustomSelect
+              ariaLabel="Gán Sprint hàng loạt"
               disabled={bulkBusy}
-              defaultValue=""
-              onChange={(e) => {
-                const val = e.target.value;
+              value=""
+              placeholder="Gán Sprint…"
+              onChange={(val) => {
                 if (val === "__BACKLOG__") {
                   void runBulkAction({ action: "update", sprintId: null });
                 } else if (val) {
                   void runBulkAction({ action: "update", sprintId: val });
                 }
-                e.target.value = "";
               }}
-              className="h-8 text-xs px-2.5 rounded-lg bg-slate-50 dark:bg-[#1c1c22] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200"
-            >
-              <option value="">Gán Sprint…</option>
-              <option value="__BACKLOG__">Đưa về Backlog</option>
-              {sprints
-                .filter((s) => s.status !== "COMPLETED")
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-            </select>
+              searchable={sprints.length > 4}
+              size="xs"
+              className="h-8"
+              options={[
+                { value: "__BACKLOG__", label: "Đưa về Backlog" },
+                ...sprints
+                  .filter((s) => s.status !== "COMPLETED")
+                  .map((s) => ({
+                    value: s.id,
+                    label: s.name,
+                    badge: s.status,
+                  })),
+              ]}
+            />
           )}
 
           {confirmBulkDelete ? (

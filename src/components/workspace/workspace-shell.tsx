@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Menu, Plus, Settings, Sparkles } from "lucide-react";
+import { Bot, Menu, Plus, Settings, Sparkles } from "lucide-react";
 import {
   IssueTypeValue,
   SavedViewItem,
@@ -68,6 +68,11 @@ const AiTaskGeneratorModal = dynamic(
     import("@/components/ai/ai-task-generator-modal").then(
       (m) => m.AiTaskGeneratorModal
     ),
+  { ssr: false }
+);
+const AiCopilotDrawer = dynamic(
+  () =>
+    import("@/components/ai/ai-copilot-drawer").then((m) => m.AiCopilotDrawer),
   { ssr: false }
 );
 const CommandPalette = dynamic(
@@ -187,11 +192,24 @@ export function WorkspaceShell({
   const [createDefaultSprintId, setCreateDefaultSprintId] = useState<string | null>(null);
   const [createDefaultDueDate, setCreateDefaultDueDate] = useState<string>("");
   const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [membersModalOpen, setMembersModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Phím tắt Alt+A để mở/đóng nhanh AI Copilot Drawer
+  useEffect(() => {
+    function onGlobalKeyDown(e: KeyboardEvent) {
+      if (e.altKey && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        setCopilotOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener("keydown", onGlobalKeyDown);
+    return () => window.removeEventListener("keydown", onGlobalKeyDown);
+  }, []);
 
   // Đồng bộ đầy đủ URL query params khi người dùng chuyển dự án, tab hoặc bộ lọc
   useEffect(() => {
@@ -765,6 +783,16 @@ export function WorkspaceShell({
             />
             <button
               type="button"
+              aria-label="Mở AI Copilot (Alt+A)"
+              onClick={() => setCopilotOpen(true)}
+              title="Trợ lý AI Copilot (Alt+A)"
+              className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-sm shadow-indigo-600/25 text-xs font-semibold inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
+            >
+              <Bot className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden md:inline">AI Copilot</span>
+            </button>
+            <button
+              type="button"
               aria-label="Cài đặt Workspace và Dự án"
               onClick={() => setSettingsModalOpen(true)}
               title="Cài đặt Dự án"
@@ -965,9 +993,40 @@ export function WorkspaceShell({
           open={aiModalOpen}
           projectId={currentProject.id}
           projectName={currentProject.name}
+          sprints={sprints}
           onClose={() => setAiModalOpen(false)}
           onCreated={async () => {
             await fetchTasks(currentProject.id);
+          }}
+        />
+      )}
+
+      {currentProject && copilotOpen && (
+        <AiCopilotDrawer
+          open={copilotOpen}
+          projectId={currentProject.id}
+          projectName={currentProject.name}
+          canEdit={canEdit}
+          onClose={() => setCopilotOpen(false)}
+          onTasksMutated={async () => {
+            await fetchTasks(currentProject.id);
+          }}
+          onOpenTaskById={(taskId) => {
+            const found = tasks.find((t) => t.id === taskId);
+            if (found) {
+              setSelectedTask(found);
+              setCopilotOpen(false);
+            } else {
+              fetch(`/api/tasks/${taskId}`)
+                .then((r) => r.json())
+                .then((d) => {
+                  if (d.task) {
+                    setSelectedTask(d.task);
+                    setCopilotOpen(false);
+                  }
+                })
+                .catch(() => {});
+            }
           }}
         />
       )}

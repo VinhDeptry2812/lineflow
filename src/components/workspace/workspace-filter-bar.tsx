@@ -21,6 +21,7 @@ import {
   WorkspaceMemberItem,
 } from "@/types/app";
 import { cn } from "@/lib/utils";
+import { CustomSelect } from "@/components/ui/custom-select";
 
 export type ActiveTab =
   | "kanban"
@@ -68,9 +69,6 @@ const TAB_ITEMS: { id: ActiveTab; label: string; icon: typeof Kanban }[] = [
   { id: "analytics", label: "Thống kê & AI", icon: BarChart3 },
   { id: "activity", label: "Hoạt động", icon: Activity },
 ];
-
-const CONTROL_CLASS =
-  "h-8 text-xs px-2.5 rounded-lg bg-white dark:bg-[#111114] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition";
 
 // Thanh chuyển đổi chế độ xem và bộ lọc đa chiều chuẩn Precision App Shell
 export function WorkspaceFilterBar({
@@ -179,94 +177,114 @@ export function WorkspaceFilterBar({
           />
         </div>
 
-        <select
-          aria-label="Lọc theo trạng thái"
+        <CustomSelect
+          ariaLabel="Lọc theo trạng thái"
           value={statusFilter}
-          onChange={(e) => onStatusFilterChange(e.target.value)}
-          className={CONTROL_CLASS}
-        >
-          <option value="ALL">Mọi trạng thái</option>
-          {STATUS_COLUMNS.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+          onChange={onStatusFilterChange}
+          searchable={false}
+          size="xs"
+          className="h-8 bg-white dark:bg-[#111114]"
+          options={[
+            { value: "ALL", label: "Mọi trạng thái" },
+            ...STATUS_COLUMNS.map((c) => ({
+              value: c.id,
+              label: c.label,
+              dotClass: c.dotColor,
+            })),
+          ]}
+        />
 
-        <select
-          aria-label="Lọc theo độ ưu tiên"
+        <CustomSelect
+          ariaLabel="Lọc theo độ ưu tiên"
           value={priorityFilter}
-          onChange={(e) => onPriorityFilterChange(e.target.value)}
-          className={CONTROL_CLASS}
-        >
-          <option value="ALL">Mọi mức ưu tiên</option>
-          <option value="URGENT">Khẩn cấp</option>
-          <option value="HIGH">Cao</option>
-          <option value="MEDIUM">Trung bình</option>
-          <option value="LOW">Thấp</option>
-        </select>
+          onChange={onPriorityFilterChange}
+          searchable={false}
+          size="xs"
+          className="h-8 bg-white dark:bg-[#111114]"
+          options={[
+            { value: "ALL", label: "Mọi mức ưu tiên" },
+            { value: "URGENT", label: "Khẩn cấp", dotClass: "bg-rose-500" },
+            { value: "HIGH", label: "Cao", dotClass: "bg-amber-500" },
+            { value: "MEDIUM", label: "Trung bình", dotClass: "bg-indigo-500" },
+            { value: "LOW", label: "Thấp", dotClass: "bg-slate-400" },
+          ]}
+        />
 
         {activeTab !== "mytasks" && (
-          <select
-            aria-label="Lọc theo người phụ trách"
+          <CustomSelect
+            ariaLabel="Lọc theo người phụ trách"
             value={assigneeFilter}
-            onChange={(e) => onAssigneeFilterChange(e.target.value)}
-            className={CONTROL_CLASS}
-          >
-            <option value="ALL">Mọi thành viên</option>
-            <option value="UNASSIGNED">Chưa giao</option>
-            {members.map((m) => (
-              <option key={m.user.id} value={m.user.id}>
-                {m.user.name}
-              </option>
-            ))}
-          </select>
+            onChange={onAssigneeFilterChange}
+            searchable={members.length > 4}
+            searchPlaceholder="Tìm thành viên…"
+            size="xs"
+            className="h-8 bg-white dark:bg-[#111114]"
+            options={[
+              { value: "ALL", label: "Mọi thành viên" },
+              { value: "UNASSIGNED", label: "Chưa giao", dotClass: "bg-slate-400" },
+              ...members.map((m) => ({
+                value: m.user.id,
+                label: m.user.name,
+                avatarFallback: m.user.name.slice(0, 1).toUpperCase(),
+              })),
+            ]}
+          />
         )}
 
-        <select
-          aria-label="Lọc theo loại Issue"
+        <CustomSelect
+          ariaLabel="Lọc theo loại Issue"
           value={typeFilter}
-          onChange={(e) => onTypeFilterChange(e.target.value)}
-          className={CONTROL_CLASS}
-        >
-          <option value="ALL">Mọi loại Issue</option>
-          {(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => (
-            <option key={k} value={k}>
-              {ISSUE_TYPE_META[k].label}
-            </option>
-          ))}
-        </select>
+          onChange={onTypeFilterChange}
+          searchable={false}
+          size="xs"
+          className="h-8 bg-white dark:bg-[#111114]"
+          options={[
+            { value: "ALL", label: "Mọi loại Issue" },
+            ...(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => ({
+              value: k,
+              label: ISSUE_TYPE_META[k].label,
+              badge: ISSUE_TYPE_META[k].shortLabel,
+            })),
+          ]}
+        />
 
         {epics.length > 0 && (
-          <select
-            aria-label="Lọc theo Epic"
+          <CustomSelect
+            ariaLabel="Lọc theo Epic"
             value={epicFilter}
-            onChange={(e) => onEpicFilterChange(e.target.value)}
-            className={cn(CONTROL_CLASS, "max-w-[150px]")}
-          >
-            <option value="ALL">Mọi Epic</option>
-            {epics.map((ep) => (
-              <option key={ep.id} value={ep.id}>
-                {ep.code} — {ep.title}
-              </option>
-            ))}
-          </select>
+            onChange={onEpicFilterChange}
+            searchable
+            searchPlaceholder="Tìm Epic…"
+            size="xs"
+            className="h-8 max-w-[165px] bg-white dark:bg-[#111114]"
+            options={[
+              { value: "ALL", label: "Mọi Epic" },
+              ...epics.map((ep) => ({
+                value: ep.id,
+                label: ep.title,
+                badge: ep.code,
+              })),
+            ]}
+          />
         )}
 
         {availableLabels.length > 0 && (
-          <select
-            aria-label="Lọc theo Nhãn"
+          <CustomSelect
+            ariaLabel="Lọc theo Nhãn"
             value={labelFilter}
-            onChange={(e) => onLabelFilterChange(e.target.value)}
-            className={cn(CONTROL_CLASS, "max-w-[140px]")}
-          >
-            <option value="ALL">Mọi nhãn</option>
-            {availableLabels.map((lb) => (
-              <option key={lb} value={lb}>
-                #{lb}
-              </option>
-            ))}
-          </select>
+            onChange={onLabelFilterChange}
+            searchable={availableLabels.length > 5}
+            searchPlaceholder="Tìm nhãn…"
+            size="xs"
+            className="h-8 max-w-[150px] bg-white dark:bg-[#111114]"
+            options={[
+              { value: "ALL", label: "Mọi nhãn" },
+              ...availableLabels.map((lb) => ({
+                value: lb,
+                label: `#${lb}`,
+              })),
+            ]}
+          />
         )}
 
         {activeTab === "kanban" && activeSprint && (
