@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
-import { FolderKanban, Moon, Plus, Search, Sparkles, Sun } from "lucide-react";
+import { BookOpen, FolderKanban, Moon, Plus, Search, Sparkles, Sun } from "lucide-react";
 import { ProjectItem, TaskItem } from "@/types/app";
 import { useI18n } from "@/components/providers/i18n-provider";
 
@@ -32,7 +33,8 @@ export function CommandPalette({
   onOpenAiModal,
   onToggleTheme,
 }: CommandPaletteProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const router = useRouter();
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -120,6 +122,17 @@ export function CommandPalette({
                 <Sun className="w-4 h-4 hidden dark:block text-amber-400" aria-hidden="true" />
                 <Moon className="w-4 h-4 block dark:hidden text-indigo-500" aria-hidden="true" />
                 {t.common.lightMode} / {t.common.darkMode}
+              </Command.Item>
+              <Command.Item
+                value="guide help documentation huong dan su dung"
+                onSelect={() => {
+                  onOpenChange(false);
+                  router.push("/guide");
+                }}
+                className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm text-slate-700 dark:text-zinc-200 aria-selected:bg-indigo-50 dark:aria-selected:bg-indigo-500/20 aria-selected:text-indigo-700 dark:aria-selected:text-indigo-300 cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4 text-indigo-500 dark:text-indigo-400" aria-hidden="true" />
+                {locale === "vi" ? "Hướng dẫn sử dụng (/guide)" : "User Guide (/guide)"}
               </Command.Item>
             </Command.Group>
 

@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { signOut } from "next-auth/react";
 import {
   Bookmark,
   FolderKanban,
   Globe2,
+  HelpCircle,
   LogOut,
   Moon,
   PanelLeftClose,
@@ -439,6 +441,14 @@ export function WorkspaceSidebar({
               </div>
             </button>
             <div className="flex items-center gap-0.5 shrink-0">
+              <Link
+                href="/guide"
+                aria-label={locale === "vi" ? "Hướng dẫn sử dụng" : "User Guide"}
+                title={locale === "vi" ? "Hướng dẫn sử dụng (/guide)" : "User Guide (/guide)"}
+                className="p-1.5 rounded-md text-slate-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+              >
+                <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
               <button
                 type="button"
                 aria-label={`${t.common.lightMode} / ${t.common.darkMode}`}
