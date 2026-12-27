@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
-import { IssueType, TaskPriority, TaskStatus } from "@prisma/client";
+import { TaskPriority } from "@prisma/client";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
+import { getUserWorkspaceRole, hasPermission } from "@/lib/permissions";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 const importTaskRowSchema = z.object({
   title: z.string().trim().min(2).max(200),
   description: z.string().max(4000).optional(),
-  type: z.nativeEnum(IssueType).default(IssueType.TASK),
-  status: z.nativeEnum(TaskStatus).default(TaskStatus.TODO),
+  type: z.string().trim().min(1).max(32).default("TASK"),
+  status: z.string().trim().min(1).max(32).default("TODO"),
   priority: z.nativeEnum(TaskPriority).default(TaskPriority.MEDIUM),
   storyPoints: z.number().int().min(0).max(100).nullable().optional(),
   dueDate: z.string().datetime().nullable().optional(),
@@ -64,9 +64,9 @@ export async function POST(request: Request) {
     }
 
     const role = await getUserWorkspaceRole(actorId, project.workspaceId);
-    if (!canEditTasks(role)) {
+    if (!hasPermission(role, "task:import_csv")) {
       return NextResponse.json(
-        { error: "Bạn không có quyền nhập công việc vào dự án này" },
+        { error: "Chỉ Quản lý dự án (MANAGER) trở lên mới có quyền nhập CSV" },
         { status: 403 }
       );
     }

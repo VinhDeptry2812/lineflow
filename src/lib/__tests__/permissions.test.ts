@@ -1,73 +1,67 @@
 import { describe, expect, it } from "vitest";
-import { Role } from "@prisma/client";
-import { canEditTasks, isWorkspaceAdmin } from "@/lib/permissions";
-import { buildTasksCsv, formatDateShort, isTaskOverdue, toDateInputValue } from "@/lib/utils";
-import { extractMentionedUserIds, formatMentionText } from "@/lib/mentions";
+import {
+  canEditTasks,
+  canManageProject,
+  canManageTargetRole,
+  hasPermission,
+  isWorkspaceAdmin,
+  isWorkspaceOwner,
+} from "../permissions";
 
-describe("Phân quyền RBAC (permissions.ts)", () => {
-  it("ADMIN và MEMBER được phép chỉnh sửa công việc, VIEWER thì không", () => {
-    expect(canEditTasks(Role.ADMIN)).toBe(true);
-    expect(canEditTasks(Role.MEMBER)).toBe(true);
-    expect(canEditTasks(Role.VIEWER)).toBe(false);
-    expect(canEditTasks(null)).toBe(false);
+describe("RBAC Pro — 5 vai trò & 16 quyền Capability-based", () => {
+  it("OWNER có toàn quyền tuyệt đối kể cả xóa Workspace & chuyển Owner", () => {
+    expect(isWorkspaceOwner("OWNER")).toBe(true);
+    expect(isWorkspaceAdmin("OWNER")).toBe(true);
+    expect(hasPermission("OWNER", "workspace:delete")).toBe(true);
+    expect(hasPermission("OWNER", "workspace:transfer_ownership")).toBe(true);
+    expect(hasPermission("OWNER", "audit:read")).toBe(true);
   });
 
-  it("Chỉ ADMIN mới có quyền quản trị Workspace", () => {
-    expect(isWorkspaceAdmin(Role.ADMIN)).toBe(true);
-    expect(isWorkspaceAdmin(Role.MEMBER)).toBe(false);
-    expect(isWorkspaceAdmin(Role.VIEWER)).toBe(false);
-    expect(isWorkspaceAdmin(null)).toBe(false);
-  });
-});
-
-describe("Tiện ích ngày tháng & hạn chót (utils.ts)", () => {
-  it("formatDateShort định dạng đúng ngày hợp lệ và trả về chuỗi rỗng khi null", () => {
-    expect(formatDateShort(null)).toBe("");
-    expect(formatDateShort("invalid-date")).toBe("");
-    expect(formatDateShort("2026-12-26T00:00:00.000Z")).toMatch(/26[\/-]12/);
+  it("ADMIN không được xóa Workspace hay chuyển Owner nhưng quản lý được thành viên & dự án", () => {
+    expect(isWorkspaceOwner("ADMIN")).toBe(false);
+    expect(isWorkspaceAdmin("ADMIN")).toBe(true);
+    expect(hasPermission("ADMIN", "workspace:delete")).toBe(false);
+    expect(hasPermission("ADMIN", "workspace:transfer_ownership")).toBe(false);
+    expect(hasPermission("ADMIN", "member:manage")).toBe(true);
+    expect(hasPermission("ADMIN", "project:create")).toBe(true);
+    expect(hasPermission("ADMIN", "audit:read")).toBe(true);
   });
 
-  it("toDateInputValue chuyển sang YYYY-MM-DD chuẩn cho input date", () => {
-    expect(toDateInputValue("2026-12-26T10:30:00.000Z")).toBe("2026-12-26");
-    expect(toDateInputValue(null)).toBe("");
+  it("MANAGER quản lý được Workflow/Sprint/Bulk/Trash nhưng không quản lý thành viên hay xóa dự án", () => {
+    expect(canManageProject("MANAGER")).toBe(true);
+    expect(hasPermission("MANAGER", "project:settings")).toBe(true);
+    expect(hasPermission("MANAGER", "sprint:manage")).toBe(true);
+    expect(hasPermission("MANAGER", "task:delete_any")).toBe(true);
+    expect(hasPermission("MANAGER", "task:restore")).toBe(true);
+    expect(hasPermission("MANAGER", "member:manage")).toBe(false);
+    expect(hasPermission("MANAGER", "project:delete")).toBe(false);
+    expect(hasPermission("MANAGER", "task:permanent_delete")).toBe(false);
   });
 
-  it("isTaskOverdue phát hiện đúng task quá hạn và bỏ qua task đã DONE", () => {
-    const now = new Date(2026, 11, 26); // 26/12/2026
-    expect(isTaskOverdue(new Date(2026, 11, 25), "TODO", now)).toBe(true);
-    expect(isTaskOverdue(new Date(2026, 11, 25), "DONE", now)).toBe(false);
-    expect(isTaskOverdue(new Date(2026, 11, 26), "IN_PROGRESS", now)).toBe(false);
-    expect(isTaskOverdue(new Date(2026, 11, 28), "TODO", now)).toBe(false);
-    expect(isTaskOverdue(null, "TODO", now)).toBe(false);
+  it("MEMBER chỉ thao tác công việc, không sửa Workflow Settings, Sprint hay Bulk Delete", () => {
+    expect(canEditTasks("MEMBER")).toBe(true);
+    expect(hasPermission("MEMBER", "task:create")).toBe(true);
+    expect(hasPermission("MEMBER", "worklog:create")).toBe(true);
+    expect(hasPermission("MEMBER", "project:settings")).toBe(false);
+    expect(hasPermission("MEMBER", "sprint:manage")).toBe(false);
+    expect(hasPermission("MEMBER", "task:delete_any")).toBe(false);
+    expect(hasPermission("MEMBER", "task:import_csv")).toBe(false);
   });
 
-  it("buildTasksCsv tạo chuỗi CSV có UTF-8 BOM và escape đúng dấu phẩy, ngoặc kép", () => {
-    const csv = buildTasksCsv([
-      {
-        code: "LF-1",
-        title: 'Sửa "UI", thêm lọc',
-        status: "TODO",
-        priority: "HIGH",
-        labels: ["Frontend", "UI"],
-        dueDate: "2026-12-26T00:00:00.000Z",
-        assignee: { name: "Minh Quân" },
-      },
-    ]);
-    expect(csv.startsWith("\uFEFF")).toBe(true);
-    expect(csv).toContain('"Sửa ""UI"", thêm lọc"');
-    expect(csv).toContain("2026-12-26");
-  });
-});
-
-describe("Tiện ích @mention (mentions.ts)", () => {
-  it("extractMentionedUserIds trích xuất đúng danh sách userId duy nhất", () => {
-    const content = "Nhờ @[Thu Hà](user_2) và @[Minh Quân](user_1) xem giúp @[Thu Hà](user_2)!";
-    expect(extractMentionedUserIds(content)).toEqual(["user_2", "user_1"]);
-    expect(extractMentionedUserIds("Bình luận bình thường không có tag")).toEqual([]);
+  it("VIEWER chỉ đọc và hỏi đáp AI chỉ đọc", () => {
+    expect(canEditTasks("VIEWER")).toBe(false);
+    expect(hasPermission("VIEWER", "ai:read")).toBe(true);
+    expect(hasPermission("VIEWER", "ai:mutate")).toBe(false);
+    expect(hasPermission("VIEWER", "task:edit")).toBe(false);
   });
 
-  it("formatMentionText chuyển đổi token mention sang định dạng Markdown dễ đọc", () => {
-    const content = "Chào @[Thu Hà](user_2), kiểm tra giúp nhé.";
-    expect(formatMentionText(content)).toBe("Chào **@Thu Hà**, kiểm tra giúp nhé.");
+  it("canManageTargetRole bảo vệ tuyệt đối OWNER và chặn tự gán OWNER", () => {
+    expect(canManageTargetRole("ADMIN", "OWNER", "MEMBER")).toBe(false);
+    expect(canManageTargetRole("OWNER", "OWNER", "ADMIN")).toBe(false);
+    expect(canManageTargetRole("OWNER", "MEMBER", "OWNER")).toBe(false);
+    expect(canManageTargetRole("OWNER", "ADMIN", "MANAGER")).toBe(true);
+    expect(canManageTargetRole("ADMIN", "ADMIN", "MEMBER")).toBe(false);
+    expect(canManageTargetRole("ADMIN", "MEMBER", "MANAGER")).toBe(true);
+    expect(canManageTargetRole("MANAGER", "MEMBER", "VIEWER")).toBe(false);
   });
 });

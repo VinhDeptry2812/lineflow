@@ -8,6 +8,7 @@ import { ArrowRight, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
 import { evaluatePasswordStrength } from "@/lib/password-strength";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 const STRENGTH_BAR_COLORS: Record<number, string> = {
   1: "bg-rose-500",
@@ -26,6 +27,7 @@ const STRENGTH_TEXT_COLORS: Record<number, string> = {
 
 function RegisterFormContent() {
   const router = useRouter();
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const inviteToken = searchParams.get("invite");
 
@@ -80,20 +82,20 @@ function RegisterFormContent() {
 
   return (
     <AuthShell
-      title="Tạo tài khoản mới"
+      title={t.auth.registerTitle}
       subtitle={
         inviteToken
-          ? "Hoàn tất đăng ký để tự động tham gia Workspace qua liên kết mời."
-          : "Hệ thống sẽ tự động khởi tạo Workspace riêng cho bạn sau vài giây."
+          ? t.auth.registerInviteSubtitle
+          : t.auth.registerSubtitle
       }
       footer={
         <>
-          Đã có tài khoản?{" "}
+          {t.auth.haveAccount}{" "}
           <Link
             href="/login"
             className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline"
           >
-            Quay lại đăng nhập
+            {t.auth.backToLogin}
           </Link>
         </>
       }
@@ -106,7 +108,7 @@ function RegisterFormContent() {
             htmlFor="register-name"
             className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5"
           >
-            Họ và tên
+            {t.auth.fullName}
           </label>
           <div className="relative">
             <User
@@ -232,7 +234,7 @@ function RegisterFormContent() {
           disabled={loading}
           className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shadow-indigo-600/25 disabled:opacity-50 text-sm font-semibold flex items-center justify-center gap-2 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
         >
-          {loading ? "Đang tạo tài khoản…" : "Đăng ký & Bắt đầu"}
+          {loading ? t.auth.signingUp : t.auth.signUpBtn}
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
         </button>
         </form>

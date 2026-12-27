@@ -2,9 +2,14 @@ import { NextResponse } from "next/server";
 import { Role } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getUserWorkspaceRole, isWorkspaceAdmin } from "@/lib/permissions";
+import {
+  canManageTargetRole,
+  getUserWorkspaceRole,
+  hasPermission,
+} from "@/lib/permissions";
+import { recordWorkspaceAudit } from "@/lib/audit";
 
-// Mời thành viên mới vào Workspace theo email (chỉ ADMIN)
+// Mời thành viên mới vào Workspace theo email (OWNER / ADMIN)
 export async function POST(request: Request) {
   try {
     const session = await auth();
@@ -26,16 +31,23 @@ export async function POST(request: Request) {
     }
 
     const currentRole = await getUserWorkspaceRole(session.user.id, workspaceId);
-    if (!isWorkspaceAdmin(currentRole)) {
+    if (!hasPermission(currentRole, "member:manage")) {
       return NextResponse.json(
-        { error: "Chỉ quản trị viên (ADMIN) mới có quyền mời thành viên" },
+        { error: "Chỉ Chủ sở hữu hoặc Quản trị viên mới có quyền mời thành viên" },
         { status: 403 }
+      );
+    }
+
+    if (role === Role.OWNER) {
+      return NextResponse.json(
+        { error: "Không thể mời trực tiếp vai trò OWNER. Hãy dùng chức năng Chuyển quyền sở hữu." },
+        { status: 400 }
       );
     }
 
     const targetUser = await prisma.user.findUnique({
       where: { email: email.trim().toLowerCase() },
-      select: { id: true, name: true, email: true, avatarUrl: true },
+      select: { id: true, name: true, email: true, avatarUrl: true, jobTitle: true, department: true },
     });
 
     if (!targetUser) {
@@ -61,8 +73,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const assignedRole =
-      role && Object.values(Role).includes(role) ? role : Role.MEMBER;
+    const assignedRole: Role = role ?? Role.MEMBER;
 
     const member = await prisma.workspaceMember.create({
       data: {
@@ -72,9 +83,17 @@ export async function POST(request: Request) {
       },
       include: {
         user: {
-          select: { id: true, name: true, email: true, avatarUrl: true },
+          select: { id: true, name: true, email: true, avatarUrl: true, jobTitle: true, department: true },
         },
       },
+    });
+
+    await recordWorkspaceAudit({
+      workspaceId,
+      actorId: session.user.id,
+      action: "MEMBER_INVITED",
+      detail: `Đã thêm ${targetUser.name} (${targetUser.email}) với vai trò ${assignedRole}`,
+      metadata: { targetUserId: targetUser.id, role: assignedRole },
     });
 
     return NextResponse.json({ member }, { status: 201 });
@@ -84,7 +103,7 @@ export async function POST(request: Request) {
   }
 }
 
-// Cập nhật vai trò thành viên trong Workspace (chỉ ADMIN)
+// Cập nhật vai trò thành viên trong Workspace (OWNER / ADMIN, bảo vệ OWNER)
 export async function PATCH(request: Request) {
   try {
     const session = await auth();
@@ -103,32 +122,20 @@ export async function PATCH(request: Request) {
     }
 
     const currentRole = await getUserWorkspaceRole(session.user.id, workspaceId);
-    if (!isWorkspaceAdmin(currentRole)) {
-      return NextResponse.json(
-        { error: "Chỉ quản trị viên (ADMIN) mới có quyền đổi vai trò" },
-        { status: 403 }
-      );
-    }
-
     const target = await prisma.workspaceMember.findUnique({
       where: { id: memberId },
+      include: { user: { select: { name: true, email: true } } },
     });
 
     if (!target || target.workspaceId !== workspaceId) {
       return NextResponse.json({ error: "Không tìm thấy thành viên" }, { status: 404 });
     }
 
-    // Ngăn hạ quyền nếu đây là ADMIN duy nhất của Workspace
-    if (target.role === Role.ADMIN && role !== Role.ADMIN) {
-      const adminCount = await prisma.workspaceMember.count({
-        where: { workspaceId, role: Role.ADMIN },
-      });
-      if (adminCount <= 1) {
-        return NextResponse.json(
-          { error: "Workspace phải có ít nhất một quản trị viên (ADMIN)" },
-          { status: 400 }
-        );
-      }
+    if (!canManageTargetRole(currentRole, target.role, role)) {
+      return NextResponse.json(
+        { error: "Bạn không có quyền thay đổi vai trò của thành viên này (hoặc không thể hạ/gán OWNER)" },
+        { status: 403 }
+      );
     }
 
     const updated = await prisma.workspaceMember.update({
@@ -136,9 +143,17 @@ export async function PATCH(request: Request) {
       data: { role },
       include: {
         user: {
-          select: { id: true, name: true, email: true, avatarUrl: true },
+          select: { id: true, name: true, email: true, avatarUrl: true, jobTitle: true, department: true },
         },
       },
+    });
+
+    await recordWorkspaceAudit({
+      workspaceId,
+      actorId: session.user.id,
+      action: "ROLE_CHANGED",
+      detail: `Đổi vai trò của ${target.user.name} từ ${target.role} sang ${role}`,
+      metadata: { targetUserId: target.userId, fromRole: target.role, toRole: role },
     });
 
     return NextResponse.json({ member: updated });
@@ -148,7 +163,7 @@ export async function PATCH(request: Request) {
   }
 }
 
-// Xóa thành viên khỏi Workspace (ADMIN) hoặc tự rời Workspace (?leave=1)
+// Xóa thành viên khỏi Workspace hoặc tự rời Workspace (?leave=1)
 export async function DELETE(request: Request) {
   try {
     const session = await auth();
@@ -183,19 +198,14 @@ export async function DELETE(request: Request) {
         );
       }
 
-      if (selfMembership.role === Role.ADMIN) {
-        const adminCount = await prisma.workspaceMember.count({
-          where: { workspaceId, role: Role.ADMIN },
-        });
-        if (adminCount <= 1) {
-          return NextResponse.json(
-            {
-              error:
-                "Bạn là quản trị viên (ADMIN) duy nhất. Hãy phân quyền ADMIN cho người khác trước khi rời hoặc xóa Workspace.",
-            },
-            { status: 400 }
-          );
-        }
+      if (selfMembership.role === Role.OWNER) {
+        return NextResponse.json(
+          {
+            error:
+              "Bạn đang là Chủ sở hữu (OWNER). Hãy chuyển quyền sở hữu cho thành viên khác trước khi rời Workspace.",
+          },
+          { status: 400 }
+        );
       }
 
       await prisma.workspaceMember.delete({ where: { id: selfMembership.id } });
@@ -207,34 +217,32 @@ export async function DELETE(request: Request) {
     }
 
     const currentRole = await getUserWorkspaceRole(session.user.id, workspaceId);
-    if (!isWorkspaceAdmin(currentRole)) {
-      return NextResponse.json(
-        { error: "Chỉ quản trị viên (ADMIN) mới có quyền xóa thành viên" },
-        { status: 403 }
-      );
-    }
-
     const target = await prisma.workspaceMember.findUnique({
       where: { id: memberId },
+      include: { user: { select: { name: true, email: true } } },
     });
 
     if (!target || target.workspaceId !== workspaceId) {
       return NextResponse.json({ error: "Không tìm thấy thành viên" }, { status: 404 });
     }
 
-    if (target.role === Role.ADMIN) {
-      const adminCount = await prisma.workspaceMember.count({
-        where: { workspaceId, role: Role.ADMIN },
-      });
-      if (adminCount <= 1) {
-        return NextResponse.json(
-          { error: "Không thể xóa quản trị viên duy nhất của Workspace" },
-          { status: 400 }
-        );
-      }
+    if (!canManageTargetRole(currentRole, target.role)) {
+      return NextResponse.json(
+        { error: "Bạn không có quyền xóa thành viên này khỏi Workspace" },
+        { status: 403 }
+      );
     }
 
     await prisma.workspaceMember.delete({ where: { id: memberId } });
+
+    await recordWorkspaceAudit({
+      workspaceId,
+      actorId: session.user.id,
+      action: "MEMBER_REMOVED",
+      detail: `Đã xóa ${target.user.name} (${target.user.email}) khỏi Workspace`,
+      metadata: { targetUserId: target.userId, previousRole: target.role },
+    });
+
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Lỗi xóa thành viên:", error);

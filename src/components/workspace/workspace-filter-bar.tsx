@@ -14,15 +14,20 @@ import {
   Search,
 } from "lucide-react";
 import {
-  ISSUE_TYPE_META,
-  IssueTypeValue,
-  STATUS_COLUMNS,
   SprintItem,
   TaskItem,
   WorkspaceMemberItem,
 } from "@/types/app";
 import { cn } from "@/lib/utils";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { useI18n } from "@/components/providers/i18n-provider";
+import {
+  DEFAULT_PROJECT_ISSUE_TYPES,
+  DEFAULT_PROJECT_STATUSES,
+  ProjectIssueTypeConfig,
+  ProjectStatusConfig,
+  SCHEMA_COLOR_META,
+} from "@/lib/project-schema";
 
 export type ActiveTab =
   | "kanban"
@@ -59,6 +64,8 @@ interface WorkspaceFilterBarProps {
   members: WorkspaceMemberItem[];
   epics: TaskItem[];
   availableLabels: string[];
+  statuses?: ProjectStatusConfig[];
+  issueTypes?: ProjectIssueTypeConfig[];
   onSaveView?: (name: string, isShared: boolean) => Promise<boolean>;
 }
 
@@ -99,8 +106,11 @@ export function WorkspaceFilterBar({
   members,
   epics,
   availableLabels,
+  statuses = DEFAULT_PROJECT_STATUSES,
+  issueTypes = DEFAULT_PROJECT_ISSUE_TYPES,
   onSaveView,
 }: WorkspaceFilterBarProps) {
+  const { t } = useI18n();
   const [saveOpen, setSaveOpen] = useState(false);
   const [viewName, setViewName] = useState("");
   const [isShared, setIsShared] = useState(false);
@@ -140,7 +150,7 @@ export function WorkspaceFilterBar({
         aria-label="Chế độ xem dự án"
         className="inline-flex flex-wrap items-center gap-0.5 rounded-xl bg-slate-200/70 dark:bg-white/[0.05] p-1 border border-slate-200/80 dark:border-white/[0.06]"
       >
-        {TAB_ITEMS.map(({ id, label, icon: Icon }) => {
+        {TAB_ITEMS.map(({ id, icon: Icon }) => {
           const isActive = activeTab === id;
           return (
             <button
@@ -157,7 +167,7 @@ export function WorkspaceFilterBar({
               )}
             >
               <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{label}</span>
+              <span>{t.nav.tabs[id]}</span>
             </button>
           );
         })}
@@ -188,11 +198,11 @@ export function WorkspaceFilterBar({
           size="xs"
           className="h-8 bg-white dark:bg-[#111114]"
           options={[
-            { value: "ALL", label: "Mọi trạng thái" },
-            ...STATUS_COLUMNS.map((c) => ({
+            { value: "ALL", label: t.common.all },
+            ...statuses.map((c) => ({
               value: c.id,
               label: c.label,
-              dotClass: c.dotColor,
+              dotClass: SCHEMA_COLOR_META[c.color]?.dot ?? "bg-slate-400",
             })),
           ]}
         />
@@ -242,11 +252,11 @@ export function WorkspaceFilterBar({
           size="xs"
           className="h-8 bg-white dark:bg-[#111114]"
           options={[
-            { value: "ALL", label: "Mọi loại Issue" },
-            ...(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => ({
-              value: k,
-              label: ISSUE_TYPE_META[k].label,
-              badge: ISSUE_TYPE_META[k].shortLabel,
+            { value: "ALL", label: t.common.all },
+            ...issueTypes.map((it) => ({
+              value: it.id,
+              label: it.label,
+              badge: it.shortLabel,
             })),
           ]}
         />

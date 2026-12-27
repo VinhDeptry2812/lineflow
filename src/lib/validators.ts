@@ -1,8 +1,16 @@
 import { z } from "zod";
 
-// Các giá trị enum hợp lệ đồng bộ với Prisma Schema
-export const issueTypeSchema = z.enum(["EPIC", "STORY", "TASK", "BUG"]);
-export const taskStatusSchema = z.enum(["BACKLOG", "TODO", "IN_PROGRESS", "DONE"]);
+// Cho phép mã loại công việc và trạng thái động (chữ in hoa/số/gạch dưới) để hỗ trợ Custom Status & Custom Issue Type
+export const issueTypeSchema = z
+  .string()
+  .trim()
+  .min(1, "Loại công việc không được để trống")
+  .max(32, "Mã loại công việc tối đa 32 ký tự");
+export const taskStatusSchema = z
+  .string()
+  .trim()
+  .min(1, "Trạng thái không được để trống")
+  .max(32, "Mã trạng thái tối đa 32 ký tự");
 export const taskPrioritySchema = z.enum(["URGENT", "HIGH", "MEDIUM", "LOW"]);
 export const sprintStatusSchema = z.enum(["PLANNING", "ACTIVE", "COMPLETED"]);
 export const taskLinkTypeSchema = z.enum([

@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
-import { IssueType, NotificationType, Prisma, TaskPriority, TaskStatus } from "@prisma/client";
+import { NotificationType, Prisma, TaskPriority } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
+import {
+  isCompletedStatus,
+  isStartedStatus,
+  parseProjectStatuses,
+} from "@/lib/project-schema";
 import {
   createTasksPayloadSchema,
   formatZodError,
@@ -120,7 +125,7 @@ export async function POST(request: Request) {
 
     const project = await prisma.project.findUnique({
       where: { id: projectId },
-      select: { id: true, key: true, workspaceId: true, taskSequence: true },
+      select: { id: true, key: true, workspaceId: true, taskSequence: true, customStatuses: true },
     });
 
     if (!project) {
@@ -156,20 +161,23 @@ export async function POST(request: Request) {
         data: { taskSequence: baseSequence + items.length },
       });
 
+      const projectStatuses = parseProjectStatuses(project.customStatuses);
       const currentCount = existingTasks.length;
       const results: Prisma.TaskGetPayload<{ include: typeof TASK_LIST_INCLUDE }>[] = [];
 
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
         const code = `${project.key}-${baseSequence + i + 1}`;
-        const status = item.status ?? TaskStatus.TODO;
+        const status = item.status ?? "TODO";
+        const isDone = isCompletedStatus(status, projectStatuses);
+        const isStarted = isStartedStatus(status, projectStatuses);
 
         const created = await tx.task.create({
           data: {
             code,
             title: item.title,
             description: item.description?.trim() || null,
-            type: item.type ?? IssueType.TASK,
+            type: item.type ?? "TASK",
             status,
             priority: item.priority ?? TaskPriority.MEDIUM,
             storyPoints: item.storyPoints ?? null,
@@ -178,8 +186,8 @@ export async function POST(request: Request) {
             labels: item.labels ?? [],
             startDate: item.startDate ? new Date(item.startDate) : null,
             dueDate: item.dueDate ? new Date(item.dueDate) : null,
-            startedAt: status === TaskStatus.IN_PROGRESS || status === TaskStatus.DONE ? new Date() : null,
-            completedAt: status === TaskStatus.DONE ? new Date() : null,
+            startedAt: isStarted || isDone ? new Date() : null,
+            completedAt: isDone ? new Date() : null,
             projectId: project.id,
             sprintId: item.sprintId || null,
             epicId: item.epicId || null,

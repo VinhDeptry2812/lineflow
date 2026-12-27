@@ -12,6 +12,7 @@ import {
   isAiQuotaOrKeyError,
 } from "@/lib/ai";
 import { buildServerTimingHeader, getOrCreateRequestId, logEvent } from "@/lib/logger";
+import { getAiLanguageInstruction, resolveRequestLocale } from "@/lib/i18n/server-locale";
 
 const requestSchema = z.object({
   taskId: z.string().min(1),
@@ -77,7 +78,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const parsed = requestSchema.safeParse(await request.json());
+    const rawJson = await request.json();
+    const locale = resolveRequestLocale(request, rawJson?.locale);
+    const parsed = requestSchema.safeParse(rawJson);
     if (!parsed.success) {
       return NextResponse.json({ error: "Dữ liệu yêu cầu không hợp lệ" }, { status: 400 });
     }
@@ -231,10 +234,7 @@ export async function POST(request: Request) {
         const { output } = await generateText({
           model: getGeminiModel(),
           output: Output.object({ schema: improveDescriptionSchema }),
-          prompt: `Bạn là Product Manager & Tech Lead. Hãy viết lại/nâng cấp mô tả công việc sau bằng tiếng Việt theo định dạng Markdown sắc nét gồm 3 phần:
-### Bối cảnh (User Story)
-### Tiêu chí nghiệm thu (Acceptance Criteria dạng checklist - [ ])
-### Ghi chú kỹ thuật
+          prompt: `Bạn là Product Manager & Tech Lead. ${getAiLanguageInstruction(locale)} Hãy viết lại/nâng cấp mô tả công việc sau theo định dạng Markdown sắc nét gồm 3 phần (User Story, Acceptance Criteria dạng checklist - [ ], Technical Notes):
 
 Dự án: ${task.project.name}
 Loại: ${currentType}
@@ -267,7 +267,7 @@ Mô tả hiện tại: ${currentDesc || "(Chưa có)"}`,
         const { output } = await generateText({
           model: getGeminiModel(),
           output: Output.object({ schema: generateSubtasksSchema }),
-          prompt: `Hãy đề xuất 3 đến 6 bước thực hiện (subtasks) ngắn gọn, cụ thể bằng tiếng Việt cho công việc dưới đây. Không trùng với các subtask đã có.
+          prompt: `${getAiLanguageInstruction(locale)} Hãy đề xuất 3 đến 6 bước thực hiện (subtasks) ngắn gọn, cụ thể cho công việc dưới đây. Không trùng với các subtask đã có.
 
 Tiêu đề: ${currentTitle}
 Mô tả: ${currentDesc || "(Chưa có)"}
@@ -305,7 +305,7 @@ ${existingList}`,
         const { output } = await generateText({
           model: getGeminiModel(),
           output: Output.object({ schema: summarizeCommentsSchema }),
-          prompt: `Hãy tóm tắt chuỗi bình luận của công việc "${task.code} - ${currentTitle}" bằng tiếng Việt thành 3 mục ngắn gọn: quyết định chính, điểm còn mở và hành động tiếp theo.\n\nBình luận:\n${transcript}`,
+          prompt: `${getAiLanguageInstruction(locale)} Hãy tóm tắt chuỗi bình luận của công việc "${task.code} - ${currentTitle}" thành 3 mục ngắn gọn: quyết định chính, điểm còn mở và hành động tiếp theo.\n\nBình luận:\n${transcript}`,
         });
 
         const aiDur = performance.now() - aiStart;
@@ -328,7 +328,7 @@ ${existingList}`,
       const { output } = await generateText({
         model: getGeminiModel(),
         output: Output.object({ schema: estimateTriageSchema }),
-        prompt: `Bạn là Tech Lead Agile. Hãy ước lượng Story Points (thang Fibonacci: 1, 2, 3, 5, 8, 13), mức độ ưu tiên (URGENT, HIGH, MEDIUM, LOW) và 1-3 nhãn phân loại (ví dụ Frontend, Backend, AI, UI/UX, Security, QA) cho công việc sau.
+        prompt: `Bạn là Tech Lead Agile. ${getAiLanguageInstruction(locale)} Hãy ước lượng Story Points (thang Fibonacci: 1, 2, 3, 5, 8, 13), mức độ ưu tiên (URGENT, HIGH, MEDIUM, LOW) và 1-3 nhãn phân loại cho công việc sau.
 
 Dự án: ${task.project.name}
 Loại: ${currentType}

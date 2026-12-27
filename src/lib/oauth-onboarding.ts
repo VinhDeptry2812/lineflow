@@ -97,7 +97,7 @@ export async function findOrCreateOAuthUser(input: OAuthProfileInput) {
       },
       memberships: {
         create: {
-          role: Role.ADMIN,
+          role: Role.OWNER,
           workspace: {
             create: {
               name: `Workspace của ${displayName}`,

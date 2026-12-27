@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { Role } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getUserWorkspaceRole, isWorkspaceAdmin } from "@/lib/permissions";
+import { getUserWorkspaceRole, hasPermission } from "@/lib/permissions";
+import { recordWorkspaceAudit } from "@/lib/audit";
 import { getAppBaseUrl, sendWorkspaceInviteEmail } from "@/lib/email";
 
 // Lấy danh sách lời mời đang chờ của Workspace (chỉ ADMIN)
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
     }
 
     const role = await getUserWorkspaceRole(session.user.id, workspaceId);
-    if (!isWorkspaceAdmin(role)) {
+    if (!hasPermission(role, "member:manage")) {
       return NextResponse.json({ error: "Chỉ Admin mới xem được lời mời" }, { status: 403 });
     }
 
@@ -63,10 +64,17 @@ export async function POST(request: Request) {
     }
 
     const currentRole = await getUserWorkspaceRole(session.user.id, body.workspaceId);
-    if (!isWorkspaceAdmin(currentRole)) {
+    if (!hasPermission(currentRole, "member:manage")) {
       return NextResponse.json(
-        { error: "Chỉ Admin mới được tạo link mời thành viên" },
+        { error: "Chỉ Chủ sở hữu hoặc Quản trị viên mới được tạo link mời thành viên" },
         { status: 403 }
+      );
+    }
+
+    if (body.role === Role.OWNER) {
+      return NextResponse.json(
+        { error: "Không thể tạo link mời với vai trò OWNER" },
+        { status: 400 }
       );
     }
 
@@ -95,7 +103,9 @@ export async function POST(request: Request) {
     if (normalizedEmail) {
       const inviteUrl = `${getAppBaseUrl(request)}/invite/${invitation.token}`;
       const roleLabels: Record<Role, string> = {
+        OWNER: "Chủ sở hữu (Owner)",
         ADMIN: "Quản trị viên (Admin)",
+        MANAGER: "Quản lý dự án (Manager)",
         MEMBER: "Thành viên (Member)",
         VIEWER: "Chỉ xem (Viewer)",
       };
@@ -108,6 +118,16 @@ export async function POST(request: Request) {
       });
       emailSent = emailRes.sent;
     }
+
+    await recordWorkspaceAudit({
+      workspaceId: body.workspaceId,
+      actorId: session.user.id,
+      action: "INVITE_LINK_CREATED",
+      detail: normalizedEmail
+        ? `Đã tạo link mời cho ${normalizedEmail} (${invitation.role})`
+        : `Đã tạo link mời công khai với vai trò ${invitation.role}`,
+      metadata: { invitationId: invitation.id, role: invitation.role },
+    });
 
     return NextResponse.json({ invitation, emailSent }, { status: 201 });
   } catch (error) {
@@ -138,7 +158,7 @@ export async function DELETE(request: Request) {
     }
 
     const role = await getUserWorkspaceRole(session.user.id, invitation.workspaceId);
-    if (!isWorkspaceAdmin(role)) {
+    if (!hasPermission(role, "member:manage")) {
       return NextResponse.json({ error: "Không có quyền thu hồi lời mời" }, { status: 403 });
     }
 

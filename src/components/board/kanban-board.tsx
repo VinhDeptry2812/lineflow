@@ -20,17 +20,25 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { AlertTriangle, Calendar, CheckSquare, MessageSquare, Paperclip, Plus } from "lucide-react";
 import {
-  ISSUE_TYPE_META,
   PRIORITY_META,
-  STATUS_COLUMNS,
   TaskItem,
   TaskStatusType,
 } from "@/types/app";
+import {
+  DEFAULT_PROJECT_ISSUE_TYPES,
+  DEFAULT_PROJECT_STATUSES,
+  getIssueTypeMeta,
+  ProjectIssueTypeConfig,
+  ProjectStatusConfig,
+  SCHEMA_COLOR_META,
+} from "@/lib/project-schema";
 import { cn, formatDateShort, isTaskOverdue } from "@/lib/utils";
 
 interface KanbanBoardProps {
   tasks: TaskItem[];
   canEdit: boolean;
+  statuses?: ProjectStatusConfig[];
+  issueTypes?: ProjectIssueTypeConfig[];
   wipLimitInProgress?: number | null;
   onSelectTask: (task: TaskItem) => void;
   onReorderTasks: (
@@ -43,10 +51,12 @@ interface KanbanBoardProps {
 function SortableTaskCard({
   task,
   canEdit,
+  issueTypes,
   onSelect,
 }: {
   task: TaskItem;
   canEdit: boolean;
+  issueTypes: ProjectIssueTypeConfig[];
   onSelect: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -63,7 +73,7 @@ function SortableTaskCard({
 
   const completedSubtasks = task.subtasks.filter((s) => s.completed).length;
   const overdue = isTaskOverdue(task.dueDate, task.status);
-  const typeMeta = ISSUE_TYPE_META[task.type ?? "TASK"];
+  const typeMeta = getIssueTypeMeta(task.type ?? "TASK", issueTypes);
   const isBlocked =
     (task.incomingLinks ?? []).some(
       (l) => l.type === "BLOCKS" && l.sourceTask?.status !== "DONE"
@@ -223,13 +233,15 @@ function SortableTaskCard({
 function KanbanColumn({
   column,
   tasks,
+  issueTypes,
   wipLimit,
   canEdit,
   onSelectTask,
   onQuickCreate,
 }: {
-  column: (typeof STATUS_COLUMNS)[number];
+  column: { id: string; label: string; dotColor: string };
   tasks: TaskItem[];
+  issueTypes: ProjectIssueTypeConfig[];
   wipLimit?: number | null;
   canEdit: boolean;
   onSelectTask: (task: TaskItem) => void;
@@ -295,6 +307,7 @@ function KanbanColumn({
               key={task.id}
               task={task}
               canEdit={canEdit}
+              issueTypes={issueTypes}
               onSelect={() => onSelectTask(task)}
             />
           ))}
@@ -312,12 +325,25 @@ function KanbanColumn({
 export function KanbanBoard({
   tasks,
   canEdit,
+  statuses = DEFAULT_PROJECT_STATUSES,
+  issueTypes = DEFAULT_PROJECT_ISSUE_TYPES,
   wipLimitInProgress = null,
   onSelectTask,
   onReorderTasks,
   onQuickCreate,
 }: KanbanBoardProps) {
   const [activeTask, setActiveTask] = useState<TaskItem | null>(null);
+  const columns = statuses.map((s) => ({
+    id: s.id,
+    label: s.label,
+    dotColor: SCHEMA_COLOR_META[s.color]?.dot ?? "bg-slate-400",
+    wipLimit:
+      s.wipLimit !== undefined
+        ? s.wipLimit
+        : s.id === "IN_PROGRESS"
+        ? wipLimitInProgress
+        : null,
+  }));
 
   // Cấu hình cảm biến để phân biệt click mở chi tiết và kéo-thả
   const sensors = useSensors(
@@ -341,8 +367,8 @@ export function KanbanBoard({
 
     // Xác định cột đích (thả trực tiếp vào cột hoặc thả lên 1 thẻ khác trong cột đó)
     let targetStatus: TaskStatusType | undefined;
-    if (STATUS_COLUMNS.some((c) => c.id === overId)) {
-      targetStatus = overId as TaskStatusType;
+    if (columns.some((c) => c.id === overId)) {
+      targetStatus = overId;
     } else {
       const overTask = tasks.find((t) => t.id === overId);
       targetStatus = overTask?.status;
@@ -394,12 +420,13 @@ export function KanbanBoard({
       onDragEnd={handleDragEnd}
     >
       <div className="flex gap-4 overflow-x-auto pb-4">
-        {STATUS_COLUMNS.map((col) => (
+        {columns.map((col) => (
           <KanbanColumn
             key={col.id}
             column={col}
             tasks={tasks.filter((t) => t.status === col.id)}
-            wipLimit={col.id === "IN_PROGRESS" ? wipLimitInProgress : null}
+            issueTypes={issueTypes}
+            wipLimit={col.wipLimit}
             canEdit={canEdit}
             onSelectTask={onSelectTask}
             onQuickCreate={onQuickCreate}

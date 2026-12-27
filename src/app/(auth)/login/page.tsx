@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 // Danh sách tài khoản Demo nhanh để trải nghiệm các vai trò phân quyền RBAC
 const DEMO_ACCOUNTS = [
@@ -42,6 +43,7 @@ const DEMO_ACCOUNTS = [
 
 export default function LoginPage() {
   const router = useRouter();
+  const { t, locale } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -76,16 +78,16 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="Chào mừng trở lại"
-      subtitle="Đăng nhập để tiếp tục quản lý dự án và Sprint trên LineFlow AI."
+      title={t.auth.loginTitle}
+      subtitle={t.auth.loginSubtitle}
       footer={
         <>
-          Chưa có tài khoản?{" "}
+          {t.auth.noAccount}{" "}
           <Link
             href="/register"
             className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline"
           >
-            Đăng ký tài khoản mới
+            {t.auth.createAccountLink}
           </Link>
         </>
       }
@@ -133,13 +135,13 @@ export default function LoginPage() {
                 htmlFor="login-password"
                 className="block text-xs font-medium text-slate-700 dark:text-zinc-300"
               >
-                Mật khẩu
+                {t.auth.password}
               </label>
               <Link
                 href="/forgot-password"
                 className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
               >
-                Quên mật khẩu?
+                {t.auth.forgotPassword}
               </Link>
             </div>
             <div className="relative">
@@ -188,7 +190,7 @@ export default function LoginPage() {
             disabled={loading}
             className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shadow-indigo-600/25 disabled:opacity-50 text-sm font-semibold flex items-center justify-center gap-2 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
           >
-            {loading ? "Đang đăng nhập…" : "Đăng nhập"}
+            {loading ? t.auth.signingIn : t.auth.signInBtn}
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </form>
@@ -201,7 +203,7 @@ export default function LoginPage() {
                 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"
                 aria-hidden="true"
               />
-              Trải nghiệm nhanh 1-click
+              {t.auth.demoQuickLogin}
             </span>
             <span className="font-mono text-[10px] opacity-80">Demo@123</span>
           </div>
@@ -219,7 +221,13 @@ export default function LoginPage() {
                   {acc.role}
                 </span>
                 <span className="text-[10px] opacity-80 mt-0.5">
-                  {acc.desc}
+                  {locale === "en"
+                    ? acc.role === "Admin"
+                      ? "Full Access"
+                      : acc.role === "Member"
+                      ? "Create & Edit"
+                      : "Read-only"
+                    : acc.desc}
                 </span>
               </button>
             ))}

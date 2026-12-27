@@ -6,6 +6,7 @@ import { getUserWorkspaceRole } from "@/lib/permissions";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getGeminiModel, hasGeminiApiKey, isAiQuotaOrKeyError } from "@/lib/ai";
 import { buildServerTimingHeader, getOrCreateRequestId, logEvent } from "@/lib/logger";
+import { getAiLanguageInstruction, resolveRequestLocale } from "@/lib/i18n/server-locale";
 
 // Tạo phản hồi streaming dạng văn bản thuần cho chế độ Demo Fallback
 function streamPlainText(text: string, headers: Record<string, string>) {
@@ -49,7 +50,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const { projectId } = (await request.json()) as { projectId?: string };
+    const { projectId, locale: bodyLocale } = (await request.json()) as {
+      projectId?: string;
+      locale?: "en" | "vi";
+    };
+    const locale = resolveRequestLocale(request, bodyLocale);
     if (!projectId) {
       return NextResponse.json({ error: "Thiếu projectId" }, { status: 400 });
     }
@@ -168,7 +173,7 @@ export async function POST(request: Request) {
     try {
       const result = streamText({
         model: getGeminiModel(),
-        prompt: `Bạn là Trợ lý Quản lý Dự án AI chuyên nghiệp. Dựa vào dữ liệu thực tế của dự án "${project.name}", hãy viết bản tóm tắt điều hành súc tích (4-6 gạch đầu dòng Markdown bằng tiếng Việt) gồm:
+        prompt: `Bạn là Trợ lý Quản lý Dự án AI chuyên nghiệp. ${getAiLanguageInstruction(locale)} Dựa vào dữ liệu thực tế của dự án "${project.name}", hãy viết bản tóm tắt điều hành súc tích (4-6 gạch đầu dòng Markdown) gồm:
 1. Tỷ lệ hoàn thành & tình hình Sprint hiện tại (${activeSprint ? `${activeSprint.name} - trạng thái ${activeSprint.status}` : "Chưa có Sprint active"}).
 2. Cảnh báo công việc quá hạn (${overdue.length} việc) & khẩn cấp chưa xong (${urgent.length} việc).
 3. Nhận xét phân bổ tải thành viên (${workloadLines.join(", ") || "Chưa phân công"}).

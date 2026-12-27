@@ -15,6 +15,7 @@ import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getGeminiModel, hasGeminiApiKey, isAiQuotaOrKeyError, normalizeVietnameseText } from "@/lib/ai";
 import { buildServerTimingHeader, getOrCreateRequestId, logEvent } from "@/lib/logger";
+import { getAiLanguageInstruction, resolveRequestLocale } from "@/lib/i18n/server-locale";
 
 // Trích xuất nội dung văn bản từ một UIMessage của AI SDK v6
 function extractTextFromUIMessage(msg: UIMessage | undefined): string {
@@ -146,8 +147,10 @@ export async function POST(request: Request) {
       messages?: UIMessage[];
       projectId?: string;
       requireConfirmation?: boolean;
+      locale?: "en" | "vi";
     };
 
+    const locale = resolveRequestLocale(request, body.locale);
     const projectId = body.projectId;
     const uiMessages = Array.isArray(body.messages) ? body.messages : [];
     const requireConfirmation = body.requireConfirmation !== false;
@@ -667,10 +670,10 @@ Thành viên trong Workspace: ${workspaceMembers.map((m) => `${m.name} (${m.role
 Vai trò của người dùng hiện tại: ${role}. Chế độ ghi hiện tại: ${requireConfirmation ? "Hỏi xác nhận trước khi ghi" : "Tự động thực thi"}.
 
 Nguyên tắc:
-- Luôn trả lời bằng tiếng Việt ngắn gọn, rõ ràng, có cấu trúc (dùng gạch đầu dòng, in đậm mã task như \`LF-12\`).
+- ${getAiLanguageInstruction(locale)}
 - Luôn gọi tool để đọc dữ liệu thật trước khi trả lời các câu hỏi về tiến độ, task quá hạn hay tải công việc.
 - Bạn KHÔNG có quyền xóa công việc; nếu người dùng yêu cầu xóa, giải thích rằng vì an toàn dữ liệu bạn chỉ hỗ trợ tạo/cập nhật.
-- Nếu tool ghi trả về \`requiresConfirmation: true\`, hãy thông báo ngắn gọn rằng bạn đã chuẩn bị thẻ đề xuất bên dưới để người dùng bấm "Xác nhận thực thi".`,
+- Nếu tool ghi trả về \`requiresConfirmation: true\`, hãy thông báo ngắn gọn rằng bạn đã chuẩn bị thẻ đề xuất bên dưới để người dùng bấm xác nhận.`,
       messages: modelMessages,
       tools: copilotTools,
       stopWhen: stepCountIs(5),

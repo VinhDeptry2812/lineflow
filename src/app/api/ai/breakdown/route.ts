@@ -7,6 +7,7 @@ import { getUserWorkspaceRole } from "@/lib/permissions";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getGeminiModel, hasGeminiApiKey, isAiQuotaOrKeyError } from "@/lib/ai";
 import { buildServerTimingHeader, getOrCreateRequestId, logEvent } from "@/lib/logger";
+import { getAiLanguageInstruction, resolveRequestLocale } from "@/lib/i18n/server-locale";
 
 // Schema dữ liệu có cấu trúc chuẩn AI SDK v6 (kèm Story Points Fibonacci)
 const breakdownResponseSchema = z.object({
@@ -101,11 +102,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const { prompt, projectName, projectId } = (await request.json()) as {
+    const { prompt, projectName, projectId, locale: bodyLocale } = (await request.json()) as {
       prompt?: string;
       projectName?: string;
       projectId?: string;
+      locale?: "en" | "vi";
     };
+    const locale = resolveRequestLocale(request, bodyLocale);
 
     if (!prompt || prompt.trim().length < 5) {
       return NextResponse.json(
@@ -180,7 +183,7 @@ export async function POST(request: Request) {
         output: Output.object({ schema: breakdownResponseSchema }),
         prompt: `Bạn là một Technical Project Manager chuyên nghiệp.
 Hãy chia nhỏ yêu cầu/tính năng sau đây thành 3 đến 5 công việc (tasks) cụ thể cho dự án "${projectName ?? "SaaS"}", kèm Story Points theo thang Fibonacci (1, 2, 3, 5, 8, 13).
-Trả lời hoàn toàn bằng tiếng Việt, thực tế và có thể thực hiện ngay.${existingContext}
+${getAiLanguageInstruction(locale)}${existingContext}
 Yêu cầu của người dùng:
 ${prompt}`,
       });

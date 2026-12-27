@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
+import { getUserWorkspaceRole, hasPermission } from "@/lib/permissions";
 import { createSprintSchema, formatZodError } from "@/lib/validators";
 
 // Lấy danh sách Sprint của một dự án
@@ -66,9 +66,9 @@ export async function POST(request: Request) {
     }
 
     const role = await getUserWorkspaceRole(session.user.id, project.workspaceId);
-    if (!canEditTasks(role)) {
+    if (!hasPermission(role, "sprint:manage")) {
       return NextResponse.json(
-        { error: "Vai trò Viewer không thể tạo Sprint" },
+        { error: "Chỉ Quản lý dự án (MANAGER) trở lên mới được tạo Sprint" },
         { status: 403 }
       );
     }

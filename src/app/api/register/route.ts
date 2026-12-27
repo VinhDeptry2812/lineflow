@@ -110,7 +110,7 @@ export async function POST(request: Request) {
           avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}`,
           memberships: {
             create: {
-              role: Role.ADMIN,
+              role: Role.OWNER,
               workspace: {
                 create: {
                   name: `Workspace của ${name}`,

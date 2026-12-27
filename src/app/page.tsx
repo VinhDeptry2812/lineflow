@@ -34,7 +34,14 @@ async function WorkspaceLoader({
             members: {
               include: {
                 user: {
-                  select: { id: true, name: true, email: true, avatarUrl: true },
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    avatarUrl: true,
+                    jobTitle: true,
+                    department: true,
+                  },
                 },
               },
             },
@@ -56,6 +63,8 @@ async function WorkspaceLoader({
       key: p.key,
       description: p.description,
       workflowConfig: (p.workflowConfig as Record<string, unknown> | null) ?? null,
+      customStatuses: (p.customStatuses as unknown[] | null) ?? null,
+      customIssueTypes: (p.customIssueTypes as unknown[] | null) ?? null,
       workspaceId: p.workspaceId,
     })),
     members: m.workspace.members.map((mem) => ({

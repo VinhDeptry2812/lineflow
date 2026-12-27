@@ -4,31 +4,73 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sanitizeAvatarUrl } from "@/lib/security";
 
-// Lấy thông tin hồ sơ chi tiết kèm trạng thái mật khẩu và các tài khoản Social đã liên kết
-export async function GET() {
-  try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
-    }
+export interface UserPreferences {
+  locale: "en" | "vi";
+  theme: "light" | "dark";
+  notifyOnAssigned: boolean;
+  notifyOnMention: boolean;
+  notifyOnStatusChanged: boolean;
+}
 
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        avatarUrl: true,
-        passwordHash: true,
-        accounts: {
-          select: {
-            provider: true,
-            createdAt: true,
+function parsePreferences(raw: unknown): UserPreferences {
+  const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return {
+    locale: obj.locale === "vi" ? "vi" : "en",
+    theme: obj.theme === "light" ? "light" : "dark",
+    notifyOnAssigned: typeof obj.notifyOnAssigned === "boolean" ? obj.notifyOnAssigned : true,
+    notifyOnMention: typeof obj.notifyOnMention === "boolean" ? obj.notifyOnMention : true,
+    notifyOnStatusChanged:
+      typeof obj.notifyOnStatusChanged === "boolean" ? obj.notifyOnStatusChanged : true,
+  };
+}
+
+// Lấy thông tin Work Profile chi tiết kèm thống kê cá nhân, tùy chọn & tài khoản Social liên kết
+export async function GET() {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  }
+
+  try {
+    const userId = session.user.id;
+    const [user, openTasksCount, completedTasksCount, worklogAgg] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          avatarUrl: true,
+          jobTitle: true,
+          department: true,
+          bio: true,
+          timezone: true,
+          preferences: true,
+          passwordHash: true,
+          accounts: {
+            select: {
+              provider: true,
+              createdAt: true,
+            },
+            orderBy: { createdAt: "asc" },
           },
-          orderBy: { createdAt: "asc" },
         },
-      },
-    });
+      }),
+      prisma.task.count({
+        where: { assigneeId: userId, deletedAt: null, completedAt: null, status: { not: "DONE" } },
+      }),
+      prisma.task.count({
+        where: {
+          assigneeId: userId,
+          deletedAt: null,
+          OR: [{ status: "DONE" }, { completedAt: { not: null } }],
+        },
+      }),
+      prisma.worklog.aggregate({
+        where: { userId },
+        _sum: { hours: true },
+      }),
+    ]);
 
     if (!user) {
       return NextResponse.json({ error: "Không tìm thấy tài khoản" }, { status: 404 });
@@ -40,8 +82,18 @@ export async function GET() {
         name: user.name,
         email: user.email,
         avatarUrl: user.avatarUrl,
+        jobTitle: user.jobTitle,
+        department: user.department,
+        bio: user.bio,
+        timezone: user.timezone,
+        preferences: parsePreferences(user.preferences),
         hasPassword: Boolean(user.passwordHash),
         linkedProviders: user.accounts.map((a) => a.provider),
+        stats: {
+          openTasksCount,
+          completedTasksCount,
+          totalLoggedHours: Math.round((worklogAgg._sum.hours ?? 0) * 10) / 10,
+        },
       },
     });
   } catch (error) {
@@ -50,7 +102,7 @@ export async function GET() {
   }
 }
 
-// Cập nhật hồ sơ cá nhân (tên hiển thị, avatar, đổi hoặc đặt mật khẩu lần đầu)
+// Cập nhật Work Profile, Preferences, Avatar và Mật khẩu
 export async function PATCH(request: Request) {
   try {
     const session = await auth();
@@ -58,13 +110,27 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
     }
 
-    const { name, avatarUrl, currentPassword, newPassword } =
-      (await request.json()) as {
-        name?: string;
-        avatarUrl?: string | null;
-        currentPassword?: string;
-        newPassword?: string;
-      };
+    const {
+      name,
+      avatarUrl,
+      jobTitle,
+      department,
+      bio,
+      timezone,
+      preferences,
+      currentPassword,
+      newPassword,
+    } = (await request.json()) as {
+      name?: string;
+      avatarUrl?: string | null;
+      jobTitle?: string | null;
+      department?: string | null;
+      bio?: string | null;
+      timezone?: string;
+      preferences?: Partial<UserPreferences>;
+      currentPassword?: string;
+      newPassword?: string;
+    };
 
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
@@ -83,8 +149,6 @@ export async function PATCH(request: Request) {
         );
       }
 
-      // Nếu tài khoản đã có mật khẩu thì bắt buộc xác thực mật khẩu hiện tại;
-      // Nếu là tài khoản đăng nhập Social (passwordHash === null) thì cho phép đặt mật khẩu lần đầu
       if (user.passwordHash) {
         if (!currentPassword) {
           return NextResponse.json(
@@ -107,11 +171,9 @@ export async function PATCH(request: Request) {
     let safeAvatarUrl: string | null | undefined = undefined;
     if (avatarUrl !== undefined) {
       try {
-        // Cho phép giữ nguyên ảnh đại diện đang lưu cục bộ (/uploads/...) hoặc Data URL đã upload qua server
         if (
           typeof avatarUrl === "string" &&
-          (avatarUrl.startsWith("/uploads/avatars/") ||
-            avatarUrl === user.avatarUrl)
+          (avatarUrl.startsWith("/uploads/avatars/") || avatarUrl === user.avatarUrl)
         ) {
           safeAvatarUrl = avatarUrl;
         } else {
@@ -119,22 +181,27 @@ export async function PATCH(request: Request) {
         }
       } catch (err) {
         return NextResponse.json(
-          {
-            error:
-              err instanceof Error
-                ? err.message
-                : "Đường dẫn ảnh đại diện không hợp lệ",
-          },
+          { error: err instanceof Error ? err.message : "Đường dẫn ảnh không hợp lệ" },
           { status: 400 }
         );
       }
     }
 
+    const mergedPrefs = preferences
+      ? parsePreferences({ ...parsePreferences(user.preferences), ...preferences })
+      : undefined;
+
     const updated = await prisma.user.update({
       where: { id: user.id },
       data: {
-        name: name?.trim() ? name.trim() : undefined,
+        name: name?.trim() ? name.trim().slice(0, 80) : undefined,
         avatarUrl: safeAvatarUrl,
+        jobTitle: jobTitle !== undefined ? jobTitle?.trim().slice(0, 80) || null : undefined,
+        department:
+          department !== undefined ? department?.trim().slice(0, 80) || null : undefined,
+        bio: bio !== undefined ? bio?.trim().slice(0, 300) || null : undefined,
+        timezone: timezone?.trim() ? timezone.trim().slice(0, 60) : undefined,
+        preferences: mergedPrefs ? (mergedPrefs as object) : undefined,
         passwordHash: nextPasswordHash,
       },
       select: {
@@ -142,12 +209,18 @@ export async function PATCH(request: Request) {
         name: true,
         email: true,
         avatarUrl: true,
+        jobTitle: true,
+        department: true,
+        bio: true,
+        timezone: true,
+        preferences: true,
       },
     });
 
     return NextResponse.json({
       user: {
         ...updated,
+        preferences: parsePreferences(updated.preferences),
         hasPassword: Boolean(nextPasswordHash || user.passwordHash),
       },
     });

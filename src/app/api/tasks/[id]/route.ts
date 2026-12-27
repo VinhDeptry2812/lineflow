@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
-import { IssueType, NotificationType, TaskPriority, TaskStatus } from "@prisma/client";
+import { NotificationType, TaskPriority } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { canEditTasks, getUserWorkspaceRole, isWorkspaceAdmin } from "@/lib/permissions";
+import { canEditTasks, getUserWorkspaceRole, hasPermission } from "@/lib/permissions";
 import { buildNotificationEvents } from "@/lib/notifications";
 import { evaluateDoneTransitionGuards, parseWorkflowConfig } from "@/lib/workflow";
+import {
+  isCompletedStatus,
+  isStartedStatus,
+  parseProjectStatuses,
+} from "@/lib/project-schema";
 
 // Lấy chi tiết một công việc (kèm subtasks, bình luận, tệp đính kèm, liên kết và lịch sử)
 export async function GET(
@@ -100,7 +105,7 @@ export async function PATCH(
     const existing = await prisma.task.findUnique({
       where: { id },
       include: {
-        project: { select: { workspaceId: true, workflowConfig: true } },
+        project: { select: { workspaceId: true, workflowConfig: true, customStatuses: true } },
         subtasks: { select: { id: true, completed: true } },
         incomingLinks: {
           include: {
@@ -134,8 +139,8 @@ export async function PATCH(
     const body = (await request.json()) as {
       title?: string;
       description?: string | null;
-      type?: IssueType;
-      status?: TaskStatus;
+      type?: string;
+      status?: string;
       priority?: TaskPriority;
       storyPoints?: number | null;
       sprintId?: string | null;
@@ -150,39 +155,52 @@ export async function PATCH(
     };
 
     const workflowConfig = parseWorkflowConfig(existing.project.workflowConfig);
+    const projectStatuses = parseProjectStatuses(existing.project.customStatuses);
 
-    // Xác định danh sách task đang chặn công việc hiện tại (chưa DONE)
+    // Xác định danh sách task đang chặn công việc hiện tại (chưa hoàn thành)
     const openBlockerCodes = Array.from(
       new Set([
         ...existing.incomingLinks
-          .filter((l) => l.type === "BLOCKS" && l.sourceTask.status !== TaskStatus.DONE)
+          .filter(
+            (l) =>
+              l.type === "BLOCKS" && !isCompletedStatus(l.sourceTask.status, projectStatuses)
+          )
           .map((l) => l.sourceTask.code),
         ...existing.outgoingLinks
-          .filter((l) => l.type === "IS_BLOCKED_BY" && l.targetTask.status !== TaskStatus.DONE)
+          .filter(
+            (l) =>
+              l.type === "IS_BLOCKED_BY" &&
+              !isCompletedStatus(l.targetTask.status, projectStatuses)
+          )
           .map((l) => l.targetTask.code),
       ])
     );
 
-    // Luật Automation: tự động chuyển TODO -> IN_PROGRESS khi gán người phụ trách mới
+    // Luật Automation: tự động chuyển nhóm UNSTARTED -> cột STARTED đầu tiên khi gán người phụ trách mới
     let effectiveStatus = body.status;
     let autoMovedToInProgress = false;
+    const firstStartedStatus = projectStatuses.find((s) => s.category === "STARTED")?.id;
+    const existingIsUnstarted =
+      projectStatuses.find((s) => s.id === existing.status)?.category === "UNSTARTED";
     if (
       !effectiveStatus &&
       workflowConfig.autoInProgressOnAssign &&
       body.assigneeId &&
       !existing.assigneeId &&
-      existing.status === TaskStatus.TODO
+      existingIsUnstarted &&
+      firstStartedStatus
     ) {
-      effectiveStatus = TaskStatus.IN_PROGRESS;
+      effectiveStatus = firstStartedStatus;
       autoMovedToInProgress = true;
     }
 
-    // Kiểm tra Workflow Transition Guard khi chuyển sang DONE
-    if (
-      effectiveStatus === TaskStatus.DONE &&
-      existing.status !== TaskStatus.DONE &&
-      !body.forceOverride
-    ) {
+    const targetIsCompleted = effectiveStatus
+      ? isCompletedStatus(effectiveStatus, projectStatuses)
+      : false;
+    const existingIsCompleted = isCompletedStatus(existing.status, projectStatuses);
+
+    // Kiểm tra Workflow Transition Guard khi chuyển sang cột nhóm Hoàn thành (COMPLETED)
+    if (targetIsCompleted && !existingIsCompleted && !body.forceOverride) {
       const openSubtasksCount = existing.subtasks.filter((s) => !s.completed).length;
       const guard = evaluateDoneTransitionGuards({
         config: workflowConfig,
@@ -292,17 +310,17 @@ export async function PATCH(
       activityDetails.push(body.dueDate ? "Cập nhật hạn chót" : "Xóa hạn chót");
     }
 
-    // Tự động ghi dấu mốc startedAt và completedAt để đo Cycle Time / Lead Time chính xác
+    // Tự động ghi dấu mốc startedAt và completedAt theo Status Category
     let nextStartedAt: Date | null | undefined = undefined;
     let nextCompletedAt: Date | null | undefined = undefined;
     if (effectiveStatus && effectiveStatus !== existing.status) {
-      if (effectiveStatus === TaskStatus.IN_PROGRESS && !existing.startedAt) {
+      if (isStartedStatus(effectiveStatus, projectStatuses) && !existing.startedAt) {
         nextStartedAt = new Date();
       }
-      if (effectiveStatus === TaskStatus.DONE) {
+      if (targetIsCompleted) {
         nextCompletedAt = new Date();
         if (!existing.startedAt) nextStartedAt = new Date();
-      } else if (existing.status === TaskStatus.DONE) {
+      } else if (existingIsCompleted) {
         nextCompletedAt = null;
       }
     }
@@ -416,14 +434,21 @@ export async function PATCH(
         });
       }
 
-      // Luật Automation: thông báo cho người phụ trách các task vừa được gỡ chặn khi task này DONE
-      if (effectiveStatus === TaskStatus.DONE && workflowConfig.notifyOnUnblock) {
+      // Luật Automation: thông báo cho người phụ trách các task vừa được gỡ chặn khi task này hoàn thành
+      if (targetIsCompleted && workflowConfig.notifyOnUnblock) {
         const unblockedTasks = [
           ...existing.outgoingLinks
-            .filter((l) => l.type === "BLOCKS" && l.targetTask.status !== TaskStatus.DONE)
+            .filter(
+              (l) =>
+                l.type === "BLOCKS" && !isCompletedStatus(l.targetTask.status, projectStatuses)
+            )
             .map((l) => l.targetTask),
           ...existing.incomingLinks
-            .filter((l) => l.type === "IS_BLOCKED_BY" && l.sourceTask.status !== TaskStatus.DONE)
+            .filter(
+              (l) =>
+                l.type === "IS_BLOCKED_BY" &&
+                !isCompletedStatus(l.sourceTask.status, projectStatuses)
+            )
             .map((l) => l.sourceTask),
         ];
         for (const t of unblockedTasks) {
@@ -493,14 +518,22 @@ export async function DELETE(
     }
 
     if (permanent) {
-      if (!isWorkspaceAdmin(role) && existing.creatorId !== session.user.id) {
+      if (!hasPermission(role, "task:permanent_delete")) {
         return NextResponse.json(
-          { error: "Chỉ quản trị viên hoặc người tạo mới có thể xóa vĩnh viễn" },
+          { error: "Chỉ Chủ sở hữu hoặc Quản trị viên mới có thể xóa vĩnh viễn công việc" },
           { status: 403 }
         );
       }
       await prisma.task.delete({ where: { id } });
       return NextResponse.json({ success: true, permanent: true });
+    }
+
+    // Xóa mềm: MANAGER/ADMIN/OWNER xóa được mọi task; MEMBER chỉ xóa mềm task do mình tạo
+    if (!hasPermission(role, "task:delete_any") && existing.creatorId !== session.user.id) {
+      return NextResponse.json(
+        { error: "Thành viên chỉ có thể xóa công việc do chính mình tạo (Quản lý trở lên mới xóa được mọi task)" },
+        { status: 403 }
+      );
     }
 
     // Mặc định đưa vào Thùng rác (Soft Delete)

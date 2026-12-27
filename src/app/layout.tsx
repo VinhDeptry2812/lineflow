@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
 import { ToastProvider } from "@/components/ui/toast";
+import { I18nProvider } from "@/components/providers/i18n-provider";
 import "./globals.css";
 
 // Font chính Plus Jakarta Sans tối ưu khả năng quét mắt cho SaaS & Dashboard
@@ -19,9 +20,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LineFlow AI — Hệ thống Quản lý Dự án Thông minh",
+  title: "LineFlow AI — Smart Project Management",
   description:
-    "Nền tảng quản lý dự án & công việc phong cách Linear tích hợp AI chia nhỏ task và phân quyền RBAC.",
+    "Modern Linear-style project management platform with AI Copilot, RBAC Pro, custom workflows, and bilingual EN/VI support.",
 };
 
 export const viewport: Viewport = {
@@ -38,12 +39,14 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="vi"
+      lang="en"
       className={`${plusJakartaSans.variable} ${geistMono.variable} dark h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full font-sans flex flex-col">
-        <ToastProvider>{children}</ToastProvider>
+        <I18nProvider initialLocale="en">
+          <ToastProvider>{children}</ToastProvider>
+        </I18nProvider>
       </body>
     </html>
   );

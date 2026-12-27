@@ -9,37 +9,56 @@ async function main() {
 
   const passwordHash = await bcrypt.hash("Demo@123", 10);
 
-  // 1. Tạo 3 tài khoản mẫu theo 3 vai trò phân quyền
+  // 1. Tạo 3 tài khoản mẫu theo các vai trò phân quyền (kèm hồ sơ công việc)
   const admin = await prisma.user.upsert({
     where: { email: "admin@lineflow.dev" },
-    update: {},
+    update: {
+      jobTitle: "Engineering Lead",
+      department: "Platform & Architecture",
+    },
     create: {
-      name: "Minh Quân (Admin)",
+      name: "Minh Quân (Owner)",
       email: "admin@lineflow.dev",
       passwordHash,
       avatarUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=AdminQuan",
+      jobTitle: "Engineering Lead",
+      department: "Platform & Architecture",
+      bio: "Phụ trách kiến trúc hệ thống và điều phối lộ trình sản phẩm LineFlow AI.",
+      timezone: "Asia/Ho_Chi_Minh",
     },
   });
 
   const member = await prisma.user.upsert({
     where: { email: "member@lineflow.dev" },
-    update: {},
+    update: {
+      jobTitle: "Senior Frontend Engineer",
+      department: "Product Engineering",
+    },
     create: {
       name: "Thu Hà (Member)",
       email: "member@lineflow.dev",
       passwordHash,
       avatarUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=ThuHa",
+      jobTitle: "Senior Frontend Engineer",
+      department: "Product Engineering",
+      timezone: "Asia/Ho_Chi_Minh",
     },
   });
 
   const viewer = await prisma.user.upsert({
     where: { email: "viewer@lineflow.dev" },
-    update: {},
+    update: {
+      jobTitle: "Product Stakeholder",
+      department: "Operations",
+    },
     create: {
       name: "Khách Xem (Viewer)",
       email: "viewer@lineflow.dev",
       passwordHash,
       avatarUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=Viewer",
+      jobTitle: "Product Stakeholder",
+      department: "Operations",
+      timezone: "Asia/Ho_Chi_Minh",
     },
   });
 
@@ -52,7 +71,7 @@ async function main() {
       slug: "lineflow-studio",
       members: {
         create: [
-          { userId: admin.id, role: Role.ADMIN },
+          { userId: admin.id, role: Role.OWNER },
           { userId: member.id, role: Role.MEMBER },
           { userId: viewer.id, role: Role.VIEWER },
         ],

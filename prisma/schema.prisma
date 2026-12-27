@@ -8,9 +8,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Vai trò thành viên trong Workspace
+// Vai trò thành viên trong Workspace (RBAC Pro 5 cấp)
 enum Role {
+  OWNER
   ADMIN
+  MANAGER
   MEMBER
   VIEWER
 }
@@ -70,6 +72,11 @@ model User {
   email        String            @unique
   passwordHash String?
   avatarUrl    String?
+  jobTitle     String?           // Chức danh công việc (ví dụ: Frontend Engineer)
+  department   String?           // Phòng ban / Nhóm
+  bio          String?           // Giới thiệu ngắn / Kỹ năng
+  timezone     String            @default("Asia/Ho_Chi_Minh")
+  preferences  Json?             // Tùy chọn cá nhân: locale, theme, notification toggles
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
@@ -87,6 +94,7 @@ model User {
   savedViews         SavedView[]
   aiChatMessages     AiChatMessage[]
   worklogs           Worklog[]
+  actedAuditLogs     WorkspaceAuditLog[]   @relation("AuditLogActor")
 }
 
 // Bảng liên kết tài khoản đăng nhập Social (Google / GitHub)
@@ -129,6 +137,23 @@ model Workspace {
   projects    Project[]
   invitations WorkspaceInvitation[]
   savedViews  SavedView[]
+  auditLogs   WorkspaceAuditLog[]
+}
+
+// Nhật ký kiểm toán bảo mật & phân quyền của Workspace
+model WorkspaceAuditLog {
+  id          String   @id @default(cuid())
+  action      String   // MEMBER_INVITED, ROLE_CHANGED, MEMBER_REMOVED, OWNERSHIP_TRANSFERRED, WORKFLOW_UPDATED, SCHEMA_CUSTOMIZED
+  detail      String
+  metadata    Json?
+  workspaceId String
+  actorId     String
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User      @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
 }
 
 // Bảng lời mời tham gia Workspace qua đường dẫn token
@@ -165,15 +190,17 @@ model WorkspaceMember {
 
 // Bảng dự án
 model Project {
-  id             String    @id @default(cuid())
-  name           String
-  key            String    // Tiền tố mã task, ví dụ: "LF" -> LF-1, LF-2
-  description    String?
-  taskSequence   Int       @default(0) // Bộ đếm tuần tự nguyên tử để sinh mã task không bao giờ trùng
-  workflowConfig Json?     // Cấu hình WIP Limit, Workflow Guards và 4 luật Automation của dự án
-  workspaceId    String
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  name             String
+  key              String    // Tiền tố mã task, ví dụ: "LF" -> LF-1, LF-2
+  description      String?
+  taskSequence     Int       @default(0) // Bộ đếm tuần tự nguyên tử để sinh mã task không bao giờ trùng
+  workflowConfig   Json?     // Cấu hình WIP Limit, Workflow Guards và 4 luật Automation của dự án
+  customStatuses   Json?     // Danh sách cột trạng thái tùy biến theo Status Category
+  customIssueTypes Json?     // Danh sách loại công việc tùy biến kèm template Markdown
+  workspaceId      String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   tasks          Task[]
@@ -238,14 +265,14 @@ model Sprint {
   @@index([projectId, status])
 }
 
-// Bảng công việc (Task / Story / Bug / Epic)
+// Bảng công việc (Task / Story / Bug / Epic hoặc Custom Issue Type)
 model Task {
   id             String       @id @default(cuid())
   code           String       // Mã định danh hiển thị, ví dụ: LF-12
   title          String
   description    String?
-  type           IssueType    @default(TASK)
-  status         TaskStatus   @default(TODO)
+  type           String       @default("TASK") // Hỗ trợ cả 4 loại mặc định lẫn Custom Issue Type
+  status         String       @default("TODO") // Hỗ trợ cả 4 trạng thái mặc định lẫn Custom Status
   priority       TaskPriority @default(MEDIUM)
   storyPoints    Int?
   estimatedHours Float?       // Ước lượng số giờ thực hiện

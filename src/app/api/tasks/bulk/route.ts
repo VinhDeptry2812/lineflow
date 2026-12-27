@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
+import { getUserWorkspaceRole, hasPermission } from "@/lib/permissions";
 import { bulkTaskActionSchema, formatZodError } from "@/lib/validators";
 
 // Thao tác hàng loạt (cập nhật trạng thái / ưu tiên / sprint hoặc xóa) trong 1 transaction an toàn
@@ -46,9 +46,15 @@ export async function POST(request: Request) {
     );
     for (const wsId of workspaceIds) {
       const role = await getUserWorkspaceRole(session.user.id, wsId);
-      if (!canEditTasks(role)) {
+      const requiredPerm = action === "delete" ? "task:delete_any" : "task:edit";
+      if (!hasPermission(role, requiredPerm)) {
         return NextResponse.json(
-          { error: "Bạn không có quyền thao tác hàng loạt trên công việc thuộc Workspace này" },
+          {
+            error:
+              action === "delete"
+                ? "Chỉ Quản lý dự án (MANAGER) trở lên mới được xóa hàng loạt công việc"
+                : "Bạn không có quyền thao tác hàng loạt trên công việc thuộc Workspace này",
+          },
           { status: 403 }
         );
       }

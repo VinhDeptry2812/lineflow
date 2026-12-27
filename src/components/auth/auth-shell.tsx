@@ -13,6 +13,8 @@ import {
   Wand2,
 } from "lucide-react";
 import { syncThemeFromStorage, toggleAppTheme } from "@/lib/theme";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { LanguageSwitcher } from "@/components/ui/language-switcher";
 
 gsap.registerPlugin(useGSAP);
 
@@ -34,6 +36,7 @@ export function AuthShell({
   const showcaseRef = useRef<HTMLElement>(null);
   const previewCardRef = useRef<HTMLDivElement>(null);
   const orbParallaxRef = useRef<HTMLDivElement>(null);
+  const { t } = useI18n();
 
   // Đồng bộ giao diện Light/Dark đã lưu từ localStorage sau khi mount
   useEffect(() => {
@@ -251,7 +254,7 @@ export function AuthShell({
               LineFlow AI
             </span>
             <span className="text-xs text-slate-500 dark:text-zinc-400">
-              Agile Workspace &amp; AI Delivery
+              {t.auth.brandSubtitle}
             </span>
           </div>
         </div>
@@ -260,10 +263,10 @@ export function AuthShell({
         <div className="relative z-10 space-y-7 my-auto py-8">
           <div className="space-y-3 max-w-lg auth-left-stagger">
             <h2 className="text-3xl xl:text-4xl font-bold tracking-[-0.03em] leading-tight text-slate-900 dark:text-white text-balance">
-              Điều phối Sprint sắc nét, bứt tốc cùng AI.
+              {t.auth.heroTitle}
             </h2>
             <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed text-pretty">
-              Quản lý Kanban, Backlog, Lịch hạn chót và phân tách công việc tự động bằng AI trên một không gian làm việc gọn gàng, tốc độ cao.
+              {t.auth.heroDesc}
             </p>
           </div>
 
@@ -290,7 +293,7 @@ export function AuthShell({
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-xl p-2.5 bg-slate-50 dark:bg-[#18181f] border border-slate-200/80 dark:border-white/[0.06] space-y-2">
                 <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 dark:text-zinc-400">
-                  <span>ĐANG THỰC HIỆN</span>
+                  <span>{t.auth.inProgressCol}</span>
                   <span className="font-mono">2</span>
                 </div>
                 <div className="kanban-demo-card will-change-transform rounded-lg p-2 bg-white dark:bg-[#111114] border border-indigo-200/80 dark:border-indigo-500/25 shadow-xs">
@@ -301,22 +304,22 @@ export function AuthShell({
                     <div className="flex items-center gap-1">
                       <span className="kanban-demo-done-badge opacity-0 scale-75 inline-flex items-center gap-0.5 text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold">
                         <CheckCircle2 className="w-2.5 h-2.5" aria-hidden="true" />
-                        Xong
+                        {t.auth.doneBadge}
                       </span>
                       <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 font-semibold">
-                        Khẩn cấp
+                        {t.auth.urgentBadge}
                       </span>
                     </div>
                   </div>
                   <p className="text-[11px] font-medium text-slate-800 dark:text-zinc-200 leading-snug">
-                    Tối ưu Server Preload &amp; AI Copilot
+                    {t.auth.demoTask1}
                   </p>
                 </div>
               </div>
 
               <div className="rounded-xl p-2.5 bg-slate-50 dark:bg-[#18181f] border border-slate-200/80 dark:border-white/[0.06] space-y-2">
                 <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 dark:text-zinc-400">
-                  <span>HOÀN THÀNH</span>
+                  <span>{t.auth.doneCol}</span>
                   <span className="font-mono">5</span>
                 </div>
                 <div className="rounded-lg p-2 bg-white dark:bg-[#111114] border border-slate-200/80 dark:border-white/[0.08] shadow-xs">
@@ -330,7 +333,7 @@ export function AuthShell({
                     />
                   </div>
                   <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 line-through leading-snug">
-                    Phân quyền RBAC &amp; Mời thành viên
+                    {t.auth.demoTask2}
                   </p>
                 </div>
               </div>
@@ -339,7 +342,7 @@ export function AuthShell({
             {/* Thanh tiến độ Sprint đồng bộ với vòng lặp Mini Kanban */}
             <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-white/[0.06]">
               <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-zinc-400 mb-1.5">
-                <span>Tiến độ Sprint</span>
+                <span>{t.auth.sprintProgress}</span>
                 <span className="font-mono text-indigo-600 dark:text-indigo-400">
                   Live Sync
                 </span>
@@ -358,35 +361,35 @@ export function AuthShell({
             <div className="rounded-xl p-3 bg-white/75 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.08] hover:-translate-y-0.5 hover:border-indigo-400/50 transition-all duration-200">
               <Wand2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 mb-1.5" aria-hidden="true" />
               <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
-                AI Copilot
+                {t.auth.feature1Title}
               </div>
               <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
-                Hỏi đáp, chia nhỏ task &amp; thao tác tự động
+                {t.auth.feature1Desc}
               </p>
             </div>
             <div className="rounded-xl p-3 bg-white/75 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.08] hover:-translate-y-0.5 hover:border-emerald-400/50 transition-all duration-200">
               <Kanban className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mb-1.5" aria-hidden="true" />
               <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
-                Agile &amp; Calendar
+                {t.auth.feature2Title}
               </div>
               <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
-                Kanban, Backlog, List, Lịch &amp; Biểu đồ
+                {t.auth.feature2Desc}
               </p>
             </div>
             <div className="rounded-xl p-3 bg-white/75 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.08] hover:-translate-y-0.5 hover:border-violet-400/50 transition-all duration-200">
               <ShieldCheck className="w-4 h-4 text-violet-600 dark:text-violet-400 mb-1.5" aria-hidden="true" />
               <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
-                Chuẩn RBAC
+                {t.auth.feature3Title}
               </div>
               <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
-                Kiểm soát chặt vai trò Admin / Member / Viewer
+                {t.auth.feature3Desc}
               </p>
             </div>
           </div>
         </div>
 
         <p className="relative z-10 text-xs text-slate-500 dark:text-zinc-500 auth-left-stagger">
-          LineFlow AI © 2026 — Thiết kế tối ưu cho đội ngũ phát triển sản phẩm.
+          {t.auth.copyright}
         </p>
       </aside>
 
@@ -404,21 +407,24 @@ export function AuthShell({
           </div>
           <div className="hidden lg:block" />
 
-          <button
-            type="button"
-            onClick={handleToggleTheme}
-            aria-label="Chuyển đổi giao diện Sáng / Tối"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#141418] hover:bg-slate-100 dark:hover:bg-white/[0.08] text-xs font-medium text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer"
-          >
-            <span className="hidden dark:inline-flex items-center gap-1.5">
-              <Sun className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
-              <span>Chế độ Sáng</span>
-            </span>
-            <span className="inline-flex dark:hidden items-center gap-1.5">
-              <Moon className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
-              <span>Chế độ Tối</span>
-            </span>
-          </button>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              aria-label="Toggle Light / Dark theme"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#141418] hover:bg-slate-100 dark:hover:bg-white/[0.08] text-xs font-medium text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer"
+            >
+              <span className="hidden dark:inline-flex items-center gap-1.5">
+                <Sun className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
+                <span>{t.common.lightMode}</span>
+              </span>
+              <span className="inline-flex dark:hidden items-center gap-1.5">
+                <Moon className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
+                <span>{t.common.darkMode}</span>
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Khung Form căn giữa (tĩnh, không rung lắc) */}

@@ -3,9 +3,8 @@ import { Role } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
-  canEditTasks,
   getUserWorkspaceRole,
-  isWorkspaceAdmin,
+  hasPermission,
 } from "@/lib/permissions";
 
 // Lấy danh sách Workspace, Dự án và Thành viên mà người dùng đang tham gia
@@ -27,7 +26,14 @@ export async function GET() {
             members: {
               include: {
                 user: {
-                  select: { id: true, name: true, email: true, avatarUrl: true },
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    avatarUrl: true,
+                    jobTitle: true,
+                    department: true,
+                  },
                 },
               },
             },
@@ -89,7 +95,7 @@ export async function POST(request: Request) {
           members: {
             create: {
               userId: session.user.id,
-              role: Role.ADMIN,
+              role: Role.OWNER,
             },
           },
           projects: {
@@ -118,9 +124,9 @@ export async function POST(request: Request) {
     }
 
     const role = await getUserWorkspaceRole(session.user.id, workspaceId);
-    if (!canEditTasks(role)) {
+    if (!hasPermission(role, "project:create")) {
       return NextResponse.json(
-        { error: "Bạn không có quyền tạo dự án (vai trò Viewer chỉ được xem)" },
+        { error: "Chỉ Chủ sở hữu hoặc Quản trị viên mới có quyền tạo dự án mới" },
         { status: 403 }
       );
     }
@@ -162,9 +168,9 @@ export async function PATCH(request: Request) {
     }
 
     const role = await getUserWorkspaceRole(session.user.id, workspaceId);
-    if (!isWorkspaceAdmin(role)) {
+    if (!hasPermission(role, "workspace:settings")) {
       return NextResponse.json(
-        { error: "Chỉ quản trị viên (ADMIN) mới có quyền đổi tên Workspace" },
+        { error: "Chỉ Chủ sở hữu hoặc Quản trị viên mới có quyền đổi tên Workspace" },
         { status: 403 }
       );
     }
@@ -202,9 +208,9 @@ export async function DELETE(request: Request) {
     }
 
     const role = await getUserWorkspaceRole(session.user.id, workspaceId);
-    if (!isWorkspaceAdmin(role)) {
+    if (!hasPermission(role, "workspace:delete")) {
       return NextResponse.json(
-        { error: "Chỉ quản trị viên (ADMIN) mới có quyền xóa Workspace" },
+        { error: "Chỉ Chủ sở hữu (OWNER) mới có quyền xóa Workspace" },
         { status: 403 }
       );
     }

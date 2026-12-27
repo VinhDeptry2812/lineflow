@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { TaskStatus } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
 import { parseWorkflowConfig } from "@/lib/workflow";
+import { isCompletedStatus, parseProjectStatuses } from "@/lib/project-schema";
 
 // Thêm subtask mới hoặc bật/tắt trạng thái hoàn thành của subtask
 export async function POST(
@@ -20,7 +20,7 @@ export async function POST(
     const task = await prisma.task.findUnique({
       where: { id: taskId },
       include: {
-        project: { select: { workspaceId: true, workflowConfig: true } },
+        project: { select: { workspaceId: true, workflowConfig: true, customStatuses: true } },
         incomingLinks: {
           where: { type: "BLOCKS" },
           include: { sourceTask: { select: { status: true } } },
@@ -53,17 +53,29 @@ export async function POST(
         data: { completed },
       });
 
-      // Luật Automation: tự động chuyển Task cha sang DONE khi 100% Subtasks đã hoàn thành
+      // Luật Automation: tự động chuyển Task cha sang cột COMPLETED khi 100% Subtasks đã hoàn thành
       let autoCompletedTask = false;
       const wf = parseWorkflowConfig(task.project.workflowConfig);
-      if (completed && wf.autoDoneOnAllSubtasks && task.status !== TaskStatus.DONE) {
+      const projectStatuses = parseProjectStatuses(task.project.customStatuses);
+      const completedStatusId =
+        projectStatuses.find((s) => s.category === "COMPLETED")?.id ?? "DONE";
+
+      if (
+        completed &&
+        wf.autoDoneOnAllSubtasks &&
+        !isCompletedStatus(task.status, projectStatuses)
+      ) {
         const allSubtasks = await prisma.subtask.findMany({
           where: { taskId },
           select: { completed: true },
         });
         const hasOpenBlocker =
-          task.incomingLinks.some((l) => l.sourceTask.status !== TaskStatus.DONE) ||
-          task.outgoingLinks.some((l) => l.targetTask.status !== TaskStatus.DONE);
+          task.incomingLinks.some(
+            (l) => !isCompletedStatus(l.sourceTask.status, projectStatuses)
+          ) ||
+          task.outgoingLinks.some(
+            (l) => !isCompletedStatus(l.targetTask.status, projectStatuses)
+          );
 
         if (
           allSubtasks.length > 0 &&
@@ -73,7 +85,7 @@ export async function POST(
           await prisma.task.update({
             where: { id: taskId },
             data: {
-              status: TaskStatus.DONE,
+              status: completedStatusId,
               completedAt: new Date(),
               startedAt: task.startedAt ?? new Date(),
               activities: {
@@ -131,7 +143,7 @@ export async function DELETE(
     const task = await prisma.task.findUnique({
       where: { id: taskId },
       include: {
-        project: { select: { workspaceId: true, workflowConfig: true } },
+        project: { select: { workspaceId: true, workflowConfig: true, customStatuses: true } },
         incomingLinks: {
           where: { type: "BLOCKS" },
           include: { sourceTask: { select: { status: true } } },

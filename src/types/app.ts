@@ -1,9 +1,9 @@
 // Định nghĩa kiểu dữ liệu dùng chung cho giao diện LineFlow AI
 
-export type RoleType = "ADMIN" | "MEMBER" | "VIEWER";
-export type TaskStatusType = "BACKLOG" | "TODO" | "IN_PROGRESS" | "DONE";
+export type RoleType = "OWNER" | "ADMIN" | "MANAGER" | "MEMBER" | "VIEWER";
+export type TaskStatusType = string;
 export type TaskPriorityType = "URGENT" | "HIGH" | "MEDIUM" | "LOW";
-export type IssueTypeValue = "EPIC" | "STORY" | "TASK" | "BUG";
+export type IssueTypeValue = string;
 export type SprintStatusType = "PLANNING" | "ACTIVE" | "COMPLETED";
 export type TaskLinkTypeValue = "BLOCKS" | "IS_BLOCKED_BY" | "RELATES_TO" | "DUPLICATES";
 export type NotificationTypeValue =
@@ -18,6 +18,16 @@ export interface UserSummary {
   name: string;
   email?: string;
   avatarUrl?: string | null;
+  jobTitle?: string | null;
+  department?: string | null;
+}
+
+export interface WorkspaceAuditLogItem {
+  id: string;
+  action: string;
+  detail: string;
+  createdAt: string;
+  actor: { id: string; name: string; email?: string; avatarUrl?: string | null };
 }
 
 export interface SubtaskItem {
@@ -155,6 +165,8 @@ export interface ProjectItem {
   key: string;
   description: string | null;
   workflowConfig?: Record<string, unknown> | null;
+  customStatuses?: unknown[] | null;
+  customIssueTypes?: unknown[] | null;
   workspaceId: string;
 }
 

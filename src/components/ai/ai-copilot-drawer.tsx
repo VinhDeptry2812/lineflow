@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { MarkdownText } from "@/components/ui/markdown-text";
 import { useToast } from "@/components/ui/toast";
+import { useI18n } from "@/components/providers/i18n-provider";
 import { cn } from "@/lib/utils";
 
 interface AiCopilotDrawerProps {
@@ -56,13 +57,6 @@ interface ExecutedState {
   taskCode?: string;
 }
 
-const QUICK_PROMPTS = [
-  "Tóm tắt tiến độ hiện tại của dự án",
-  "Liệt kê các công việc quá hạn hoặc khẩn cấp",
-  "Ai đang có khối lượng công việc cao nhất?",
-  "Tạo task tối ưu hiệu năng trang bảng Kanban mức High",
-];
-
 const MODE_STORAGE_KEY = "lineflow_copilot_require_confirm";
 
 // Ngăn kéo AI Copilot trượt bên phải hỗ trợ Streaming, Tool Calling & Chế độ kép
@@ -76,6 +70,7 @@ export function AiCopilotDrawer({
   onOpenTaskById,
 }: AiCopilotDrawerProps) {
   const { showToast } = useToast();
+  const { locale, t } = useI18n();
   const [input, setInput] = useState("");
   const [requireConfirmation, setRequireConfirmation] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
@@ -98,9 +93,10 @@ export function AiCopilotDrawer({
         body: () => ({
           projectId,
           requireConfirmation,
+          locale,
         }),
       }),
-    [projectId, requireConfirmation]
+    [projectId, requireConfirmation, locale]
   );
 
   const { messages, setMessages, sendMessage, status, error, stop } = useChat({
@@ -392,7 +388,7 @@ export function AiCopilotDrawer({
                   Gợi ý nhanh
                 </p>
                 <div className="grid grid-cols-1 gap-2">
-                  {QUICK_PROMPTS.map((q) => (
+                  {t.ai.quickPrompts.map((q) => (
                     <button
                       key={q}
                       type="button"
@@ -611,7 +607,7 @@ export function AiCopilotDrawer({
                   void handleSendPrompt(input);
                 }
               }}
-              placeholder="Hỏi về tiến độ, quá hạn, hoặc ra lệnh tạo/cập nhật task…"
+              placeholder={t.ai.placeholder}
               aria-label="Nhập câu hỏi cho AI Copilot"
               className="flex-1 resize-none rounded-xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/10 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             />

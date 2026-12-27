@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { SprintStatus, TaskStatus } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
+import { getUserWorkspaceRole, hasPermission } from "@/lib/permissions";
+import { parseProjectStatuses } from "@/lib/project-schema";
 
 // Cập nhật Sprint: chỉnh sửa thông tin, Bắt đầu (ACTIVE), hoặc Hoàn thành (COMPLETED)
 export async function PATCH(
@@ -18,7 +19,7 @@ export async function PATCH(
     const { id } = await context.params;
     const existing = await prisma.sprint.findUnique({
       where: { id },
-      include: { project: { select: { workspaceId: true } } },
+      include: { project: { select: { workspaceId: true, customStatuses: true } } },
     });
 
     if (!existing) {
@@ -26,9 +27,9 @@ export async function PATCH(
     }
 
     const role = await getUserWorkspaceRole(session.user.id, existing.project.workspaceId);
-    if (!canEditTasks(role)) {
+    if (!hasPermission(role, "sprint:manage")) {
       return NextResponse.json(
-        { error: "Vai trò Viewer không thể chỉnh sửa Sprint" },
+        { error: "Chỉ Quản lý dự án (MANAGER) trở lên mới có thể chỉnh sửa Sprint" },
         { status: 403 }
       );
     }
@@ -82,13 +83,19 @@ export async function PATCH(
       }
     }
 
-    // Nếu hoàn thành Sprint: chuyển các task chưa DONE sang Sprint kế tiếp hoặc Backlog trong transaction
+    // Nếu hoàn thành Sprint: chuyển các task chưa hoàn thành sang Sprint kế tiếp hoặc Backlog trong transaction
+    const projectStatuses = parseProjectStatuses(existing.project.customStatuses);
+    const completedKeys = projectStatuses
+      .filter((s) => s.category === "COMPLETED")
+      .map((s) => s.id);
+    const doneKeys = completedKeys.length > 0 ? completedKeys : [TaskStatus.DONE];
+
     const updated = await prisma.$transaction(async (tx) => {
       if (body.status === SprintStatus.COMPLETED && existing.status !== SprintStatus.COMPLETED) {
         await tx.task.updateMany({
           where: {
             sprintId: id,
-            status: { not: TaskStatus.DONE },
+            status: { notIn: doneKeys },
           },
           data: {
             sprintId: body.moveIncompleteToSprintId ?? null,
@@ -151,9 +158,9 @@ export async function DELETE(
     }
 
     const role = await getUserWorkspaceRole(session.user.id, existing.project.workspaceId);
-    if (!canEditTasks(role)) {
+    if (!hasPermission(role, "sprint:manage")) {
       return NextResponse.json(
-        { error: "Vai trò Viewer không thể xóa Sprint" },
+        { error: "Chỉ Quản lý dự án (MANAGER) trở lên mới có thể xóa Sprint" },
         { status: 403 }
       );
     }

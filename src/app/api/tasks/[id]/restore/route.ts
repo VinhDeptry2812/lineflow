@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
+import { getUserWorkspaceRole, hasPermission } from "@/lib/permissions";
 
 // Khôi phục công việc từ Thùng rác (Soft Delete -> Hoạt động bình thường)
 export async function POST(
@@ -25,9 +25,9 @@ export async function POST(
     }
 
     const role = await getUserWorkspaceRole(session.user.id, existing.project.workspaceId);
-    if (!canEditTasks(role)) {
+    if (!hasPermission(role, "task:restore")) {
       return NextResponse.json(
-        { error: "Vai trò Viewer không thể khôi phục công việc" },
+        { error: "Chỉ Quản lý dự án (MANAGER) trở lên mới có quyền khôi phục công việc" },
         { status: 403 }
       );
     }

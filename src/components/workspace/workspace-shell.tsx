@@ -28,6 +28,13 @@ import { isTaskOverdue } from "@/lib/utils";
 import { toggleAppTheme } from "@/lib/theme";
 import { extractDateKey, formatDateKey } from "@/lib/calendar";
 import { parseWorkflowConfig } from "@/lib/workflow";
+import { hasPermission } from "@/lib/permissions";
+import {
+  parseProjectIssueTypes,
+  parseProjectStatuses,
+} from "@/lib/project-schema";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { LanguageSwitcher } from "@/components/ui/language-switcher";
 
 gsap.registerPlugin(useGSAP);
 
@@ -139,6 +146,7 @@ export function WorkspaceShell({
   initialSprints = [],
 }: WorkspaceShellProps) {
   const { showToast } = useToast();
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const mainContainerRef = useRef<HTMLDivElement>(null);
   const lastSyncRef = useRef<number>(0);
@@ -272,9 +280,20 @@ export function WorkspaceShell({
 
   const loadingTasks = Boolean(currentProject?.id) && loadedProjectId !== currentProject?.id;
 
-  const canEdit =
-    currentWorkspace?.currentUserRole === "ADMIN" ||
-    currentWorkspace?.currentUserRole === "MEMBER";
+  const currentRole = currentWorkspace?.currentUserRole;
+  const canEdit = hasPermission(currentRole, "task:edit");
+  const canManageProject = hasPermission(currentRole, "project:settings");
+  const canManageSprints = hasPermission(currentRole, "sprint:manage");
+  const isAdmin = hasPermission(currentRole, "member:manage");
+
+  const projectStatuses = useMemo(
+    () => parseProjectStatuses(currentProject?.customStatuses),
+    [currentProject?.customStatuses]
+  );
+  const projectIssueTypes = useMemo(
+    () => parseProjectIssueTypes(currentProject?.customIssueTypes),
+    [currentProject?.customIssueTypes]
+  );
 
   const fetchTasks = useCallback(async (projectId: string) => {
     if (!projectId) return;
@@ -793,30 +812,31 @@ export function WorkspaceShell({
                 }
               }}
             />
+            <LanguageSwitcher className="hidden sm:inline-flex" />
             <button
               type="button"
-              aria-label="Mở AI Copilot (Alt+A)"
+              aria-label="Open AI Copilot (Alt+A)"
               onClick={() => setCopilotOpen(true)}
-              title="Trợ lý AI Copilot (Alt+A)"
+              title="AI Copilot (Alt+A)"
               className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-sm shadow-indigo-600/25 text-xs font-semibold inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
             >
               <Bot className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden md:inline">AI Copilot</span>
+              <span className="hidden md:inline">{t.nav.aiCopilot}</span>
             </button>
             <button
               type="button"
-              aria-label="Mở Thùng rác công việc"
+              aria-label={t.nav.trash}
               onClick={() => setTrashModalOpen(true)}
-              title="Thùng rác (Khôi phục công việc đã xóa)"
+              title={t.nav.trash}
               className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
             <button
               type="button"
-              aria-label="Cài đặt Workspace và Dự án"
+              aria-label={t.nav.projectSettings}
               onClick={() => setSettingsModalOpen(true)}
-              title="Cài đặt Dự án"
+              title={t.nav.projectSettings}
               className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
             >
               <Settings className="w-3.5 h-3.5" aria-hidden="true" />
@@ -829,24 +849,24 @@ export function WorkspaceShell({
                   className="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/80 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">AI Chia nhỏ Task</span>
+                  <span className="hidden sm:inline">{t.nav.aiBreakdown}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setCreateDefaultStatus("TODO");
+                    setCreateDefaultStatus(projectStatuses[1]?.id ?? projectStatuses[0]?.id ?? "TODO");
                     setCreateDefaultDueDate("");
                     setCreateModalOpen(true);
                   }}
                   className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/25 text-xs font-semibold inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Tạo Task</span>
+                  <span>{t.nav.createTask}</span>
                 </button>
               </>
             ) : (
               <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
-                Chế độ chỉ xem (Viewer)
+                {t.nav.viewerMode}
               </span>
             )}
           </div>
@@ -877,6 +897,8 @@ export function WorkspaceShell({
           members={currentWorkspace?.members ?? []}
           epics={epics}
           availableLabels={availableLabels}
+          statuses={projectStatuses}
+          issueTypes={projectIssueTypes}
           onSaveView={handleSaveCurrentView}
         />
 
@@ -896,6 +918,8 @@ export function WorkspaceShell({
               <KanbanBoard
                 tasks={filteredTasks}
                 canEdit={canEdit}
+                statuses={projectStatuses}
+                issueTypes={projectIssueTypes}
                 wipLimitInProgress={
                   parseWorkflowConfig(currentProject?.workflowConfig).wipLimitInProgress
                 }
@@ -914,7 +938,7 @@ export function WorkspaceShell({
                 projectId={currentProject.id}
                 sprints={sprints}
                 tasks={tasks}
-                canEdit={canEdit}
+                canEdit={canManageSprints}
                 onSelectTask={(t) => setSelectedTask(t)}
                 onRefresh={() => fetchTasks(currentProject.id)}
                 onQuickCreateInSprint={(sprintId) => {
@@ -1081,7 +1105,8 @@ export function WorkspaceShell({
           workspaceId={currentWorkspace.id}
           workspaceName={currentWorkspace.name}
           currentUserId={currentUser.id}
-          isAdmin={currentWorkspace.currentUserRole === "ADMIN"}
+          currentUserRole={currentWorkspace.currentUserRole}
+          isAdmin={isAdmin}
           members={currentWorkspace.members}
           onClose={() => setMembersModalOpen(false)}
           onUpdated={refreshWorkspaces}
@@ -1093,8 +1118,8 @@ export function WorkspaceShell({
           open={trashModalOpen}
           projectId={currentProject.id}
           projectName={currentProject.name}
-          canEdit={canEdit}
-          isAdmin={currentWorkspace?.currentUserRole === "ADMIN"}
+          canEdit={hasPermission(currentRole, "task:restore")}
+          isAdmin={isAdmin}
           onClose={() => setTrashModalOpen(false)}
           onRestored={async () => {
             await fetchTasks(currentProject.id);
@@ -1107,8 +1132,8 @@ export function WorkspaceShell({
           open={settingsModalOpen}
           workspace={currentWorkspace}
           project={currentProject}
-          isAdmin={currentWorkspace.currentUserRole === "ADMIN"}
-          canEdit={canEdit}
+          isAdmin={isAdmin}
+          canEdit={canManageProject}
           onClose={() => setSettingsModalOpen(false)}
           onUpdated={refreshWorkspaces}
         />
