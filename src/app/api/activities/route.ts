@@ -5,12 +5,13 @@ import { getUserWorkspaceRole } from "@/lib/permissions";
 
 // Lấy nhật ký hoạt động gần đây của một Dự án
 export async function GET(request: Request) {
-  try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
-    }
+  // Gọi auth() ngoài khối try/catch để Next.js 16 tự nhận diện dynamic route khi build
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  }
 
+  try {
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get("projectId");
 

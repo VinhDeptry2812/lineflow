@@ -23,7 +23,41 @@ export function SocialAuthButtons({
   const [loadingProvider, setLoadingProvider] = useState<
     "google" | "github" | null
   >(null);
-  const [notice, setNotice] = useState<string>("");
+  const [notice, setNotice] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    const err = new URLSearchParams(window.location.search).get("error");
+    if (!err) return "";
+    if (err === "AccessDenied") {
+      return "Bạn đã hủy đăng nhập hoặc tài khoản chưa được cấp quyền truy cập.";
+    }
+    if (err === "OAuthAccountNotLinked") {
+      return "Email này đã tồn tại bằng phương thức đăng nhập khác. Hãy đăng nhập bằng mật khẩu.";
+    }
+    if (err === "OAuthCallbackError" || err === "OAuthSignin") {
+      return "Không thể hoàn tất xác thực từ nhà cung cấp. Vui lòng thử lại trên đúng đường dẫn chính.";
+    }
+    return "Đăng nhập Social chưa hoàn tất. Vui lòng thử lại.";
+  });
+
+  // Reset trạng thái loading khi người dùng bấm nút Back từ trang Google/GitHub (BFCache)
+  useEffect(() => {
+    const resetLoading = () => setLoadingProvider(null);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        setLoadingProvider(null);
+      }
+    };
+
+    window.addEventListener("pageshow", resetLoading);
+    window.addEventListener("focus", resetLoading);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      window.removeEventListener("pageshow", resetLoading);
+      window.removeEventListener("focus", resetLoading);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
