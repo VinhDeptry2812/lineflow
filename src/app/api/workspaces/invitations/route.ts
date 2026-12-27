@@ -4,6 +4,7 @@ import { Role } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getUserWorkspaceRole, isWorkspaceAdmin } from "@/lib/permissions";
+import { getAppBaseUrl, sendWorkspaceInviteEmail } from "@/lib/email";
 
 // Lấy danh sách lời mời đang chờ của Workspace (chỉ ADMIN)
 export async function GET(request: Request) {
@@ -72,10 +73,12 @@ export async function POST(request: Request) {
     const token = crypto.randomBytes(20).toString("hex");
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
+    const normalizedEmail = body.email?.trim().toLowerCase() || null;
+
     const invitation = await prisma.workspaceInvitation.create({
       data: {
         token,
-        email: body.email?.trim() || null,
+        email: normalizedEmail,
         role: body.role ?? Role.MEMBER,
         workspaceId: body.workspaceId,
         invitedById: session.user.id,
@@ -83,10 +86,30 @@ export async function POST(request: Request) {
       },
       include: {
         invitedBy: { select: { id: true, name: true, avatarUrl: true } },
+        workspace: { select: { name: true } },
       },
     });
 
-    return NextResponse.json({ invitation }, { status: 201 });
+    // Tự động gửi email mời nếu Admin có nhập email và máy chủ đã cấu hình RESEND_API_KEY
+    let emailSent = false;
+    if (normalizedEmail) {
+      const inviteUrl = `${getAppBaseUrl(request)}/invite/${invitation.token}`;
+      const roleLabels: Record<Role, string> = {
+        ADMIN: "Quản trị viên (Admin)",
+        MEMBER: "Thành viên (Member)",
+        VIEWER: "Chỉ xem (Viewer)",
+      };
+      const emailRes = await sendWorkspaceInviteEmail({
+        to: normalizedEmail,
+        inviterName: invitation.invitedBy.name,
+        workspaceName: invitation.workspace.name,
+        roleLabel: roleLabels[invitation.role],
+        inviteUrl,
+      });
+      emailSent = emailRes.sent;
+    }
+
+    return NextResponse.json({ invitation, emailSent }, { status: 201 });
   } catch (error) {
     console.error("Lỗi tạo link mời:", error);
     return NextResponse.json({ error: "Không thể tạo link mời" }, { status: 500 });

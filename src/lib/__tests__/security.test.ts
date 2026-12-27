@@ -35,5 +35,9 @@ describe("Kiểm thử buildProductionCsp (Production Seam 3)", () => {
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("https://res.cloudinary.com");
     expect(csp).toContain("https://api.dicebear.com");
+    expect(csp).toContain("https://accounts.google.com");
+    expect(csp).toContain("https://github.com");
+    expect(csp).toContain("https://lh3.googleusercontent.com");
+    expect(csp).toContain("https://avatars.githubusercontent.com");
   });
 });

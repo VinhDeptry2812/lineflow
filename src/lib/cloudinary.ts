@@ -19,6 +19,99 @@ export const ALLOWED_UPLOAD_MIME_TYPES = new Set([
 
 export const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // Giới hạn 5MB mỗi tệp
 
+export const ALLOWED_AVATAR_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+]);
+
+export const MAX_AVATAR_SIZE_BYTES = 2 * 1024 * 1024; // Giới hạn 2MB cho ảnh đại diện
+
+// Tải ảnh đại diện người dùng lên Cloudinary (hoặc fallback Data URL / local an toàn)
+export async function uploadAvatarImage(
+  file: File,
+  userId: string
+): Promise<UploadResult> {
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  const config = getCloudinaryConfig();
+
+  if (config) {
+    const { cloudName, apiKey, apiSecret } = config;
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = `lineflow/avatars/${userId}`;
+
+    // Tạo chữ ký SHA-1 theo chuẩn Cloudinary
+    const paramsToSign = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+    const signature = crypto
+      .createHash("sha1")
+      .update(paramsToSign)
+      .digest("hex");
+
+    const formData = new FormData();
+    formData.append(
+      "file",
+      new Blob([buffer], { type: file.type || "image/png" }),
+      file.name
+    );
+    formData.append("api_key", apiKey);
+    formData.append("timestamp", String(timestamp));
+    formData.append("folder", folder);
+    formData.append("signature", signature);
+
+    const res = await fetch(
+      `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+      { method: "POST", body: formData }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Lỗi tải ảnh đại diện lên Cloudinary: ${errText}`);
+    }
+
+    const data = (await res.json()) as {
+      secure_url: string;
+      public_id: string;
+    };
+
+    return {
+      fileUrl: data.secure_url,
+      publicId: data.public_id,
+      storageMode: "cloudinary",
+    };
+  }
+
+  // Fallback an toàn trên Vercel (filesystem chỉ đọc): mã hóa Data URL cho ảnh <= 1MB
+  if (process.env.VERCEL) {
+    if (buffer.byteLength > MAX_VERCEL_FALLBACK_BYTES) {
+      throw new Error(
+        "Chưa cấu hình Cloudinary. Chế độ dự phòng chỉ hỗ trợ ảnh đại diện tối đa 1MB."
+      );
+    }
+    const mime = file.type || "image/png";
+    return {
+      fileUrl: `data:${mime};base64,${buffer.toString("base64")}`,
+      publicId: null,
+      storageMode: "data-url",
+    };
+  }
+
+  // Fallback cục bộ khi chạy dev chưa có Cloudinary
+  const safeBaseName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeBaseName}`;
+  const relativeDir = path.join("uploads", "avatars", userId);
+  const absoluteDir = path.join(process.cwd(), "public", relativeDir);
+  await mkdir(absoluteDir, { recursive: true });
+  await writeFile(path.join(absoluteDir, uniqueName), buffer);
+
+  return {
+    fileUrl: `/${relativeDir.replace(/\\/g, "/")}/${uniqueName}`,
+    publicId: null,
+    storageMode: "local",
+  };
+}
+
 export interface UploadResult {
   fileUrl: string;
   publicId: string | null;

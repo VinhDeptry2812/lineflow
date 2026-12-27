@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, AlertTriangle, Layers, Tag, Trash2, X } from "lucide-react";
 import {
   ActivityItem,
@@ -24,6 +24,7 @@ import {
 import { cn, toDateInputValue } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { MarkdownText } from "@/components/ui/markdown-text";
+import { MarkdownToolbar } from "@/components/ui/markdown-toolbar";
 import { TaskLinksSection } from "./task-links-section";
 import { TaskAttachmentsSection } from "./task-attachments-section";
 import { TaskSubtasksSection } from "./task-subtasks-section";
@@ -70,6 +71,7 @@ function TaskDetailModalContent({
   onUpdated,
 }: TaskDetailModalContentProps) {
   const { showToast } = useToast();
+  const descTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description ?? "");
@@ -502,21 +504,35 @@ function TaskDetailModalContent({
                 className="w-full text-lg font-semibold bg-transparent border-b border-transparent focus:border-indigo-500 focus:outline-none pb-1 text-slate-900 dark:text-zinc-50"
               />
               {editingDesc || !description.trim() ? (
-                <textarea
-                  disabled={!canEdit}
-                  rows={3}
-                  autoFocus={editingDesc}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  onBlur={() => {
-                    setEditingDesc(false);
-                    if (description !== (task.description ?? "")) {
-                      handleSaveMain({ description });
-                    }
-                  }}
-                  placeholder="Thêm mô tả chi tiết cho công việc (hỗ trợ **in đậm**, *in nghiêng*, `code`)…"
-                  className="w-full mt-3 text-sm text-slate-700 dark:text-zinc-300 bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 rounded-xl p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                />
+                <div className="mt-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#18181b] overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500/40 focus-within:border-indigo-500 transition">
+                  {canEdit && (
+                    <MarkdownToolbar
+                      textareaRef={descTextareaRef}
+                      value={description}
+                      onChange={setDescription}
+                    />
+                  )}
+                  <textarea
+                    ref={descTextareaRef}
+                    disabled={!canEdit}
+                    rows={4}
+                    autoFocus={editingDesc}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    onBlur={(e) => {
+                      // Không đóng chế độ sửa khi người dùng bấm nút trên thanh công cụ Markdown
+                      if (e.currentTarget.parentElement?.contains(e.relatedTarget as Node | null)) {
+                        return;
+                      }
+                      setEditingDesc(false);
+                      if (description !== (task.description ?? "")) {
+                        handleSaveMain({ description });
+                      }
+                    }}
+                    placeholder="Thêm mô tả chi tiết cho công việc (hỗ trợ Markdown: **in đậm**, *in nghiêng*, `code`, checklist)…"
+                    className="w-full text-sm text-slate-700 dark:text-zinc-300 bg-transparent p-3 focus:outline-none resize-y"
+                  />
+                </div>
               ) : (
                 <div
                   onClick={() => canEdit && setEditingDesc(true)}

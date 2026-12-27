@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   BarChart,
   Bar,
@@ -15,7 +15,7 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import { Loader2, Sparkles } from "lucide-react";
+import { Download, FileJson, Loader2, Sparkles } from "lucide-react";
 import {
   STATUS_COLUMNS,
   SprintItem,
@@ -23,6 +23,8 @@ import {
   WorkspaceMemberItem,
 } from "@/types/app";
 import { MarkdownText } from "@/components/ui/markdown-text";
+import { computeSprintBurndown } from "@/lib/burndown";
+import { exportTasksToCsv } from "@/lib/csv";
 
 interface AnalyticsViewProps {
   projectId: string;
@@ -88,41 +90,63 @@ export function AnalyticsView({
     };
   });
 
-  // Dữ liệu Burndown cho Active Sprint (ước lượng tuyến tính theo tiến độ hiện tại)
+  // Dữ liệu Burndown thực tế cho Active Sprint dựa trên lịch sử ngày hoàn thành task
   const activeSprint = sprints.find((s) => s.status === "ACTIVE") ?? sprints[0];
-  const activeSprintTasks = activeSprint
-    ? tasks.filter((t) => t.sprintId === activeSprint.id && t.type !== "EPIC")
-    : [];
-  const totalSprintPts = activeSprintTasks.reduce(
-    (acc, t) => acc + (t.storyPoints ?? 1),
-    0
+  const burndownResult = useMemo(
+    () => computeSprintBurndown(activeSprint, tasks),
+    [activeSprint, tasks]
   );
-  const doneSprintPts = activeSprintTasks
-    .filter((t) => t.status === "DONE")
-    .reduce((acc, t) => acc + (t.storyPoints ?? 1), 0);
-  const remainingPts = Math.max(0, totalSprintPts - doneSprintPts);
+  const burndownData = burndownResult.points;
 
-  const burndownData =
-    totalSprintPts > 0
-      ? [0, 2, 4, 6, 8, 10, 12, 14].map((day, idx) => {
-          const ideal = Math.max(
-            0,
-            Math.round(totalSprintPts * (1 - idx / 7))
-          );
-          const actual =
-            idx <= 3
-              ? Math.max(
-                  remainingPts,
-                  Math.round(totalSprintPts - (doneSprintPts * idx) / 3)
-                )
-              : remainingPts;
-          return {
-            day: `Ngày ${day}`,
-            "Lý tưởng": ideal,
-            "Thực tế": actual,
-          };
-        })
-      : [];
+  // Tải file báo cáo xuống máy người dùng
+  function triggerDownload(content: string, fileName: string, mimeType: string) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleExportCsv() {
+    const csv = exportTasksToCsv(tasks);
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    triggerDownload(csv, `lineflow-report-${dateStamp}.csv`, "text/csv;charset=utf-8;");
+  }
+
+  function handleExportJson() {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      projectId,
+      summary: {
+        totalTasks: tasks.length,
+        doneTasks: doneCount,
+        progressPercent,
+        statusDistribution: statusData,
+        memberWorkload: memberData,
+        sprintVelocity: velocityData,
+        activeSprintBurndown: burndownResult,
+      },
+      tasks: tasks.map((t) => ({
+        code: t.code,
+        title: t.title,
+        type: t.type,
+        status: t.status,
+        priority: t.priority,
+        storyPoints: t.storyPoints,
+        assignee: t.assignee?.name ?? null,
+        dueDate: t.dueDate,
+        labels: t.labels,
+      })),
+    };
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    triggerDownload(
+      JSON.stringify(payload, null, 2),
+      `lineflow-analytics-${dateStamp}.json`,
+      "application/json;charset=utf-8;"
+    );
+  }
 
   async function handleGenerateSummary() {
     setLoadingAi(true);
@@ -149,6 +173,36 @@ export function AnalyticsView({
 
   return (
     <div className="space-y-6">
+      {/* Thanh hành động xuất báo cáo CSV / JSON */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+            Tổng quan & Hiệu suất Sprint
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-zinc-400">
+            Biểu đồ Burndown được tính từ tiến độ hoàn thành thực tế từng ngày.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] hover:bg-slate-50 dark:hover:bg-white/[0.06] text-xs font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            Xuất CSV
+          </button>
+          <button
+            type="button"
+            onClick={handleExportJson}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] hover:bg-slate-50 dark:hover:bg-white/[0.06] text-xs font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <FileJson className="w-3.5 h-3.5" aria-hidden="true" />
+            Xuất JSON
+          </button>
+        </div>
+      </div>
+
       {/* Thẻ chỉ số tổng quan dạng Bento KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
@@ -347,6 +401,7 @@ export function AnalyticsView({
                     dataKey="Thực tế"
                     stroke="#6366f1"
                     strokeWidth={2.5}
+                    connectNulls={false}
                   />
                 </LineChart>
               </ResponsiveContainer>

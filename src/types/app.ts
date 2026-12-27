@@ -118,6 +118,8 @@ export interface TaskItem {
   labels: string[];
   dueDate: string | null;
   projectId: string;
+  createdAt?: string;
+  updatedAt?: string;
   sprintId: string | null;
   epicId: string | null;
   epic?: { id: string; code: string; title: string } | null;
@@ -259,3 +261,35 @@ export const TASK_LINK_META: Record<
 
 // Thang điểm Fibonacci tiêu chuẩn cho Story Points
 export const STORY_POINTS_OPTIONS = [1, 2, 3, 5, 8, 13];
+
+// Alias tương thích cho các module CSV / Burndown
+export type TaskStatusValue = TaskStatusType;
+export type TaskPriorityValue = TaskPriorityType;
+
+// Cấu trúc bộ lọc được lưu trong SavedView
+export interface SavedViewFilters {
+  searchQuery?: string;
+  statusFilter?: string;
+  priorityFilter?: string;
+  assigneeFilter?: string;
+  typeFilter?: string;
+  epicFilter?: string;
+  labelFilter?: string;
+  overdueOnly?: boolean;
+}
+
+// Chế độ xem bộ lọc đã lưu hiển thị trên Sidebar
+export interface SavedViewItem {
+  id: string;
+  name: string;
+  icon: string;
+  filters: SavedViewFilters;
+  isShared: boolean;
+  workspaceId: string;
+  projectId: string | null;
+  creatorId: string;
+  creator?: {
+    id: string;
+    name: string;
+  };
+}

@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Check, MessageSquare, Pencil, Send, Trash2, X } from "lucide-react";
 import { CommentItem, WorkspaceMemberItem } from "@/types/app";
 import { formatDateShort } from "@/lib/utils";
 import { formatMentionText } from "@/lib/mentions";
 import { MarkdownText } from "@/components/ui/markdown-text";
+import { MarkdownToolbar } from "@/components/ui/markdown-toolbar";
 
 interface TaskCommentsSectionProps {
   comments: CommentItem[];
@@ -18,7 +19,7 @@ interface TaskCommentsSectionProps {
   onDeleteComment: (commentId: string) => Promise<void>;
 }
 
-// Khu vực bình luận hỗ trợ gợi ý @mention thành viên trong Workspace
+// Khu vực bình luận hỗ trợ Markdown Toolbar & gợi ý @mention điều hướng bàn phím
 export function TaskCommentsSection({
   comments,
   members,
@@ -29,21 +30,28 @@ export function TaskCommentsSection({
   onEditComment,
   onDeleteComment,
 }: TaskCommentsSectionProps) {
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [newComment, setNewComment] = useState("");
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [activeMentionIdx, setActiveMentionIdx] = useState(0);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentText, setEditingCommentText] = useState("");
 
   const mentionCandidates = useMemo(() => {
     if (mentionQuery === null) return [];
     const q = mentionQuery.toLowerCase();
-    return members.filter((m) => m.user.name.toLowerCase().includes(q));
+    return members.filter(
+      (m) =>
+        m.user.name.toLowerCase().includes(q) ||
+        (m.user.email ?? "").toLowerCase().includes(q)
+    );
   }, [members, mentionQuery]);
 
   function handleCommentInputChange(val: string) {
     setNewComment(val);
     const match = val.match(/@([^\s@[\]()]*)$/);
     setMentionQuery(match ? match[1] : null);
+    setActiveMentionIdx(0);
   }
 
   function handleSelectMention(member: WorkspaceMemberItem) {
@@ -53,16 +61,67 @@ export function TaskCommentsSection({
     );
     setNewComment(replaced);
     setMentionQuery(null);
+    setActiveMentionIdx(0);
+    requestAnimationFrame(() => textareaRef.current?.focus());
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function handleTriggerMentionButton() {
+    const next = newComment.endsWith(" ") || newComment.length === 0
+      ? `${newComment}@`
+      : `${newComment} @`;
+    handleCommentInputChange(next);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }
+
+  function handleCommentKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (mentionCandidates.length > 0) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setActiveMentionIdx((prev) => (prev + 1) % mentionCandidates.length);
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setActiveMentionIdx(
+          (prev) =>
+            (prev - 1 + mentionCandidates.length) % mentionCandidates.length
+        );
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        const chosen =
+          mentionCandidates[activeMentionIdx] ?? mentionCandidates[0];
+        if (chosen) handleSelectMention(chosen);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setMentionQuery(null);
+        return;
+      }
+    }
+
+    // Cho phép gửi nhanh bằng Ctrl+Enter hoặc Cmd+Enter
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      void submitComment();
+    }
+  }
+
+  async function submitComment() {
     if (!newComment.trim()) return;
     const ok = await onAddComment(newComment.trim());
     if (ok) {
       setNewComment("");
       setMentionQuery(null);
+      setActiveMentionIdx(0);
     }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await submitComment();
   }
 
   async function handleSaveEdit(commentId: string) {
@@ -92,7 +151,9 @@ export function TaskCommentsSection({
                   {c.author.name}
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="tabular-nums">{formatDateShort(c.createdAt)}</span>
+                  <span className="tabular-nums">
+                    {formatDateShort(c.createdAt)}
+                  </span>
                   {isAuthor && !isEditing && (
                     <button
                       type="button"
@@ -156,39 +217,73 @@ export function TaskCommentsSection({
       {canEdit && (
         <div className="relative">
           {mentionCandidates.length > 0 && (
-            <div className="absolute bottom-full left-0 mb-1.5 w-64 rounded-xl border border-slate-200 dark:border-indigo-500/30 bg-white dark:bg-[#111114] shadow-xl p-1 z-20">
-              <div className="px-2 py-1 text-[10px] text-slate-500 dark:text-zinc-400 uppercase">
-                Nhắc đến thành viên
+            <div
+              role="listbox"
+              aria-label="Gợi ý nhắc tên thành viên"
+              className="absolute bottom-full left-0 mb-1.5 w-72 rounded-xl border border-slate-200 dark:border-indigo-500/30 bg-white dark:bg-[#111114] shadow-xl p-1 z-20"
+            >
+              <div className="px-2 py-1 text-[10px] text-slate-500 dark:text-zinc-400 uppercase flex items-center justify-between">
+                <span>Nhắc đến thành viên</span>
+                <span className="font-mono">↑↓ Enter</span>
               </div>
-              {mentionCandidates.map((m) => (
-                <button
-                  key={m.user.id}
-                  type="button"
-                  onClick={() => handleSelectMention(m)}
-                  className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-800 dark:text-zinc-200 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 flex items-center justify-between cursor-pointer"
-                >
-                  <span>{m.user.name}</span>
-                  <span className="text-[10px] text-slate-400 dark:text-zinc-500">
-                    {m.role}
-                  </span>
-                </button>
-              ))}
+              {mentionCandidates.map((m, idx) => {
+                const isSelected = idx === activeMentionIdx;
+                return (
+                  <button
+                    key={m.user.id}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onMouseEnter={() => setActiveMentionIdx(idx)}
+                    onClick={() => handleSelectMention(m)}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between cursor-pointer transition-colors ${
+                      isSelected
+                        ? "bg-indigo-50 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-200 font-medium"
+                        : "text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    <span className="truncate">{m.user.name}</span>
+                    <span className="text-[10px] text-slate-400 dark:text-zinc-500 ml-2 shrink-0">
+                      {m.role}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="flex gap-2">
-            <input
+          <form
+            onSubmit={handleSubmit}
+            className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#18181b] overflow-hidden focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 transition"
+          >
+            <MarkdownToolbar
+              textareaRef={textareaRef}
+              value={newComment}
+              onChange={handleCommentInputChange}
+              showMentionButton
+              onTriggerMention={handleTriggerMentionButton}
+            />
+            <textarea
+              ref={textareaRef}
+              rows={2}
               value={newComment}
               onChange={(e) => handleCommentInputChange(e.target.value)}
-              placeholder="Viết bình luận… (gõ @ để nhắc tên đồng đội)"
-              className="flex-1 text-xs px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#18181b] text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-white/10 focus:outline-none focus:border-indigo-500"
+              onKeyDown={handleCommentKeyDown}
+              placeholder="Viết bình luận… (hỗ trợ Markdown, gõ @ để nhắc đồng đội, Ctrl+Enter để gửi)"
+              className="w-full text-xs px-3 py-2 bg-transparent text-slate-900 dark:text-zinc-100 focus:outline-none resize-none"
             />
-            <button
-              type="submit"
-              className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5" aria-hidden="true" /> Gửi
-            </button>
+            <div className="flex items-center justify-between px-3 py-1.5 border-t border-slate-200/70 dark:border-white/[0.06]">
+              <span className="text-[10px] text-slate-400 dark:text-zinc-500">
+                Ctrl + Enter để gửi nhanh
+              </span>
+              <button
+                type="submit"
+                disabled={!newComment.trim()}
+                className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Send className="w-3 h-3" aria-hidden="true" /> Gửi
+              </button>
+            </div>
           </form>
         </div>
       )}

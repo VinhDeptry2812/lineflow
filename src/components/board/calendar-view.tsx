@@ -17,6 +17,7 @@ interface CalendarViewProps {
   canEdit: boolean;
   onSelectTask: (task: TaskItem) => void;
   onQuickCreateForDate: (dateKey: string) => void;
+  onRescheduleTask?: (taskId: string, newDateKey: string) => Promise<void> | void;
 }
 
 const WEEKDAY_LABELS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
@@ -43,10 +44,13 @@ export function CalendarView({
   canEdit,
   onSelectTask,
   onQuickCreateForDate,
+  onRescheduleTask,
 }: CalendarViewProps) {
   const now = new Date();
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+  const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
 
   const cells = useMemo(
     () => buildCalendarMonthDays(viewYear, viewMonth, tasks),
@@ -137,6 +141,11 @@ export function CalendarView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
+          {canEdit && onRescheduleTask && (
+            <span className="px-2.5 py-1 rounded-full bg-indigo-50/80 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/25 text-indigo-700 dark:text-indigo-300">
+              Kéo thả thẻ sang ngày khác để đổi hạn chót
+            </span>
+          )}
           {unscheduledCount > 0 && (
             <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 tabular-nums">
               {unscheduledCount} việc chưa đặt hạn chót
@@ -179,17 +188,44 @@ export function CalendarView({
         </div>
 
         <div className="grid grid-cols-7 divide-x divide-y divide-slate-200/70 dark:divide-white/[0.06]">
-          {cells.map((cell) => (
-            <div
-              key={cell.dateKey}
-              className={cn(
-                "group min-h-[118px] p-2 flex flex-col gap-1.5 transition-colors",
-                !cell.isCurrentMonth &&
-                  "bg-slate-50/70 dark:bg-black/25 text-slate-400 dark:text-zinc-600",
-                cell.isToday &&
-                  "bg-indigo-50/50 dark:bg-indigo-500/[0.07]"
-              )}
-            >
+          {cells.map((cell) => {
+            const isDropTarget = dropTargetDate === cell.dateKey;
+            return (
+              <div
+                key={cell.dateKey}
+                onDragOver={(e) => {
+                  if (!canEdit || !onRescheduleTask) return;
+                  e.preventDefault();
+                  if (dropTargetDate !== cell.dateKey) {
+                    setDropTargetDate(cell.dateKey);
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dropTargetDate === cell.dateKey) {
+                    setDropTargetDate(null);
+                  }
+                }}
+                onDrop={(e) => {
+                  if (!canEdit || !onRescheduleTask) return;
+                  e.preventDefault();
+                  const taskId =
+                    e.dataTransfer.getData("text/plain") || draggedTaskId;
+                  setDropTargetDate(null);
+                  setDraggedTaskId(null);
+                  if (taskId) {
+                    void onRescheduleTask(taskId, cell.dateKey);
+                  }
+                }}
+                className={cn(
+                  "group min-h-[118px] p-2 flex flex-col gap-1.5 transition-colors",
+                  !cell.isCurrentMonth &&
+                    "bg-slate-50/70 dark:bg-black/25 text-slate-400 dark:text-zinc-600",
+                  cell.isToday &&
+                    "bg-indigo-50/50 dark:bg-indigo-500/[0.07]",
+                  isDropTarget &&
+                    "ring-2 ring-inset ring-indigo-500 bg-indigo-100/70 dark:bg-indigo-500/20"
+                )}
+              >
               <div className="flex items-center justify-between">
                 <span
                   className={cn(
@@ -224,10 +260,22 @@ export function CalendarView({
                     <button
                       key={task.id}
                       type="button"
+                      draggable={Boolean(canEdit && onRescheduleTask)}
+                      onDragStart={(e) => {
+                        if (!canEdit || !onRescheduleTask) return;
+                        setDraggedTaskId(task.id);
+                        e.dataTransfer.setData("text/plain", task.id);
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
+                      onDragEnd={() => {
+                        setDraggedTaskId(null);
+                        setDropTargetDate(null);
+                      }}
                       onClick={() => onSelectTask(task)}
-                      title={`${task.code}: ${task.title}`}
+                      title={`${task.code}: ${task.title}${canEdit ? " (Kéo thả sang ngày khác để đổi hạn chót)" : ""}`}
                       className={cn(
                         "w-full text-left px-1.5 py-1 rounded-md border text-[11px] leading-tight truncate transition cursor-pointer",
+                        draggedTaskId === task.id && "opacity-50",
                         isDone
                           ? "bg-emerald-50/80 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/25 text-slate-500 dark:text-zinc-400 line-through"
                           : overdue
@@ -247,7 +295,8 @@ export function CalendarView({
                 })}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

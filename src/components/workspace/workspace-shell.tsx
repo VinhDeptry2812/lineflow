@@ -8,6 +8,7 @@ import { useGSAP } from "@gsap/react";
 import { Menu, Plus, Settings, Sparkles } from "lucide-react";
 import {
   IssueTypeValue,
+  SavedViewItem,
   SprintItem,
   TaskItem,
   TaskPriorityType,
@@ -146,6 +147,7 @@ export function WorkspaceShell({
   );
   const [tasks, setTasks] = useState<TaskItem[]>(initialTasks);
   const [sprints, setSprints] = useState<SprintItem[]>(initialSprints);
+  const [savedViews, setSavedViews] = useState<SavedViewItem[]>([]);
   const [loadedProjectId, setLoadedProjectId] = useState<string | null>(
     initialProjectId
   );
@@ -298,6 +300,24 @@ export function WorkspaceShell({
       cancelled = true;
     };
   }, [currentProject?.id, initialProjectId]);
+
+  // Tải danh sách Saved Views khi đổi Workspace
+  useEffect(() => {
+    const wsId = currentWorkspace?.id;
+    if (!wsId) return;
+    let cancelled = false;
+    fetch(`/api/views?workspaceId=${encodeURIComponent(wsId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.views) {
+          setSavedViews(data.views);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [currentWorkspace?.id]);
 
   // Tự làm mới dữ liệu nhẹ nhàng khi người dùng quay lại tab (giãn cách tối thiểu 15 giây)
   useEffect(() => {
@@ -518,6 +538,96 @@ export function WorkspaceShell({
     }
   }
 
+  // Đổi hạn chót công việc khi kéo thả trên Lịch tháng (Optimistic UI + rollback nếu lỗi)
+  async function handleRescheduleTask(taskId: string, newDateKey: string) {
+    if (!canEdit) return;
+    const prevTasks = tasks;
+    const nextIso = `${newDateKey}T12:00:00.000Z`;
+    setTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, dueDate: nextIso } : t))
+    );
+
+    const res = await fetch(`/api/tasks/${taskId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dueDate: nextIso }),
+    });
+
+    if (!res.ok) {
+      setTasks(prevTasks);
+      showToast("Không thể đổi hạn chót công việc", "error");
+      return;
+    }
+    showToast(`Đã dời hạn chót sang ngày ${newDateKey}`, "success");
+    if (currentProject?.id) {
+      await fetchTasks(currentProject.id);
+    }
+  }
+
+  // Lưu bộ lọc hiện tại thành Saved View
+  async function handleSaveCurrentView(name: string, isShared: boolean) {
+    if (!currentWorkspace) return false;
+    const res = await fetch("/api/views", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        workspaceId: currentWorkspace.id,
+        projectId: currentProject?.id ?? null,
+        name,
+        isShared,
+        filters: {
+          searchQuery,
+          statusFilter,
+          priorityFilter,
+          assigneeFilter,
+          typeFilter,
+          epicFilter,
+          labelFilter,
+          overdueOnly,
+        },
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error ?? "Không thể lưu chế độ xem", "error");
+      return false;
+    }
+    setSavedViews((prev) => [data.view, ...prev]);
+    showToast(`Đã lưu chế độ xem "${name}"`, "success");
+    return true;
+  }
+
+  // Áp dụng toàn bộ bộ lọc từ một Saved View trên Sidebar
+  function handleApplySavedView(view: SavedViewItem) {
+    const f = view.filters ?? {};
+    if (view.projectId && view.projectId !== currentProject?.id) {
+      setSelectedProjectId(view.projectId);
+    }
+    setSearchQuery(f.searchQuery ?? "");
+    setStatusFilter(f.statusFilter ?? "ALL");
+    setPriorityFilter(f.priorityFilter ?? "ALL");
+    setAssigneeFilter(f.assigneeFilter ?? "ALL");
+    setTypeFilter(f.typeFilter ?? "ALL");
+    setEpicFilter(f.epicFilter ?? "ALL");
+    setLabelFilter(f.labelFilter ?? "ALL");
+    setOverdueOnly(Boolean(f.overdueOnly));
+    setActiveTab("list");
+    showToast(`Đã áp dụng chế độ xem "${view.name}"`, "info");
+  }
+
+  // Xóa một Saved View khỏi Sidebar
+  async function handleDeleteSavedView(viewId: string) {
+    const res = await fetch(`/api/views/${encodeURIComponent(viewId)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      showToast("Không thể xóa chế độ xem", "error");
+      return;
+    }
+    setSavedViews((prev) => prev.filter((v) => v.id !== viewId));
+    showToast("Đã xóa chế độ xem đã lưu", "info");
+  }
+
   useEffect(() => {
     if (!mobileMenuOpen) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -577,6 +687,9 @@ export function WorkspaceShell({
         onOpenMembers={() => setMembersModalOpen(true)}
         onOpenProfile={() => setProfileModalOpen(true)}
         onToggleTheme={handleToggleTheme}
+        savedViews={savedViews}
+        onApplySavedView={handleApplySavedView}
+        onDeleteSavedView={handleDeleteSavedView}
       />
 
       {/* Khu vực nội dung chính */}
@@ -715,6 +828,7 @@ export function WorkspaceShell({
           members={currentWorkspace?.members ?? []}
           epics={epics}
           availableLabels={availableLabels}
+          onSaveView={handleSaveCurrentView}
         />
 
         {/* Nội dung chính */}
@@ -771,6 +885,7 @@ export function WorkspaceShell({
                   setCreateDefaultDueDate(dateKey);
                   setCreateModalOpen(true);
                 }}
+                onRescheduleTask={handleRescheduleTask}
               />
             </div>
           ) : activeTab === "list" || activeTab === "mytasks" ? (
@@ -778,6 +893,7 @@ export function WorkspaceShell({
               <ListView
                 tasks={filteredTasks}
                 sprints={sprints}
+                projectId={currentProject?.id}
                 projectKey={currentProject?.key}
                 canEdit={canEdit}
                 onSelectTask={(t) => setSelectedTask(t)}

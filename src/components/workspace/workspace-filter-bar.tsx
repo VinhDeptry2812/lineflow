@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import {
   Activity,
   BarChart3,
+  BookmarkPlus,
   CalendarDays,
   CheckCircle2,
   Kanban,
@@ -54,6 +56,7 @@ interface WorkspaceFilterBarProps {
   members: WorkspaceMemberItem[];
   epics: TaskItem[];
   availableLabels: string[];
+  onSaveView?: (name: string, isShared: boolean) => Promise<boolean>;
 }
 
 const TAB_ITEMS: { id: ActiveTab; label: string; icon: typeof Kanban }[] = [
@@ -95,7 +98,39 @@ export function WorkspaceFilterBar({
   members,
   epics,
   availableLabels,
+  onSaveView,
 }: WorkspaceFilterBarProps) {
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [viewName, setViewName] = useState("");
+  const [isShared, setIsShared] = useState(false);
+  const [savingView, setSavingView] = useState(false);
+
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() ||
+      statusFilter !== "ALL" ||
+      priorityFilter !== "ALL" ||
+      assigneeFilter !== "ALL" ||
+      typeFilter !== "ALL" ||
+      epicFilter !== "ALL" ||
+      labelFilter !== "ALL" ||
+      overdueOnly
+  );
+
+  async function handleSaveViewSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!onSaveView || !viewName.trim()) return;
+    setSavingView(true);
+    try {
+      const ok = await onSaveView(viewName.trim(), isShared);
+      if (ok) {
+        setViewName("");
+        setIsShared(false);
+        setSaveOpen(false);
+      }
+    } finally {
+      setSavingView(false);
+    }
+  }
   return (
     <div className="px-4 lg:px-6 py-2.5 border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-50/70 dark:bg-[#0d0d10]/80 flex flex-wrap items-center justify-between gap-2.5">
       {/* Thanh chuyển tab dạng Segmented Control */}
@@ -265,6 +300,64 @@ export function WorkspaceFilterBar({
         >
           Quá hạn
         </button>
+
+        {/* Nút lưu bộ lọc hiện tại thành Saved View trên Sidebar */}
+        {onSaveView && hasActiveFilters && (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setSaveOpen((v) => !v)}
+              className="h-8 text-xs px-2.5 rounded-lg border border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 font-medium inline-flex items-center gap-1.5 tactile-press cursor-pointer"
+            >
+              <BookmarkPlus className="w-3.5 h-3.5" aria-hidden="true" />
+              Lưu view
+            </button>
+            {saveOpen && (
+              <form
+                onSubmit={handleSaveViewSubmit}
+                className="absolute right-0 top-full mt-2 w-64 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#111114] shadow-xl p-3 space-y-2.5 z-30"
+              >
+                <div className="text-xs font-semibold text-slate-800 dark:text-zinc-100">
+                  Lưu chế độ xem hiện tại
+                </div>
+                <input
+                  required
+                  minLength={2}
+                  maxLength={60}
+                  value={viewName}
+                  onChange={(e) => setViewName(e.target.value)}
+                  placeholder="Ví dụ: Bug gấp của tôi…"
+                  className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500"
+                />
+                <label className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-zinc-400 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isShared}
+                    onChange={(e) => setIsShared(e.target.checked)}
+                    className="rounded accent-indigo-600"
+                  />
+                  Chia sẻ cho toàn Workspace
+                </label>
+                <div className="flex justify-end gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setSaveOpen(false)}
+                    className="px-2.5 py-1 rounded-md text-xs text-slate-500 hover:text-slate-800 dark:hover:text-zinc-200 cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingView || viewName.trim().length < 2}
+                    className="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
+                  >
+                    {savingView ? "Đang lưu…" : "Lưu lại"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

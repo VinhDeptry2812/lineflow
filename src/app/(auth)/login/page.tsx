@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
 
 // Danh sách tài khoản Demo nhanh để trải nghiệm các vai trò phân quyền RBAC
 const DEMO_ACCOUNTS = [
@@ -90,6 +91,8 @@ export default function LoginPage() {
       }
     >
       <div className="space-y-5">
+        <SocialAuthButtons disabled={loading} />
+
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -125,12 +128,20 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label
-              htmlFor="login-password"
-              className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5"
-            >
-              Mật khẩu
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-medium text-slate-700 dark:text-zinc-300"
+              >
+                Mật khẩu
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+              >
+                Quên mật khẩu?
+              </Link>
+            </div>
             <div className="relative">
               <Lock
                 className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"

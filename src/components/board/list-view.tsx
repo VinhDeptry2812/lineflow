@@ -8,6 +8,7 @@ import {
   Download,
   MessageSquare,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import {
@@ -19,12 +20,15 @@ import {
   TaskPriorityType,
   TaskStatusType,
 } from "@/types/app";
-import { cn, exportTasksToCsv, formatDateShort, isTaskOverdue } from "@/lib/utils";
+import { cn, formatDateShort, isTaskOverdue } from "@/lib/utils";
+import { exportTasksToCsv } from "@/lib/csv";
+import { ImportCsvModal } from "@/components/task/import-csv-modal";
 import { useToast } from "@/components/ui/toast";
 
 interface ListViewProps {
   tasks: TaskItem[];
   sprints?: SprintItem[];
+  projectId?: string;
   projectKey?: string;
   canEdit: boolean;
   onSelectTask: (task: TaskItem) => void;
@@ -32,10 +36,11 @@ interface ListViewProps {
   onBulkUpdated?: () => Promise<void>;
 }
 
-// Giao diện bảng danh sách công việc kiểu Linear (hỗ trợ chọn nhiều & Bulk Actions)
+// Giao diện bảng danh sách công việc kiểu Linear (hỗ trợ chọn nhiều, Bulk Actions & Xuất/Nhập CSV)
 export function ListView({
   tasks,
   sprints = [],
+  projectId,
   projectKey = "lineflow",
   canEdit,
   onSelectTask,
@@ -46,6 +51,19 @@ export function ListView({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+
+  // Xuất danh sách công việc đang lọc ra file CSV chuẩn UTF-8 BOM tiếng Việt
+  function handleExportCsv() {
+    const csv = exportTasksToCsv(tasks);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${projectKey.toLowerCase()}-tasks-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   const visibleTaskIdSet = useMemo(() => new Set(tasks.map((t) => t.id)), [tasks]);
 
@@ -125,16 +143,39 @@ export function ListView({
             </span>
           )}
         </span>
-        <button
-          type="button"
-          disabled={tasks.length === 0}
-          onClick={() => exportTasksToCsv(tasks, projectKey)}
-          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-indigo-500/50 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 tactile-press cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" aria-hidden="true" />
-          Xuất CSV
-        </button>
+        <div className="flex items-center gap-2">
+          {canEdit && projectId && (
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-indigo-500/50 text-xs font-medium inline-flex items-center gap-1.5 tactile-press cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              Nhập CSV
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={tasks.length === 0}
+            onClick={handleExportCsv}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-indigo-500/50 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 tactile-press cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            Xuất CSV
+          </button>
+        </div>
       </div>
+
+      {projectId && (
+        <ImportCsvModal
+          open={importOpen}
+          projectId={projectId}
+          onClose={() => setImportOpen(false)}
+          onImported={async () => {
+            if (onBulkUpdated) await onBulkUpdated();
+          }}
+        />
+      )}
 
       <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">

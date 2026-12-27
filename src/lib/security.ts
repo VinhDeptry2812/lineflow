@@ -22,18 +22,18 @@ export function sanitizeAvatarUrl(rawUrl?: string | null): string | null {
   return parsed.toString();
 }
 
-// Tạo chuỗi Content-Security-Policy chuẩn Production tương thích Next.js, Cloudinary & DiceBear
+// Tạo chuỗi Content-Security-Policy chuẩn Production tương thích Next.js, Cloudinary, DiceBear & OAuth
 export function buildProductionCsp(): string {
   return [
     "default-src 'self'",
     "base-uri 'self'",
     "frame-ancestors 'none'",
     "object-src 'none'",
-    "form-action 'self'",
+    "form-action 'self' https://accounts.google.com https://github.com",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https://res.cloudinary.com https://api.dicebear.com",
+    "img-src 'self' data: blob: https://res.cloudinary.com https://api.dicebear.com https://lh3.googleusercontent.com https://avatars.githubusercontent.com",
     "connect-src 'self' https://api.cloudinary.com https://res.cloudinary.com",
   ].join("; ");
 }

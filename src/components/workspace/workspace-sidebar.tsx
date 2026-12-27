@@ -3,17 +3,20 @@
 import { useState } from "react";
 import { signOut } from "next-auth/react";
 import {
+  Bookmark,
   FolderKanban,
+  Globe2,
   LogOut,
   Moon,
   Plus,
   Search,
   Sparkles,
   Sun,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
-import { ProjectItem, WorkspaceItem } from "@/types/app";
+import { ProjectItem, SavedViewItem, WorkspaceItem } from "@/types/app";
 import { cn } from "@/lib/utils";
 
 interface WorkspaceSidebarProps {
@@ -37,6 +40,9 @@ interface WorkspaceSidebarProps {
   onOpenMembers: () => void;
   onOpenProfile: () => void;
   onToggleTheme: () => void;
+  savedViews?: SavedViewItem[];
+  onApplySavedView?: (view: SavedViewItem) => void;
+  onDeleteSavedView?: (viewId: string) => void;
 }
 
 // Thanh điều hướng Sidebar bên trái (hỗ trợ cả Desktop và Mobile Drawer)
@@ -56,6 +62,9 @@ export function WorkspaceSidebar({
   onOpenMembers,
   onOpenProfile,
   onToggleTheme,
+  savedViews = [],
+  onApplySavedView,
+  onDeleteSavedView,
 }: WorkspaceSidebarProps) {
   const [newWorkspaceOpen, setNewWorkspaceOpen] = useState(false);
   const [newWorkspaceName, setNewWorkspaceName] = useState("");
@@ -279,6 +288,62 @@ export function WorkspaceSidebar({
               })}
             </div>
           </div>
+
+          {/* Chế độ xem đã lưu (Saved Views) */}
+          {savedViews.length > 0 && onApplySavedView && (
+            <div>
+              <div className="flex items-center justify-between px-2 mb-2">
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  <Bookmark className="w-3 h-3" aria-hidden="true" />
+                  <span>Chế độ xem đã lưu</span>
+                </div>
+              </div>
+              <div className="space-y-1">
+                {savedViews.map((view) => {
+                  const canRemove =
+                    view.creatorId === currentUser.id ||
+                    currentWorkspace?.currentUserRole === "ADMIN";
+                  return (
+                    <div
+                      key={view.id}
+                      className="group flex items-center justify-between gap-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.05] pr-1"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onApplySavedView(view);
+                          onCloseMobile();
+                        }}
+                        className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 text-left text-xs text-slate-600 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-300 cursor-pointer"
+                      >
+                        <Bookmark
+                          className="w-3 h-3 shrink-0 text-indigo-500 dark:text-indigo-400"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{view.name}</span>
+                        {view.isShared && (
+                          <Globe2
+                            className="w-3 h-3 shrink-0 text-slate-400 dark:text-zinc-500"
+                            aria-label="Chia sẻ toàn Workspace"
+                          />
+                        )}
+                      </button>
+                      {canRemove && onDeleteSavedView && (
+                        <button
+                          type="button"
+                          aria-label={`Xóa chế độ xem ${view.name}`}
+                          onClick={() => onDeleteSavedView(view.id)}
+                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-opacity cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Thành viên Workspace */}
           <div>

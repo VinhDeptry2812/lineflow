@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
 import { evaluatePasswordStrength } from "@/lib/password-strength";
 
 const STRENGTH_BAR_COLORS: Record<number, string> = {
@@ -97,7 +98,9 @@ function RegisterFormContent() {
         </>
       }
     >
-      <form onSubmit={handleRegister} className="space-y-4">
+      <div className="space-y-4">
+        <SocialAuthButtons disabled={loading} />
+        <form onSubmit={handleRegister} className="space-y-4">
         <div>
           <label
             htmlFor="register-name"
@@ -232,7 +235,8 @@ function RegisterFormContent() {
           {loading ? "Đang tạo tài khoản…" : "Đăng ký & Bắt đầu"}
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
         </button>
-      </form>
+        </form>
+      </div>
     </AuthShell>
   );
 }
