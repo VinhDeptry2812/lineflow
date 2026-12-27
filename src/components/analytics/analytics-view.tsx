@@ -30,6 +30,7 @@ import {
   formatDurationHours,
 } from "@/lib/metrics";
 import { exportTasksToCsv } from "@/lib/csv";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface AnalyticsViewProps {
   projectId: string;
@@ -57,13 +58,14 @@ export function AnalyticsView({
   sprints = [],
   members,
 }: AnalyticsViewProps) {
+  const { t, locale, getStatusLabel } = useI18n();
   const [summary, setSummary] = useState<string>("");
   const [aiSource, setAiSource] = useState<string | null>(null);
   const [loadingAi, setLoadingAi] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   const statusData = STATUS_COLUMNS.map((col) => ({
-    name: col.label,
+    name: getStatusLabel(col.id, col.label),
     value: tasks.filter((t) => t.status === col.id).length,
   }));
 
@@ -73,7 +75,7 @@ export function AnalyticsView({
       tasks: tasks.filter((t) => t.assigneeId === m.user.id).length,
     })),
     {
-      name: "Chưa giao",
+      name: t.common.unassigned,
       tasks: tasks.filter((t) => !t.assigneeId).length,
     },
   ];
@@ -81,6 +83,9 @@ export function AnalyticsView({
   const doneCount = tasks.filter((t) => t.status === "DONE").length;
   const progressPercent =
     tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
+
+  const committedKey = locale === "vi" ? "Cam kết" : "Committed";
+  const completedKey = locale === "vi" ? "Hoàn thành" : "Completed";
 
   // Dữ liệu Sprint Velocity (Story Points cam kết vs hoàn thành)
   const velocityData = sprints.slice(0, 6).reverse().map((sp) => {
@@ -91,8 +96,8 @@ export function AnalyticsView({
       .reduce((acc, t) => acc + (t.storyPoints ?? 0), 0);
     return {
       name: sp.name.split("—")[0].trim(),
-      "Cam kết": committed,
-      "Hoàn thành": completed,
+      [committedKey]: committed,
+      [completedKey]: completed,
     };
   });
 
@@ -178,13 +183,13 @@ export function AnalyticsView({
       const res = await fetch("/api/ai/summary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId }),
+        body: JSON.stringify({ projectId, locale }),
         signal: controller.signal,
       });
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        setSummary(errData.error ?? "Không thể tóm tắt tiến độ lúc này.");
+        setSummary(errData.error ?? t.common.unknownError);
         return;
       }
 
@@ -210,7 +215,7 @@ export function AnalyticsView({
       setSummary(accumulated);
     } catch (err) {
       if ((err as { name?: string })?.name !== "AbortError") {
-        setSummary("Lỗi kết nối khi nhận luồng tóm tắt AI.");
+        setSummary(t.common.networkError);
       }
     } finally {
       abortRef.current = null;
@@ -229,10 +234,12 @@ export function AnalyticsView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
-            Tổng quan & Hiệu suất Sprint
+            {t.analytics.title}
           </h3>
           <p className="text-xs text-slate-500 dark:text-zinc-400">
-            Biểu đồ Burndown được tính từ tiến độ hoàn thành thực tế từng ngày.
+            {locale === "vi"
+              ? "Biểu đồ Burndown được tính từ tiến độ hoàn thành thực tế từng ngày."
+              : "Burndown charts are computed from daily task completion timestamps."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -242,7 +249,7 @@ export function AnalyticsView({
             className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] hover:bg-slate-50 dark:hover:bg-white/[0.06] text-xs font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Xuất CSV
+            {t.common.exportCsv}
           </button>
           <button
             type="button"
@@ -250,42 +257,42 @@ export function AnalyticsView({
             className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] hover:bg-slate-50 dark:hover:bg-white/[0.06] text-xs font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <FileJson className="w-3.5 h-3.5" aria-hidden="true" />
-            Xuất JSON
+            JSON
           </button>
         </div>
       </div>
 
       {/* Thẻ chỉ số tổng quan dạng Bento KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
-        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 shadow-2xs">
           <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
-            Tổng số công việc
+            {t.analytics.totalTasks}
           </div>
-          <div className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50 mt-1.5 tabular-nums">
+          <div className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50 mt-1 tabular-nums">
             {tasks.length}
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 shadow-2xs">
           <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
-            Đang thực hiện
+            {t.enums.status.IN_PROGRESS}
           </div>
-          <div className="text-2xl font-bold tracking-tight text-indigo-600 dark:text-indigo-400 mt-1.5 tabular-nums">
+          <div className="text-2xl font-bold tracking-tight text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
             {inProgressCount}
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 shadow-2xs">
           <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
-            Đã hoàn thành
+            {t.analytics.completionRate}
           </div>
-          <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 mt-1.5 tabular-nums">
+          <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
             {doneCount}{" "}
             <span className="text-sm font-normal text-slate-500 dark:text-zinc-400">
               ({progressPercent}%)
             </span>
           </div>
-          <div className="mt-3 h-1.5 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+          <div className="mt-2.5 h-1.5 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
             <div
               className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-[width] duration-300 ease-out"
               style={{ width: `${progressPercent}%` }}
@@ -293,47 +300,47 @@ export function AnalyticsView({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 shadow-2xs">
           <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
-            Khẩn cấp chưa xong
+            {t.enums.priority.URGENT}
           </div>
-          <div className="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400 mt-1.5 tabular-nums">
+          <div className="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
             {urgentOpenCount}
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 shadow-2xs">
           <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
-            Cycle Time TB
+            Cycle Time
           </div>
-          <div className="text-xl font-bold tracking-tight text-indigo-600 dark:text-indigo-400 mt-1.5 tabular-nums">
+          <div className="text-xl font-bold tracking-tight text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
             {formatDurationHours(cycleLead.avgCycleTimeHours)}
           </div>
           <div className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1">
-            Từ Đang làm → Xong
+            {t.enums.status.IN_PROGRESS} → {t.enums.status.DONE}
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 shadow-2xs">
           <div className="text-xs font-medium text-slate-500 dark:text-zinc-400">
-            Lead Time TB
+            Lead Time
           </div>
-          <div className="text-xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 mt-1.5 tabular-nums">
+          <div className="text-xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
             {formatDurationHours(cycleLead.avgLeadTimeHours)}
           </div>
           <div className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1">
-            Từ Tạo mới → Xong
+            {t.common.create} → {t.enums.status.DONE}
           </div>
         </div>
       </div>
 
       {/* Khung AI Tóm tắt tiến độ */}
-      <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-500/[0.07] p-5 space-y-3">
+      <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-500/[0.07] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
             <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
-              AI Tóm tắt Tiến độ Dự án
+              {t.analytics.aiSummaryTitle}
             </h3>
             {aiSource && (
               <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-indigo-300/80 dark:border-indigo-500/30 bg-indigo-100/80 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
@@ -348,7 +355,7 @@ export function AnalyticsView({
                 onClick={handleStopSummary}
                 className="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-xs font-semibold cursor-pointer"
               >
-                Dừng
+                {t.common.cancel}
               </button>
             )}
             <button
@@ -360,12 +367,12 @@ export function AnalyticsView({
               {loadingAi ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                  Đang stream báo cáo…
+                  {t.analytics.generating}
                 </>
               ) : (
                 <>
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  Tạo báo cáo AI
+                  {t.analytics.generateSummary}
                 </>
               )}
             </button>
@@ -378,17 +385,17 @@ export function AnalyticsView({
             className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed"
           />
         ) : (
-          <p className="text-xs text-zinc-500">
-            Nhấn &quot;Tạo báo cáo AI&quot; để AI phân tích tình trạng dự án, các task khẩn cấp và gợi ý bước tiếp theo.
+          <p className="text-xs text-slate-500 dark:text-zinc-400">
+            {t.analytics.generateSummary}
           </p>
         )}
       </div>
 
       {/* Biểu đồ dạng Bento Box Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-4">
-            Phân bổ theo trạng thái
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 shadow-2xs">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-3">
+            {t.analytics.statusDistTitle}
           </h4>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -427,9 +434,9 @@ export function AnalyticsView({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-4">
-            Khối lượng công việc theo thành viên
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 shadow-2xs">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-3">
+            {t.analytics.workloadTitle}
           </h4>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -447,9 +454,9 @@ export function AnalyticsView({
       {/* Biểu đồ Scrum: Sprint Velocity & Sprint Burndown */}
       {(velocityData.length > 0 || burndownData.length > 0) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-4">
-              Sprint Velocity (Story Points)
+          <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 shadow-2xs">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-3">
+              {t.analytics.velocityTitle} (Story Points)
             </h4>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -458,16 +465,16 @@ export function AnalyticsView({
                   <YAxis allowDecimals={false} stroke="#71717a" fontSize={12} />
                   <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Legend />
-                  <Bar dataKey="Cam kết" fill="#6366f1" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="Hoàn thành" fill="#10b981" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey={committedKey} fill="#6366f1" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey={completedKey} fill="#10b981" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-4">
-              Sprint Burndown ({activeSprint?.name ?? "Sprint hiện tại"})
+          <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 shadow-2xs">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-3">
+              {t.analytics.burndownTitle} ({activeSprint?.name ?? t.filter.activeSprintOnly})
             </h4>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -479,6 +486,7 @@ export function AnalyticsView({
                   <Line
                     type="monotone"
                     dataKey="Lý tưởng"
+                    name={locale === "vi" ? "Lý tưởng" : "Ideal"}
                     stroke="#64748b"
                     strokeDasharray="4 4"
                     dot={false}
@@ -486,6 +494,7 @@ export function AnalyticsView({
                   <Line
                     type="monotone"
                     dataKey="Thực tế"
+                    name={locale === "vi" ? "Thực tế" : "Actual"}
                     stroke="#6366f1"
                     strokeWidth={2.5}
                     connectNulls={false}
@@ -498,14 +507,14 @@ export function AnalyticsView({
       )}
       {/* Biểu đồ Sprint Burnup phát hiện Scope Creep */}
       {burnupResult.points.length > 0 && (
-        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-              Sprint Burnup &amp; Phạm vi ({activeSprint?.name ?? "Sprint hiện tại"})
+              Sprint Burnup ({activeSprint?.name ?? t.filter.activeSprintOnly})
             </h4>
             {burnupResult.scopeIncreased && (
               <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                Phát hiện mở rộng phạm vi (Scope Creep)
+                Scope Creep
               </span>
             )}
           </div>
@@ -519,6 +528,7 @@ export function AnalyticsView({
                 <Line
                   type="stepAfter"
                   dataKey="Tổng phạm vi"
+                  name={locale === "vi" ? "Tổng phạm vi" : "Total Scope"}
                   stroke="#f59e0b"
                   strokeWidth={2}
                   dot={false}
@@ -526,6 +536,7 @@ export function AnalyticsView({
                 <Line
                   type="monotone"
                   dataKey="Hoàn thành"
+                  name={locale === "vi" ? "Hoàn thành" : "Completed"}
                   stroke="#10b981"
                   strokeWidth={2.5}
                   connectNulls={false}

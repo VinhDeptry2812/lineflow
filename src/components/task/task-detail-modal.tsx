@@ -32,6 +32,7 @@ import { TaskCommentsSection } from "./task-comments-section";
 import { TaskAiToolbar } from "./task-ai-toolbar";
 import { TaskWorklogSection } from "./task-worklog-section";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface TaskDetailModalProps {
   task: TaskItem | null;
@@ -74,6 +75,7 @@ function TaskDetailModalContent({
   onUpdated,
 }: TaskDetailModalContentProps) {
   const { showToast } = useToast();
+  const { t, locale, getPriorityLabel, getStatusLabel, getIssueTypeLabel } = useI18n();
   const descTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [title, setTitle] = useState(task.title);
@@ -205,12 +207,17 @@ function TaskDetailModalContent({
         if (data.guardBlocked) {
           setStatus(task.status);
         }
-        showToast(data.error ?? "Không thể lưu thay đổi", "error");
+        showToast(data.error ?? t.common.unknownError, "error");
         return;
       }
       if (data.autoMovedToInProgress) {
         setStatus("IN_PROGRESS");
-        showToast("Tự động chuyển sang Đang thực hiện khi gán người phụ trách", "info");
+        showToast(
+          locale === "vi"
+            ? "Tự động chuyển sang Đang làm khi gán người phụ trách"
+            : "Automatically moved to In Progress on assignment",
+          "info"
+        );
       }
       if (data.blockWarning) {
         showToast(data.blockWarning, "info");
@@ -236,7 +243,12 @@ function TaskDetailModalContent({
     const data = await res.json().catch(() => ({}));
     if (data.autoCompletedTask) {
       setStatus("DONE");
-      showToast("100% Subtasks đã xong — tự động chuyển công việc sang Hoàn thành!", "success");
+      showToast(
+        locale === "vi"
+          ? "100% việc con đã xong — tự động chuyển sang Hoàn thành!"
+          : "All subtasks completed — task moved to Done!",
+        "success"
+      );
     }
     await onUpdated();
   }
@@ -265,7 +277,7 @@ function TaskDetailModalContent({
       { method: "DELETE" }
     );
     if (!res.ok) {
-      showToast("Không thể xóa công việc con", "error");
+      showToast(t.common.unknownError, "error");
       return;
     }
     await onUpdated();
@@ -280,7 +292,7 @@ function TaskDetailModalContent({
     });
     const data = await res.json();
     if (!res.ok || !data.comment) {
-      showToast(data.error ?? "Không thể gửi bình luận", "error");
+      showToast(data.error ?? t.common.unknownError, "error");
       return false;
     }
     setComments((prev) => [...prev, data.comment]);
@@ -296,11 +308,11 @@ function TaskDetailModalContent({
     });
     const data = await res.json();
     if (!res.ok) {
-      showToast(data.error ?? "Không thể sửa bình luận", "error");
+      showToast(data.error ?? t.common.unknownError, "error");
       return false;
     }
     setComments((prev) => prev.map((c) => (c.id === commentId ? data.comment : c)));
-    showToast("Đã cập nhật bình luận", "success");
+    showToast(t.task.updatedToast, "success");
     return true;
   }
 
@@ -310,11 +322,11 @@ function TaskDetailModalContent({
       { method: "DELETE" }
     );
     if (!res.ok) {
-      showToast("Không thể xóa bình luận", "error");
+      showToast(t.common.unknownError, "error");
       return;
     }
     setComments((prev) => prev.filter((c) => c.id !== commentId));
-    showToast("Đã xóa bình luận", "success");
+    showToast(t.common.delete, "success");
     await onUpdated();
   }
 
@@ -327,10 +339,10 @@ function TaskDetailModalContent({
     });
     const data = await res.json();
     if (!res.ok) {
-      showToast(data.error ?? "Không thể tạo liên kết", "error");
+      showToast(data.error ?? t.common.unknownError, "error");
       return false;
     }
-    showToast("Đã thêm liên kết công việc", "success");
+    showToast(t.task.updatedToast, "success");
     await loadTaskDetail(task.id);
     await onUpdated();
     return true;
@@ -343,7 +355,7 @@ function TaskDetailModalContent({
       { method: "DELETE" }
     );
     if (!res.ok) {
-      showToast("Không thể xóa liên kết", "error");
+      showToast(t.common.unknownError, "error");
       return;
     }
     await loadTaskDetail(task.id);
@@ -362,14 +374,14 @@ function TaskDetailModalContent({
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.error ?? "Không thể tải tệp lên", "error");
+        showToast(data.error ?? t.common.unknownError, "error");
         return;
       }
       setAttachments((prev) => [data.attachment, ...prev]);
       showToast(
         data.storageMode === "cloudinary"
-          ? "Đã tải tệp lên Cloudinary"
-          : "Đã đính kèm tệp (lưu cục bộ)",
+          ? "Cloudinary upload OK"
+          : t.task.updatedToast,
         "success"
       );
       await onUpdated();
@@ -385,11 +397,11 @@ function TaskDetailModalContent({
       { method: "DELETE" }
     );
     if (!res.ok) {
-      showToast("Không thể xóa tệp đính kèm", "error");
+      showToast(t.common.unknownError, "error");
       return;
     }
     setAttachments((prev) => prev.filter((a) => a.id !== attachmentId));
-    showToast("Đã xóa tệp đính kèm", "info");
+    showToast(t.task.attachments.remove, "info");
     await onUpdated();
   }
 
@@ -414,21 +426,21 @@ function TaskDetailModalContent({
     if (!canEdit) return;
     const res = await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
     if (!res.ok) {
-      showToast("Không thể xóa công việc", "error");
+      showToast(t.common.unknownError, "error");
       return;
     }
-    showToast("Đã xóa công việc", "success");
+    showToast(t.task.deletedToast, "success");
     await onUpdated();
     onClose();
   }
 
-  const typeMeta = ISSUE_TYPE_META[type];
+  const typeMeta = ISSUE_TYPE_META[type] ?? ISSUE_TYPE_META.TASK;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Chi tiết công việc ${task.code}`}
+      aria-label={`${t.task.editTitle} ${task.code}`}
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 dark:bg-black/75 backdrop-blur-xs p-4 overscroll-contain modal-backdrop"
     >
@@ -452,7 +464,7 @@ function TaskDetailModalContent({
             </span>
             {saving && (
               <span aria-live="polite" className="text-xs text-zinc-500">
-                Đang lưu…
+                {t.common.saving}
               </span>
             )}
           </div>
@@ -465,22 +477,22 @@ function TaskDetailModalContent({
                     onClick={handleDelete}
                     className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium tactile-press cursor-pointer"
                   >
-                    Xác nhận xóa
+                    {t.common.confirm}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(false)}
                     className="px-2 py-1 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
                   >
-                    Hủy
+                    {t.common.cancel}
                   </button>
                 </div>
               ) : (
                 <button
                   type="button"
-                  aria-label="Xóa công việc"
+                  aria-label={t.task.deleteTask}
                   onClick={() => setConfirmDelete(true)}
-                  title="Xóa công việc"
+                  title={t.task.deleteTask}
                   className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 tactile-press cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -488,7 +500,7 @@ function TaskDetailModalContent({
               ))}
             <button
               type="button"
-              aria-label="Đóng chi tiết công việc"
+              aria-label={t.common.close}
               onClick={onClose}
               className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press cursor-pointer"
             >
@@ -502,7 +514,7 @@ function TaskDetailModalContent({
           <div className="mx-6 mt-4 px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2.5 text-xs text-rose-700 dark:text-rose-300">
             <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
             <span>
-              Công việc này đang <strong>bị chặn</strong> bởi:{" "}
+              <strong>{t.board.blockedBadge}:</strong>{" "}
               {activeBlockers.map((b) => `${b.code} (${b.title})`).join(", ")}
             </span>
           </div>
@@ -593,7 +605,7 @@ function TaskDetailModalContent({
                         handleSaveMain({ description });
                       }
                     }}
-                    placeholder="Thêm mô tả chi tiết cho công việc (hỗ trợ Markdown: **in đậm**, *in nghiêng*, `code`, checklist)…"
+                    placeholder={t.task.descPlaceholder}
                     className="w-full text-sm text-slate-700 dark:text-zinc-300 bg-transparent p-3 focus:outline-none resize-y"
                   />
                 </div>
@@ -605,7 +617,7 @@ function TaskDetailModalContent({
                   <MarkdownText content={description} />
                   {canEdit && (
                     <span className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-[10px] text-slate-600 dark:text-zinc-300 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-white/10 px-1.5 py-0.5 rounded transition-opacity">
-                      Bấm để sửa
+                      {t.common.edit}
                     </span>
                   )}
                 </div>
@@ -617,12 +629,12 @@ function TaskDetailModalContent({
               <div className="space-y-2 rounded-xl border border-violet-500/25 bg-violet-500/5 p-3.5">
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5" />
-                  Công việc trong Epic ({epicChildren.filter((c) => c.status === "DONE").length}/
-                  {epicChildren.length} xong)
+                  Epic ({epicChildren.filter((c) => c.status === "DONE").length}/
+                  {epicChildren.length} {t.common.done})
                 </h4>
                 {epicChildren.length === 0 ? (
                   <p className="text-xs text-slate-500 dark:text-zinc-500">
-                    Chưa có công việc nào gắn với Epic này.
+                    {t.common.noData}
                   </p>
                 ) : (
                   <div className="space-y-1.5">
@@ -640,7 +652,7 @@ function TaskDetailModalContent({
                           </span>
                         </div>
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-zinc-300 shrink-0">
-                          {ch.status}
+                          {getStatusLabel(ch.status)}
                         </span>
                       </div>
                     ))}
@@ -653,7 +665,7 @@ function TaskDetailModalContent({
             <div className="space-y-2">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5" aria-hidden="true" />
-                Nhãn ({labels.length})
+                {t.task.labelsLabel} ({labels.length})
               </h4>
               <div className="flex flex-wrap items-center gap-1.5">
                 {labels.map((lb) => (
@@ -665,7 +677,7 @@ function TaskDetailModalContent({
                     {canEdit && (
                       <button
                         type="button"
-                        aria-label={`Gỡ nhãn ${lb}`}
+                        aria-label={`${t.common.delete} ${lb}`}
                         onClick={() => handleRemoveLabel(lb)}
                         className="text-slate-400 dark:text-zinc-500 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                       >
@@ -679,7 +691,7 @@ function TaskDetailModalContent({
                     <input
                       value={newLabel}
                       onChange={(e) => setNewLabel(e.target.value)}
-                      placeholder="+ Thêm nhãn…"
+                      placeholder={`+ ${t.common.add}…`}
                       className="w-28 text-xs px-2 py-1 rounded-md bg-slate-50 dark:bg-[#18181b] text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
                     />
                   </form>
@@ -743,10 +755,10 @@ function TaskDetailModalContent({
             <div className="grid grid-cols-2 md:grid-cols-1 gap-3">
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                  Loại Issue
+                  {t.task.typeLabel}
                 </label>
                 <CustomSelect
-                  ariaLabel="Loại Issue"
+                  ariaLabel={t.task.typeLabel}
                   disabled={!canEdit}
                   value={type}
                   onChange={(v) => {
@@ -758,7 +770,7 @@ function TaskDetailModalContent({
                   className="w-full"
                   options={(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => ({
                     value: k,
-                    label: ISSUE_TYPE_META[k].label,
+                    label: getIssueTypeLabel(k, ISSUE_TYPE_META[k].label),
                     badge: ISSUE_TYPE_META[k].shortLabel,
                   }))}
                 />
@@ -766,10 +778,10 @@ function TaskDetailModalContent({
 
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                  Trạng thái
+                  {t.task.statusLabel}
                 </label>
                 <CustomSelect
-                  ariaLabel="Trạng thái công việc"
+                  ariaLabel={t.task.statusLabel}
                   disabled={!canEdit}
                   value={status}
                   onChange={(v) => {
@@ -781,7 +793,7 @@ function TaskDetailModalContent({
                   className="w-full"
                   options={STATUS_COLUMNS.map((c) => ({
                     value: c.id,
-                    label: c.label,
+                    label: getStatusLabel(c.id, c.label),
                     dotClass: c.dotColor,
                   }))}
                 />
@@ -789,10 +801,10 @@ function TaskDetailModalContent({
 
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                  Độ ưu tiên
+                  {t.task.priorityLabel}
                 </label>
                 <CustomSelect
-                  ariaLabel="Độ ưu tiên công việc"
+                  ariaLabel={t.task.priorityLabel}
                   disabled={!canEdit}
                   value={priority}
                   onChange={(v) => {
@@ -804,7 +816,7 @@ function TaskDetailModalContent({
                   className="w-full"
                   options={(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((key) => ({
                     value: key,
-                    label: PRIORITY_META[key].label,
+                    label: getPriorityLabel(key),
                     dotClass:
                       key === "URGENT"
                         ? "bg-rose-500"
@@ -819,10 +831,10 @@ function TaskDetailModalContent({
 
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                  Story Points
+                  {t.task.storyPointsLabel}
                 </label>
                 <CustomSelect
-                  ariaLabel="Story Points"
+                  ariaLabel={t.task.storyPointsLabel}
                   disabled={!canEdit}
                   value={storyPoints}
                   onChange={(val) => {
@@ -832,10 +844,10 @@ function TaskDetailModalContent({
                   searchable={false}
                   className="w-full"
                   options={[
-                    { value: "", label: "Chưa ước lượng" },
+                    { value: "", label: t.common.none },
                     ...STORY_POINTS_OPTIONS.map((pt) => ({
                       value: String(pt),
-                      label: `${pt} điểm`,
+                      label: `${pt} ${t.common.points}`,
                       badge: `${pt} SP`,
                     })),
                   ]}
@@ -846,10 +858,10 @@ function TaskDetailModalContent({
                 <>
                   <div>
                     <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                      Sprint
+                      {t.task.sprintLabel}
                     </label>
                     <CustomSelect
-                      ariaLabel="Chọn Sprint"
+                      ariaLabel={t.task.sprintLabel}
                       disabled={!canEdit}
                       value={sprintId}
                       onChange={(val) => {
@@ -857,10 +869,10 @@ function TaskDetailModalContent({
                         handleSaveMain({ sprintId: val || null });
                       }}
                       searchable={sprints.length > 4}
-                      searchPlaceholder="Tìm Sprint…"
+                      searchPlaceholder={t.common.search}
                       className="w-full"
                       options={[
-                        { value: "", label: "Backlog" },
+                        { value: "", label: t.common.backlog },
                         ...sprints.map((s) => ({
                           value: s.id,
                           label: s.name,
@@ -872,10 +884,10 @@ function TaskDetailModalContent({
 
                   <div>
                     <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                      Thuộc Epic
+                      {t.task.epicLabel}
                     </label>
                     <CustomSelect
-                      ariaLabel="Chọn Epic"
+                      ariaLabel={t.task.epicLabel}
                       disabled={!canEdit}
                       value={epicId}
                       onChange={(val) => {
@@ -883,10 +895,10 @@ function TaskDetailModalContent({
                         handleSaveMain({ epicId: val || null });
                       }}
                       searchable={epics.length > 4}
-                      searchPlaceholder="Tìm Epic…"
+                      searchPlaceholder={t.common.search}
                       className="w-full"
                       options={[
-                        { value: "", label: "Không thuộc Epic" },
+                        { value: "", label: t.common.none },
                         ...epics.map((ep) => ({
                           value: ep.id,
                           label: ep.title,
@@ -903,11 +915,11 @@ function TaskDetailModalContent({
                   htmlFor="detail-assignee"
                   className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1"
                 >
-                  Người phụ trách
+                  {t.task.assigneeLabel}
                 </label>
                 <CustomSelect
                   id="detail-assignee"
-                  ariaLabel="Người phụ trách"
+                  ariaLabel={t.task.assigneeLabel}
                   disabled={!canEdit}
                   value={assigneeId}
                   onChange={(val) => {
@@ -915,10 +927,10 @@ function TaskDetailModalContent({
                     handleSaveMain({ assigneeId: val || null });
                   }}
                   searchable={members.length > 4}
-                  searchPlaceholder="Tìm thành viên…"
+                  searchPlaceholder={t.common.search}
                   className="w-full"
                   options={[
-                    { value: "", label: "Chưa giao" },
+                    { value: "", label: t.common.unassigned },
                     ...members.map((m) => ({
                       value: m.user.id,
                       label: m.user.name,
@@ -934,7 +946,7 @@ function TaskDetailModalContent({
                   htmlFor="detail-estimated-hours"
                   className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1"
                 >
-                  Ước lượng (giờ)
+                  {t.task.estimatedHoursLabel}
                 </label>
                 <input
                   id="detail-estimated-hours"
@@ -944,7 +956,7 @@ function TaskDetailModalContent({
                   max="1000"
                   disabled={!canEdit}
                   value={estimatedHours}
-                  placeholder="Ví dụ: 8"
+                  placeholder={locale === "vi" ? "Ví dụ: 8" : "e.g. 8"}
                   onChange={(e) => setEstimatedHours(e.target.value)}
                   onBlur={() => {
                     const num = estimatedHours.trim() ? Number(estimatedHours) : null;
@@ -961,7 +973,7 @@ function TaskDetailModalContent({
                   htmlFor="detail-start-date"
                   className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1"
                 >
-                  Ngày bắt đầu
+                  {t.task.startDateLabel}
                 </label>
                 <input
                   id="detail-start-date"
@@ -982,7 +994,7 @@ function TaskDetailModalContent({
                   htmlFor="detail-due-date"
                   className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1"
                 >
-                  Hạn chót
+                  {t.task.dueDateLabel}
                 </label>
                 <input
                   id="detail-due-date"
@@ -1003,7 +1015,7 @@ function TaskDetailModalContent({
             <div className="pt-4 border-t border-slate-200 dark:border-white/[0.08] space-y-2">
               <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5" aria-hidden="true" />
-                Lịch sử hoạt động
+                {t.nav.tabs.activity}
               </h4>
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 {activities.map((act) => (

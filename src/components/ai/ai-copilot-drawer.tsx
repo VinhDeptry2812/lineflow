@@ -195,9 +195,7 @@ export function AiCopilotDrawer({
       // Bỏ qua lỗi storage
     }
     showToast(
-      next
-        ? "Đã bật chế độ Hỏi xác nhận trước khi AI ghi dữ liệu"
-        : "Đã bật chế độ Tự động thực thi (kiểm tra quyền RBAC)",
+      next ? t.ai.askBeforeWrite : t.ai.autoExecute,
       "info"
     );
   }
@@ -212,7 +210,7 @@ export function AiCopilotDrawer({
       if (res.ok) {
         setMessages([]);
         setActionStates({});
-        showToast("Đã bắt đầu cuộc trò chuyện mới", "success");
+        showToast(t.ai.clearChat, "success");
       }
     } finally {
       setClearingHistory(false);
@@ -249,9 +247,9 @@ export function AiCopilotDrawer({
       if (!res.ok) {
         setActionStates((prev) => ({
           ...prev,
-          [callId]: { status: "error", message: data.error ?? "Không thể thực thi" },
+          [callId]: { status: "error", message: data.error ?? t.common.unknownError },
         }));
-        showToast(data.error ?? "Không thể thực thi hành động", "error");
+        showToast(data.error ?? t.common.unknownError, "error");
         return;
       }
 
@@ -259,17 +257,17 @@ export function AiCopilotDrawer({
         ...prev,
         [callId]: {
           status: "done",
-          message: data.message ?? "Đã thực thi thành công",
+          message: data.message ?? t.ai.executedBadge,
           taskId: data.task?.id,
           taskCode: data.task?.code,
         },
       }));
-      showToast(data.message ?? "Đã thực thi thành công", "success");
+      showToast(data.message ?? t.ai.executedBadge, "success");
       await onTasksMutated();
     } catch {
       setActionStates((prev) => ({
         ...prev,
-        [callId]: { status: "error", message: "Lỗi kết nối máy chủ" },
+        [callId]: { status: "error", message: t.common.networkError },
       }));
     }
   }
@@ -299,10 +297,10 @@ export function AiCopilotDrawer({
                 id="ai-copilot-title"
                 className="text-sm font-semibold tracking-[-0.01em] truncate"
               >
-                LineFlow Copilot
+                {t.ai.copilotTitle}
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                Dự án: {projectName}
+                {projectName}
               </p>
             </div>
           </div>
@@ -312,8 +310,8 @@ export function AiCopilotDrawer({
               type="button"
               onClick={handleClearHistory}
               disabled={clearingHistory || messages.length === 0}
-              title="Xóa lịch sử & Tạo hội thoại mới"
-              aria-label="Xóa lịch sử và tạo hội thoại mới"
+              title={t.ai.clearChat}
+              aria-label={t.ai.clearChat}
               className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-200/60 dark:hover:bg-white/[0.06] disabled:opacity-40 transition-colors cursor-pointer"
             >
               {clearingHistory ? (
@@ -325,7 +323,7 @@ export function AiCopilotDrawer({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Đóng AI Copilot"
+              aria-label={t.common.close}
               className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -341,9 +339,7 @@ export function AiCopilotDrawer({
             ) : (
               <Zap className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
             )}
-            {requireConfirmation
-              ? "Hỏi xác nhận trước khi ghi"
-              : "Tự động thực thi lệnh ghi"}
+            {requireConfirmation ? t.ai.askBeforeWrite : t.ai.autoExecute}
           </span>
 
           {canEdit ? (
@@ -352,11 +348,11 @@ export function AiCopilotDrawer({
               onClick={handleToggleMode}
               className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] text-slate-700 dark:text-zinc-300 font-medium transition-colors cursor-pointer"
             >
-              Chuyển sang {requireConfirmation ? "Tự động" : "Hỏi trước"}
+              {requireConfirmation ? t.ai.switchToAuto : t.ai.switchToConfirm}
             </button>
           ) : (
             <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
-              Viewer (Chỉ đọc)
+              {t.nav.viewerMode}
             </span>
           )}
         </div>
@@ -369,23 +365,23 @@ export function AiCopilotDrawer({
           {loadingHistory ? (
             <div className="flex items-center justify-center py-10 text-xs text-slate-500 dark:text-zinc-400 gap-2">
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              Đang tải lịch sử hội thoại…
+              {t.common.loading}
             </div>
           ) : messages.length === 0 ? (
             <div className="space-y-4 py-4">
               <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/25 bg-indigo-50/70 dark:bg-indigo-500/10 p-3.5 space-y-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  Trợ lý dự án LineFlow AI
+                  {t.ai.copilotTitle}
                 </div>
                 <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
-                  Hỏi bất cứ điều gì về tiến độ, công việc quá hạn, tải thành viên, hoặc ra lệnh tạo/cập nhật task bằng tiếng Việt tự nhiên.
+                  {t.ai.placeholder}
                 </p>
               </div>
 
               <div className="space-y-2">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
-                  Gợi ý nhanh
+                  {t.modals.commandGroupActions}
                 </p>
                 <div className="grid grid-cols-1 gap-2">
                   {t.ai.quickPrompts.map((q) => (
@@ -452,7 +448,7 @@ export function AiCopilotDrawer({
                             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] text-[11px] text-slate-500 dark:text-zinc-400"
                           >
                             <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
-                            Đang xử lý công cụ <span className="font-mono">{toolName}</span>…
+                            <span className="font-mono">{toolName}</span>…
                           </div>
                         );
                       }
@@ -468,7 +464,7 @@ export function AiCopilotDrawer({
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
                                 <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                                Đề xuất hành động (Chờ xác nhận)
+                                {t.ai.askBeforeWrite}
                               </span>
                             </div>
                             <p className="text-xs text-slate-800 dark:text-zinc-100 font-medium">
@@ -483,7 +479,7 @@ export function AiCopilotDrawer({
                                   className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                                 >
                                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                  Xác nhận thực thi
+                                  {t.ai.approveAction}
                                 </button>
                                 <button
                                   type="button"
@@ -495,7 +491,7 @@ export function AiCopilotDrawer({
                                   }
                                   className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-transparent hover:bg-slate-100 dark:hover:bg-white/[0.06] text-xs text-slate-700 dark:text-zinc-300 cursor-pointer"
                                 >
-                                  Hủy
+                                  {t.ai.rejectAction}
                                 </button>
                               </div>
                             )}
@@ -503,7 +499,7 @@ export function AiCopilotDrawer({
                             {st.status === "running" && (
                               <div className="text-xs text-indigo-600 dark:text-indigo-300 inline-flex items-center gap-1.5">
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                                Đang ghi vào cơ sở dữ liệu…
+                                {t.common.saving}
                               </div>
                             )}
 
@@ -519,7 +515,7 @@ export function AiCopilotDrawer({
                                     onClick={() => onOpenTaskById(st.taskId!)}
                                     className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer shrink-0"
                                   >
-                                    Mở {st.taskCode}
+                                    {st.taskCode}
                                     <ExternalLink className="w-3 h-3" aria-hidden="true" />
                                   </button>
                                 )}
@@ -528,7 +524,7 @@ export function AiCopilotDrawer({
 
                             {st.status === "cancelled" && (
                               <p className="text-[11px] text-slate-500 dark:text-zinc-400 italic">
-                                Đã hủy hành động này.
+                                {t.ai.rejectedBadge}
                               </p>
                             )}
 
@@ -563,7 +559,7 @@ export function AiCopilotDrawer({
                               onClick={() => onOpenTaskById(createdTask.id)}
                               className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#111114] border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/60 dark:hover:bg-emerald-500/20 inline-flex items-center gap-1 shrink-0 cursor-pointer"
                             >
-                              Mở task
+                              {createdTask.code}
                               <ExternalLink className="w-3 h-3" aria-hidden="true" />
                             </button>
                           </div>
@@ -583,7 +579,7 @@ export function AiCopilotDrawer({
               role="alert"
               className="rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
             >
-              Không thể nhận phản hồi từ AI Copilot: {error.message}
+              {error.message}
             </div>
           )}
         </div>
@@ -608,7 +604,7 @@ export function AiCopilotDrawer({
                 }
               }}
               placeholder={t.ai.placeholder}
-              aria-label="Nhập câu hỏi cho AI Copilot"
+              aria-label={t.ai.copilotTitle}
               className="flex-1 resize-none rounded-xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/10 px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             />
             {isBusy ? (
@@ -617,22 +613,22 @@ export function AiCopilotDrawer({
                 onClick={() => void stop()}
                 className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shrink-0 cursor-pointer"
               >
-                Dừng
+                {t.common.cancel}
               </button>
             ) : (
               <button
                 type="submit"
                 disabled={!input.trim()}
-                aria-label="Gửi tin nhắn tới AI Copilot"
+                aria-label={t.ai.sendBtn}
                 className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-45 text-white shadow-sm shadow-indigo-600/25 shrink-0 cursor-pointer"
               >
                 <Send className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
-          <p className="mt-1.5 text-[10px] text-slate-400 dark:text-zinc-500 flex items-center justify-between">
-            <span>Enter để gửi · Shift+Enter để xuống dòng</span>
-            <span>Phím tắt: Alt+A</span>
+          <p className="mt-1.5 text-[10px] font-mono text-slate-400 dark:text-zinc-500 flex items-center justify-between">
+            <span>Enter · Shift+Enter</span>
+            <span>Alt+A</span>
           </p>
         </form>
       </div>

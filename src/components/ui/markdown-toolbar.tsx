@@ -10,6 +10,7 @@ import {
   Link as LinkIcon,
   Quote,
 } from "lucide-react";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface MarkdownToolbarProps {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -19,15 +20,6 @@ interface MarkdownToolbarProps {
   onTriggerMention?: () => void;
 }
 
-const TOOLBAR_ACTIONS = [
-  { label: "In đậm", icon: Bold, prefix: "**", suffix: "**", placeholder: "in đậm" },
-  { label: "In nghiêng", icon: Italic, prefix: "*", suffix: "*", placeholder: "in nghiêng" },
-  { label: "Mã nguồn (Code)", icon: Code, prefix: "`", suffix: "`", placeholder: "code" },
-  { label: "Danh sách kiểm tra", icon: CheckSquare, prefix: "\n- [ ] ", suffix: "", placeholder: "mục cần làm" },
-  { label: "Trích dẫn", icon: Quote, prefix: "\n> ", suffix: "", placeholder: "trích dẫn" },
-  { label: "Chèn liên kết", icon: LinkIcon, prefix: "[", suffix: "](https://)", placeholder: "tiêu đề liên kết" },
-] as const;
-
 // Thanh công cụ Markdown nhanh chèn cú pháp đúng vị trí con trỏ trong textarea
 export function MarkdownToolbar({
   textareaRef,
@@ -36,7 +28,18 @@ export function MarkdownToolbar({
   showMentionButton = false,
   onTriggerMention,
 }: MarkdownToolbarProps) {
-  function applyWrap(prefix: string, suffix = "", placeholder = "văn bản") {
+  const { t, locale } = useI18n();
+
+  const actions = [
+    { key: "bold", label: t.task.markdown.bold, icon: Bold, prefix: "**", suffix: "**", placeholder: locale === "vi" ? "in đậm" : "bold" },
+    { key: "italic", label: t.task.markdown.italic, icon: Italic, prefix: "*", suffix: "*", placeholder: locale === "vi" ? "in nghiêng" : "italic" },
+    { key: "code", label: t.task.markdown.code, icon: Code, prefix: "`", suffix: "`", placeholder: "code" },
+    { key: "checklist", label: t.task.markdown.checklist, icon: CheckSquare, prefix: "\n- [ ] ", suffix: "", placeholder: locale === "vi" ? "mục cần làm" : "checklist item" },
+    { key: "quote", label: locale === "vi" ? "Trích dẫn" : "Quote", icon: Quote, prefix: "\n> ", suffix: "", placeholder: locale === "vi" ? "trích dẫn" : "quote" },
+    { key: "link", label: t.task.markdown.link, icon: LinkIcon, prefix: "[", suffix: "](https://)", placeholder: locale === "vi" ? "tiêu đề liên kết" : "link text" },
+  ] as const;
+
+  function applyWrap(prefix: string, suffix = "", placeholder = "text") {
     const el = textareaRef.current;
     if (!el) {
       onChange(`${value}${prefix}${placeholder}${suffix}`);
@@ -59,9 +62,9 @@ export function MarkdownToolbar({
 
   return (
     <div className="flex flex-wrap items-center gap-1 px-2 py-1 border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-100/70 dark:bg-white/[0.03] rounded-t-xl">
-      {TOOLBAR_ACTIONS.map(({ label, icon: Icon, prefix, suffix, placeholder }) => (
+      {actions.map(({ key, label, icon: Icon, prefix, suffix, placeholder }) => (
         <button
-          key={label}
+          key={key}
           type="button"
           title={label}
           aria-label={label}
@@ -74,8 +77,8 @@ export function MarkdownToolbar({
       {showMentionButton && onTriggerMention && (
         <button
           type="button"
-          title="Nhắc tên thành viên (@mention)"
-          aria-label="Nhắc tên thành viên"
+          title="@mention"
+          aria-label="@mention"
           onClick={onTriggerMention}
           className="p-1.5 rounded-md text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100/70 dark:hover:bg-indigo-500/15 transition-colors cursor-pointer"
         >

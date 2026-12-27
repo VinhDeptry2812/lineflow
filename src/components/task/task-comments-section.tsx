@@ -7,6 +7,7 @@ import { formatDateShort } from "@/lib/utils";
 import { formatMentionText } from "@/lib/mentions";
 import { MarkdownText } from "@/components/ui/markdown-text";
 import { MarkdownToolbar } from "@/components/ui/markdown-toolbar";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface TaskCommentsSectionProps {
   comments: CommentItem[];
@@ -30,6 +31,7 @@ export function TaskCommentsSection({
   onEditComment,
   onDeleteComment,
 }: TaskCommentsSectionProps) {
+  const { t, locale } = useI18n();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [newComment, setNewComment] = useState("");
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -134,7 +136,7 @@ export function TaskCommentsSection({
     <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/[0.08]">
       <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
         <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-        Thảo luận ({comments.length})
+        {t.task.comments.title} ({comments.length})
       </h4>
 
       <div className="space-y-2.5">
@@ -152,12 +154,12 @@ export function TaskCommentsSection({
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="tabular-nums">
-                    {formatDateShort(c.createdAt)}
+                    {formatDateShort(c.createdAt, locale)}
                   </span>
                   {isAuthor && !isEditing && (
                     <button
                       type="button"
-                      aria-label="Sửa bình luận"
+                      aria-label={t.common.edit}
                       onClick={() => {
                         setEditingCommentId(c.id);
                         setEditingCommentText(c.content);
@@ -170,7 +172,7 @@ export function TaskCommentsSection({
                   {(isAuthor || isAdmin) && (
                     <button
                       type="button"
-                      aria-label="Xóa bình luận"
+                      aria-label={t.common.delete}
                       onClick={() => onDeleteComment(c.id)}
                       className="text-slate-400 dark:text-zinc-500 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                     >
@@ -189,7 +191,7 @@ export function TaskCommentsSection({
                   />
                   <button
                     type="button"
-                    aria-label="Lưu bình luận"
+                    aria-label={t.common.save}
                     onClick={() => handleSaveEdit(c.id)}
                     className="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer"
                   >
@@ -197,7 +199,7 @@ export function TaskCommentsSection({
                   </button>
                   <button
                     type="button"
-                    aria-label="Hủy sửa bình luận"
+                    aria-label={t.common.cancel}
                     onClick={() => setEditingCommentId(null)}
                     className="p-1.5 rounded-lg bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-zinc-300 cursor-pointer"
                   >
@@ -219,11 +221,11 @@ export function TaskCommentsSection({
           {mentionCandidates.length > 0 && (
             <div
               role="listbox"
-              aria-label="Gợi ý nhắc tên thành viên"
+              aria-label="@mention"
               className="absolute bottom-full left-0 mb-1.5 w-72 rounded-xl border border-slate-200 dark:border-indigo-500/30 bg-white dark:bg-[#111114] shadow-xl p-1 z-20"
             >
               <div className="px-2 py-1 text-[10px] text-slate-500 dark:text-zinc-400 uppercase flex items-center justify-between">
-                <span>Nhắc đến thành viên</span>
+                <span>@mention</span>
                 <span className="font-mono">↑↓ Enter</span>
               </div>
               {mentionCandidates.map((m, idx) => {
@@ -269,19 +271,19 @@ export function TaskCommentsSection({
               value={newComment}
               onChange={(e) => handleCommentInputChange(e.target.value)}
               onKeyDown={handleCommentKeyDown}
-              placeholder="Viết bình luận… (hỗ trợ Markdown, gõ @ để nhắc đồng đội, Ctrl+Enter để gửi)"
+              placeholder={t.task.comments.placeholder}
               className="w-full text-xs px-3 py-2 bg-transparent text-slate-900 dark:text-zinc-100 focus:outline-none resize-none"
             />
             <div className="flex items-center justify-between px-3 py-1.5 border-t border-slate-200/70 dark:border-white/[0.06]">
-              <span className="text-[10px] text-slate-400 dark:text-zinc-500">
-                Ctrl + Enter để gửi nhanh
+              <span className="text-[10px] font-mono text-slate-400 dark:text-zinc-500">
+                Ctrl + Enter
               </span>
               <button
                 type="submit"
                 disabled={!newComment.trim()}
                 className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
               >
-                <Send className="w-3 h-3" aria-hidden="true" /> Gửi
+                <Send className="w-3 h-3" aria-hidden="true" /> {t.task.comments.send}
               </button>
             </div>
           </form>

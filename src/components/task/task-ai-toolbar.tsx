@@ -20,6 +20,7 @@ import {
 import { MarkdownText } from "@/components/ui/markdown-text";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface SimilarTaskItem {
   id: string;
@@ -64,6 +65,7 @@ export function TaskAiToolbar({
   onApplyEstimate,
 }: TaskAiToolbarProps) {
   const { showToast } = useToast();
+  const { t, locale, getPriorityLabel } = useI18n();
   const [loadingMode, setLoadingMode] = useState<AssistMode | null>(null);
   const [source, setSource] = useState<string | null>(null);
 
@@ -105,7 +107,7 @@ export function TaskAiToolbar({
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.error ?? "Không thể gọi trợ lý AI", "error");
+        showToast(data.error ?? t.common.unknownError, "error");
         return;
       }
 
@@ -135,7 +137,7 @@ export function TaskAiToolbar({
         });
       }
     } catch {
-      showToast("Lỗi kết nối tới dịch vụ AI", "error");
+      showToast(t.common.networkError, "error");
     } finally {
       setLoadingMode(null);
     }
@@ -148,7 +150,12 @@ export function TaskAiToolbar({
     try {
       await onAddSubtasks(selected);
       setSubtaskDrafts([]);
-      showToast(`Đã thêm ${selected.length} subtask vào công việc`, "success");
+      showToast(
+        locale === "vi"
+          ? `Đã thêm ${selected.length} subtask vào công việc`
+          : `Added ${selected.length} subtasks`,
+        "success"
+      );
     } finally {
       setAddingSubtasks(false);
     }
@@ -160,7 +167,7 @@ export function TaskAiToolbar({
       <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-xl border border-indigo-200/70 dark:border-indigo-500/20 bg-indigo-50/50 dark:bg-indigo-500/[0.06]">
         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 px-1.5">
           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-          Trợ lý AI:
+          {t.task.aiToolbar.title}:
         </span>
 
         {canEdit && (
@@ -175,7 +182,7 @@ export function TaskAiToolbar({
             ) : (
               <Wand2 className="w-3 h-3 text-indigo-500" aria-hidden="true" />
             )}
-            Viết User Story &amp; AC
+            {t.task.aiToolbar.improveDesc}
           </button>
         )}
 
@@ -191,7 +198,7 @@ export function TaskAiToolbar({
             ) : (
               <ListChecks className="w-3 h-3 text-emerald-500" aria-hidden="true" />
             )}
-            Tự sinh Subtasks
+            {t.task.aiToolbar.breakdownSubtasks}
           </button>
         )}
 
@@ -206,7 +213,7 @@ export function TaskAiToolbar({
           ) : (
             <Gauge className="w-3 h-3 text-amber-500" aria-hidden="true" />
           )}
-          Ước lượng &amp; Kiểm tra trùng
+          {locale === "vi" ? "Ước lượng & Kiểm tra trùng" : "Estimate & Triage"}
         </button>
 
         {commentCount >= 1 && (
@@ -221,7 +228,7 @@ export function TaskAiToolbar({
             ) : (
               <MessageSquareText className="w-3 h-3 text-violet-500" aria-hidden="true" />
             )}
-            Tóm tắt thảo luận ({commentCount})
+            {locale === "vi" ? `Tóm tắt thảo luận (${commentCount})` : `Summarize (${commentCount})`}
           </button>
         )}
 
@@ -237,12 +244,12 @@ export function TaskAiToolbar({
         <div className="rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-white dark:bg-[#16161c] p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">
-              Đề xuất mô tả chuẩn User Story &amp; AC
+              {t.task.aiToolbar.improveDesc}
             </span>
             <button
               type="button"
               onClick={() => setDescDraft(null)}
-              aria-label="Đóng đề xuất mô tả"
+              aria-label={t.common.close}
               className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -257,18 +264,18 @@ export function TaskAiToolbar({
               onClick={() => setDescDraft(null)}
               className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-600 dark:text-zinc-300 cursor-pointer"
             >
-              Bỏ qua
+              {t.common.cancel}
             </button>
             <button
               type="button"
               onClick={() => {
                 onApplyDescription(descDraft);
                 setDescDraft(null);
-                showToast("Đã áp dụng mô tả mới (nhớ bấm Lưu thay đổi)", "success");
+                showToast(t.task.updatedToast, "success");
               }}
               className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer"
             >
-              Áp dụng vào mô tả
+              {t.task.aiToolbar.applyResult}
             </button>
           </div>
         </div>
@@ -279,12 +286,12 @@ export function TaskAiToolbar({
         <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-white dark:bg-[#16161c] p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-              Subtasks AI đề xuất (chọn để thêm trực tiếp)
+              {t.task.aiToolbar.breakdownSubtasks}
             </span>
             <button
               type="button"
               onClick={() => setSubtaskDrafts([])}
-              aria-label="Đóng danh sách subtask đề xuất"
+              aria-label={t.common.close}
               className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -331,7 +338,7 @@ export function TaskAiToolbar({
               className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               {addingSubtasks && <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />}
-              Thêm {subtaskDrafts.filter((s) => s.selected).length} bước vào Subtasks
+              {t.common.add} ({subtaskDrafts.filter((s) => s.selected).length})
             </button>
           </div>
         </div>
@@ -342,12 +349,12 @@ export function TaskAiToolbar({
         <div className="rounded-xl border border-amber-200 dark:border-amber-500/30 bg-white dark:bg-[#16161c] p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">
-              AI Ước lượng &amp; Phân loại
+              {locale === "vi" ? "AI Ước lượng & Phân loại" : "AI Estimate & Triage"}
             </span>
             <button
               type="button"
               onClick={() => setEstimateResult(null)}
-              aria-label="Đóng kết quả ước lượng"
+              aria-label={t.common.close}
               className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -364,7 +371,7 @@ export function TaskAiToolbar({
                 PRIORITY_META[estimateResult.priority].badgeClass
               )}
             >
-              Ưu tiên: {PRIORITY_META[estimateResult.priority].label}
+              {t.task.priorityLabel}: {getPriorityLabel(estimateResult.priority)}
             </span>
             {estimateResult.labels.map((lb) => (
               <span
@@ -384,13 +391,15 @@ export function TaskAiToolbar({
             <div className="rounded-lg border border-amber-300/80 dark:border-amber-500/35 bg-amber-50/80 dark:bg-amber-500/10 p-2.5 space-y-1">
               <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                Phát hiện công việc tương tự trong dự án (có thể trùng lặp):
+                {locale === "vi"
+                  ? "Phát hiện công việc tương tự trong dự án:"
+                  : "Similar tasks detected in this project:"}
               </div>
               <ul className="text-[11px] text-amber-900/90 dark:text-amber-100/90 space-y-0.5 pl-5 list-disc">
                 {estimateResult.similarTasks.map((st) => (
                   <li key={st.id}>
                     <span className="font-mono font-semibold">{st.code}</span> — {st.title} (
-                    {st.similarity}% giống)
+                    {st.similarity}%)
                   </li>
                 ))}
               </ul>
@@ -408,11 +417,11 @@ export function TaskAiToolbar({
                     labels: estimateResult.labels,
                   });
                   setEstimateResult(null);
-                  showToast("Đã điền Story Points, Ưu tiên & Nhãn gợi ý", "success");
+                  showToast(t.task.updatedToast, "success");
                 }}
                 className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold cursor-pointer"
               >
-                Áp dụng gợi ý
+                {t.common.apply}
               </button>
             </div>
           )}
@@ -424,12 +433,12 @@ export function TaskAiToolbar({
         <div className="rounded-xl border border-violet-200 dark:border-violet-500/30 bg-white dark:bg-[#16161c] p-3.5 space-y-2 text-xs">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-violet-700 dark:text-violet-300">
-              Tóm tắt chuỗi thảo luận
+              {locale === "vi" ? "Tóm tắt chuỗi thảo luận" : "Discussion Summary"}
             </span>
             <button
               type="button"
               onClick={() => setCommentSummary(null)}
-              aria-label="Đóng tóm tắt bình luận"
+              aria-label={t.common.close}
               className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -437,7 +446,9 @@ export function TaskAiToolbar({
           </div>
           {commentSummary.decisions.length > 0 && (
             <div>
-              <p className="font-semibold text-slate-700 dark:text-zinc-200">Quyết định chính:</p>
+              <p className="font-semibold text-slate-700 dark:text-zinc-200">
+                {locale === "vi" ? "Quyết định chính:" : "Key decisions:"}
+              </p>
               <ul className="list-disc pl-4 text-slate-600 dark:text-zinc-400 space-y-0.5">
                 {commentSummary.decisions.map((d, i) => (
                   <li key={i}>{d}</li>
@@ -447,7 +458,9 @@ export function TaskAiToolbar({
           )}
           {commentSummary.openQuestions.length > 0 && (
             <div>
-              <p className="font-semibold text-slate-700 dark:text-zinc-200">Điểm còn mở:</p>
+              <p className="font-semibold text-slate-700 dark:text-zinc-200">
+                {locale === "vi" ? "Điểm còn mở:" : "Open questions:"}
+              </p>
               <ul className="list-disc pl-4 text-slate-600 dark:text-zinc-400 space-y-0.5">
                 {commentSummary.openQuestions.map((q, i) => (
                   <li key={i}>{q}</li>
@@ -457,7 +470,9 @@ export function TaskAiToolbar({
           )}
           {commentSummary.nextSteps.length > 0 && (
             <div>
-              <p className="font-semibold text-slate-700 dark:text-zinc-200">Hành động tiếp theo:</p>
+              <p className="font-semibold text-slate-700 dark:text-zinc-200">
+                {locale === "vi" ? "Hành động tiếp theo:" : "Next steps:"}
+              </p>
               <ul className="list-disc pl-4 text-slate-600 dark:text-zinc-400 space-y-0.5">
                 {commentSummary.nextSteps.map((n, i) => (
                   <li key={i}>{n}</li>

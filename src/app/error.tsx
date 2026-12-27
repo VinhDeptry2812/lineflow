@@ -3,8 +3,9 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { AlertTriangle, Home, RotateCcw } from "lucide-react";
+import { useI18n } from "@/components/providers/i18n-provider";
 
-// Trang bắt lỗi runtime toàn cục (Error Boundary) theo phong cách Bio-Luminescent
+// Trang bắt lỗi runtime toàn cục (Error Boundary) hỗ trợ song ngữ EN/VI
 export default function GlobalError({
   error,
   reset,
@@ -12,8 +13,10 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { t } = useI18n();
+
   useEffect(() => {
-    console.error("Lỗi ứng dụng LineFlow AI:", error);
+    console.error("LineFlow AI runtime error:", error);
   }, [error]);
 
   return (
@@ -23,13 +26,13 @@ export default function GlobalError({
           <AlertTriangle className="w-6 h-6" aria-hidden="true" />
         </div>
         <div className="space-y-1.5">
-          <h1 className="text-lg font-semibold">Đã xảy ra lỗi không mong muốn</h1>
+          <h1 className="text-lg font-semibold">{t.modals.errorTitle}</h1>
           <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-            Hệ thống gặp sự cố tạm thời khi hiển thị trang này. Bạn có thể thử tải lại hoặc quay về không gian làm việc chính.
+            {t.modals.errorDesc}
           </p>
           {error.digest && (
             <p className="text-[11px] font-mono text-[var(--text-muted)] pt-1">
-              Mã lỗi: {error.digest}
+              ID: {error.digest}
             </p>
           )}
         </div>
@@ -40,14 +43,14 @@ export default function GlobalError({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold tactile-press cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            Thử lại
+            {t.modals.retryBtn}
           </button>
           <Link
             href="/"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-medium hover:bg-slate-100 dark:hover:bg-white/[0.06] transition"
           >
             <Home className="w-3.5 h-3.5" aria-hidden="true" />
-            Về trang chủ
+            {t.modals.goHomeBtn}
           </Link>
         </div>
       </div>

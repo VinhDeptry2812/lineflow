@@ -1,21 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import { ToastProvider } from "@/components/ui/toast";
 import { I18nProvider } from "@/components/providers/i18n-provider";
 import "./globals.css";
 
-// Font chính Plus Jakarta Sans tối ưu khả năng quét mắt cho SaaS & Dashboard
-const plusJakartaSans = Plus_Jakarta_Sans({
+// Font chính Inter tối ưu cho giao diện mật độ cao (Compact Pro) hỗ trợ đầy đủ tiếng Việt
+const inter = Inter({
   variable: "--font-sans",
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
-// Font đơn cách Geist Mono dành cho mã Task Key, phím tắt và số liệu tabular
-const geistMono = Geist_Mono({
+// Font đơn cách JetBrains Mono dành cho mã Task Key, phím tắt và số liệu thẳng hàng
+const jetBrainsMono = JetBrains_Mono({
   variable: "--font-mono",
-  subsets: ["latin"],
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600"],
   display: "swap",
 });
 
@@ -27,10 +28,13 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
     { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
   ],
 };
+
+// Script nhỏ chạy sớm trước khi trình duyệt vẽ để áp dụng Dark Mode nếu người dùng đã chọn trước đó (mặc định là Light)
+const THEME_INIT_SCRIPT = `(function(){try{if(localStorage.getItem("lineflow-theme")==="dark"){document.documentElement.classList.add("dark");}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -40,9 +44,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakartaSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      className={`${inter.variable} ${jetBrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full font-sans flex flex-col">
         <I18nProvider initialLocale="en">
           <ToastProvider>{children}</ToastProvider>

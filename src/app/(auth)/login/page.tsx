@@ -62,15 +62,13 @@ export default function LoginPage() {
       });
 
       if (res?.error) {
-        setError(
-          "Email hoặc mật khẩu không chính xác (hoặc chưa khởi tạo dữ liệu mẫu)."
-        );
+        setError(t.auth.invalidCredentials);
       } else {
         router.push("/");
         router.refresh();
       }
     } catch {
-      setError("Đã có lỗi xảy ra khi đăng nhập.");
+      setError(t.common.unknownError);
     } finally {
       setLoading(false);
     }
@@ -163,7 +161,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 transition-colors cursor-pointer"
               >
                 {showPassword ? (

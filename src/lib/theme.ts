@@ -3,25 +3,22 @@ export const THEME_STORAGE_KEY = "lineflow-theme";
 
 export type AppTheme = "light" | "dark";
 
-// Đọc giao diện hiện tại từ DOM hoặc localStorage
+// Đọc giao diện hiện tại từ DOM (mặc định là Light Mode)
 export function getCurrentTheme(): AppTheme {
-  if (typeof document === "undefined") return "dark";
+  if (typeof document === "undefined") return "light";
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
 
-// Đồng bộ giao diện đã lưu từ localStorage khi trang được mở ở phía trình duyệt
+// Đồng bộ giao diện đã lưu từ localStorage khi trang được mở ở phía trình duyệt (mặc định Light Mode)
 export function syncThemeFromStorage(): AppTheme {
-  if (typeof window === "undefined") return "dark";
+  if (typeof window === "undefined") return "light";
   const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-  if (saved === "light") {
-    document.documentElement.classList.remove("dark");
-    return "light";
-  }
   if (saved === "dark") {
     document.documentElement.classList.add("dark");
     return "dark";
   }
-  return getCurrentTheme();
+  document.documentElement.classList.remove("dark");
+  return "light";
 }
 
 // Chuyển đổi qua lại giữa Light Mode và Dark Mode và lưu vào localStorage

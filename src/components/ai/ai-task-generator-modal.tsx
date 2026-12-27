@@ -10,6 +10,7 @@ import {
 } from "@/types/app";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface GeneratedTaskDraft {
   title: string;
@@ -59,6 +60,7 @@ export function AiTaskGeneratorModal({
   onClose,
   onCreated,
 }: AiTaskGeneratorModalProps) {
+  const { t, locale, getPriorityLabel } = useI18n();
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -67,16 +69,25 @@ export function AiTaskGeneratorModal({
   const [targetSprintId, setTargetSprintId] = useState<string>("");
   const [error, setError] = useState("");
 
+  const localizedPriorityOptions = useMemo(
+    () =>
+      PRIORITY_OPTIONS.map((p) => ({
+        ...p,
+        label: getPriorityLabel(p.value),
+      })),
+    [getPriorityLabel]
+  );
+
   const sprintOptions = useMemo(
     () => [
-      { value: "", label: "Không gán Sprint (Backlog / To Do)" },
+      { value: "", label: t.common.backlog },
       ...sprints.map((sp) => ({
         value: sp.id,
         label: sp.name,
         badge: sp.status,
       })),
     ],
-    [sprints]
+    [sprints, t.common.backlog]
   );
 
   useEffect(() => {
@@ -98,11 +109,11 @@ export function AiTaskGeneratorModal({
       const res = await fetch("/api/ai/breakdown", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, projectName, projectId }),
+        body: JSON.stringify({ prompt, projectName, projectId, locale }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Không thể phân tích yêu cầu");
+        setError(data.error ?? t.common.unknownError);
         return;
       }
       setSource(data.source);
@@ -116,7 +127,7 @@ export function AiTaskGeneratorModal({
         )
       );
     } catch {
-      setError("Lỗi kết nối tới AI service");
+      setError(t.common.networkError);
     } finally {
       setLoading(false);
     }
@@ -182,16 +193,16 @@ export function AiTaskGeneratorModal({
             </div>
             <div>
               <h3 id="ai-modal-title" className="text-sm font-semibold tracking-[-0.01em]">
-                AI Chia nhỏ Công việc
+                {t.ai.generator.title}
               </h3>
               <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Tự động tách yêu cầu thành Task kèm Story Points, tránh trùng lặp &amp; chỉnh sửa trước khi lưu
+                {t.ai.generator.subtitle}
               </p>
             </div>
           </div>
           <button
             type="button"
-            aria-label="Đóng hộp thoại AI"
+            aria-label={t.common.close}
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
           >
@@ -202,12 +213,12 @@ export function AiTaskGeneratorModal({
         <div className="p-6 space-y-5">
           <form onSubmit={handleGenerate} className="space-y-3">
             <textarea
-              aria-label="Mô tả tính năng cần AI chia nhỏ"
+              aria-label={t.ai.generator.title}
               rows={3}
               required
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Ví dụ: Xây dựng tính năng thanh toán giỏ hàng với mã giảm giá, kiểm tra tồn kho và gửi email xác nhận đơn hàng…"
+              placeholder={t.ai.generator.promptPlaceholder}
               className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 p-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500"
             />
             {error && (
@@ -224,12 +235,12 @@ export function AiTaskGeneratorModal({
                 {loading ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                    Đang phân tích…
+                    {t.ai.generator.generating}
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                    Phân tích &amp; Đề xuất Task
+                    {t.ai.generator.generateBtn}
                   </>
                 )}
               </button>
@@ -240,11 +251,11 @@ export function AiTaskGeneratorModal({
             <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/[0.08]">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400">
                 <span>
-                  Đã đề xuất {drafts.length} công việc (bạn có thể sửa trực tiếp trước khi lưu)
+                  {drafts.length} {t.common.tasks}
                 </span>
                 {source === "demo-fallback" && (
                   <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25">
-                    Chế độ Demo Fallback
+                    Demo Fallback
                   </span>
                 )}
               </div>
@@ -253,10 +264,10 @@ export function AiTaskGeneratorModal({
               {sprints.length > 0 && (
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-slate-600 dark:text-zinc-300 shrink-0">
-                    Sprint đích:
+                    {t.task.sprintLabel}:
                   </span>
                   <CustomSelect
-                    ariaLabel="Chọn Sprint đích"
+                    ariaLabel={t.task.sprintLabel}
                     value={targetSprintId}
                     onChange={setTargetSprintId}
                     options={sprintOptions}
@@ -280,7 +291,7 @@ export function AiTaskGeneratorModal({
                     <div className="flex items-start gap-3">
                       <button
                         type="button"
-                        aria-label={item.selected ? "Bỏ chọn công việc này" : "Chọn công việc này"}
+                        aria-label={t.ai.generator.selectAll}
                         onClick={() => updateDraft(idx, { selected: !item.selected })}
                         className={cn(
                           "mt-1 w-4 h-4 rounded flex items-center justify-center border shrink-0 cursor-pointer",
@@ -298,22 +309,22 @@ export function AiTaskGeneratorModal({
                             type="text"
                             value={item.title}
                             onChange={(e) => updateDraft(idx, { title: e.target.value })}
-                            aria-label={`Tiêu đề công việc ${idx + 1}`}
+                            aria-label={`${t.task.titleLabel} ${idx + 1}`}
                             className="flex-1 min-w-[200px] bg-white dark:bg-[#141418] border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
                           />
                           <CustomSelect
-                            ariaLabel="Mức độ ưu tiên"
+                            ariaLabel={t.task.priorityLabel}
                             value={item.priority}
                             onChange={(val) =>
                               updateDraft(idx, { priority: val as TaskPriorityType })
                             }
-                            options={PRIORITY_OPTIONS}
+                            options={localizedPriorityOptions}
                             searchable={false}
                             size="xs"
                             className="w-28"
                           />
                           <CustomSelect
-                            ariaLabel="Story Points"
+                            ariaLabel={t.task.storyPointsLabel}
                             value={String(item.storyPoints)}
                             onChange={(val) =>
                               updateDraft(idx, { storyPoints: Number(val) })
@@ -329,7 +340,7 @@ export function AiTaskGeneratorModal({
                           rows={2}
                           value={item.description}
                           onChange={(e) => updateDraft(idx, { description: e.target.value })}
-                          aria-label={`Mô tả công việc ${idx + 1}`}
+                          aria-label={`${t.task.descLabel} ${idx + 1}`}
                           className="w-full bg-white dark:bg-[#141418] border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-slate-600 dark:text-zinc-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
                         />
 
@@ -354,8 +365,8 @@ export function AiTaskGeneratorModal({
                   className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium cursor-pointer"
                 >
                   {saving
-                    ? "Đang lưu vào Board..."
-                    : `Thêm ${drafts.filter((d) => d.selected).length} task vào Board`}
+                    ? t.ai.generator.creating
+                    : `${t.ai.generator.createSelected} (${drafts.filter((d) => d.selected).length})`}
                 </button>
               </div>
             </div>

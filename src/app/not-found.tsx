@@ -1,8 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import { Compass, Home } from "lucide-react";
+import { useI18n } from "@/components/providers/i18n-provider";
 
-// Trang 404 khi truy cập đường dẫn không tồn tại
+// Trang 404 khi truy cập đường dẫn không tồn tại (hỗ trợ song ngữ EN/VI)
 export default function NotFound() {
+  const { t } = useI18n();
+
   return (
     <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/10 bg-[var(--bg-surface)] p-6 shadow-2xl space-y-4 text-center">
@@ -11,11 +16,11 @@ export default function NotFound() {
         </div>
         <div className="space-y-1.5">
           <p className="text-xs font-mono font-semibold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-            Lỗi 404
+            404
           </p>
-          <h1 className="text-lg font-semibold">Không tìm thấy trang yêu cầu</h1>
+          <h1 className="text-lg font-semibold">{t.modals.notFoundTitle}</h1>
           <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-            Đường dẫn bạn truy cập không tồn tại hoặc đã bị di chuyển trong hệ thống LineFlow AI.
+            {t.modals.notFoundDesc}
           </p>
         </div>
         <div className="pt-2">
@@ -24,7 +29,7 @@ export default function NotFound() {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold tactile-press"
           >
             <Home className="w-3.5 h-3.5" aria-hidden="true" />
-            Quay về không gian làm việc
+            {t.modals.goHomeBtn}
           </Link>
         </div>
       </div>

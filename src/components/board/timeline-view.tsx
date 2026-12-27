@@ -15,6 +15,7 @@ import {
   TaskStatusType,
 } from "@/types/app";
 import { cn, formatDateShort, isTaskOverdue } from "@/lib/utils";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface TimelineViewProps {
   tasks: TaskItem[];
@@ -36,6 +37,7 @@ function startOfDay(date: Date): Date {
 
 // Góc nhìn Timeline / Gantt ngang hiển thị khoảng thời gian Start Date -> Due Date
 export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
+  const { t, locale, getPriorityLabel } = useI18n();
   const [zoomDays, setZoomDays] = useState<ZoomDays>(30);
   const [anchorDate, setAnchorDate] = useState<Date>(() => {
     const today = startOfDay(new Date());
@@ -103,7 +105,7 @@ export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
         <div className="flex items-center gap-2">
           <GanttChart className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
           <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
-            Timeline / Gantt ({scheduledTasks.length} việc có lịch)
+            {t.board.timeline.title} ({scheduledTasks.length})
           </h3>
         </div>
 
@@ -121,7 +123,11 @@ export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
                     : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
                 )}
               >
-                {z === 14 ? "2 tuần" : z === 30 ? "1 tháng" : "2 tháng"}
+                {z === 14
+                  ? `2 ${t.board.timeline.zoomWeek}`
+                  : z === 30
+                  ? `1 ${t.board.timeline.zoomMonth}`
+                  : `2 ${t.board.timeline.zoomMonth}`}
               </button>
             ))}
           </div>
@@ -129,7 +135,7 @@ export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
           <div className="inline-flex items-center gap-1">
             <button
               type="button"
-              aria-label="Lùi trục thời gian"
+              aria-label={t.board.calendar.prevMonth}
               onClick={() => shiftRange(-7)}
               className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] hover:bg-slate-50 dark:hover:bg-white/[0.06] cursor-pointer"
             >
@@ -140,11 +146,11 @@ export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
               onClick={jumpToToday}
               className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] hover:bg-slate-50 dark:hover:bg-white/[0.06] text-xs font-medium cursor-pointer"
             >
-              Hôm nay
+              {t.board.timeline.jumpToday}
             </button>
             <button
               type="button"
-              aria-label="Tiến trục thời gian"
+              aria-label={t.board.calendar.nextMonth}
               onClick={() => shiftRange(7)}
               className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] hover:bg-slate-50 dark:hover:bg-white/[0.06] cursor-pointer"
             >
@@ -159,8 +165,8 @@ export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
         <div className="min-w-[820px]">
           {/* Hàng tiêu đề ngày */}
           <div className="grid grid-cols-12 border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-[#141418] text-[11px] font-medium text-slate-500 dark:text-zinc-400">
-            <div className="col-span-4 px-4 py-2.5 border-r border-slate-200/80 dark:border-white/[0.08]">
-              Công việc
+            <div className="col-span-4 px-4 py-2 border-r border-slate-200/80 dark:border-white/[0.08]">
+              {t.board.timeline.taskColumn}
             </div>
             <div className="col-span-8 flex relative">
               {days.map((d, i) => {
@@ -186,7 +192,7 @@ export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
           {/* Các hàng công việc */}
           {scheduledTasks.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-500 dark:text-zinc-400">
-              Chưa có công việc nào được đặt Ngày bắt đầu hoặc Hạn chót. Hãy mở chi tiết task để thêm lịch.
+              {t.board.timeline.noScheduledTasks} {t.board.timeline.noScheduledDesc}
             </div>
           ) : (
             <div className="divide-y divide-slate-200/70 dark:divide-white/[0.06]">
@@ -200,7 +206,7 @@ export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
                   ((clampedEnd - clampedStart) / rangeTotalMs) * 100
                 );
                 const overdue = isTaskOverdue(task.dueDate, task.status);
-                const typeMeta = ISSUE_TYPE_META[task.type ?? "TASK"];
+                const typeMeta = ISSUE_TYPE_META[task.type ?? "TASK"] ?? ISSUE_TYPE_META.TASK;
 
                 return (
                   <div
@@ -250,14 +256,14 @@ export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
                         <button
                           type="button"
                           onClick={() => onSelectTask(task)}
-                          title={`${task.code}: ${task.title} (${task.startDate ? formatDateShort(task.startDate) : "?"} → ${task.dueDate ? formatDateShort(task.dueDate) : "?"})`}
+                          title={`${task.code}: ${task.title} (${task.startDate ? formatDateShort(task.startDate, locale) : "?"} → ${task.dueDate ? formatDateShort(task.dueDate, locale) : "?"})`}
                           style={{
                             left: `${leftPct}%`,
                             width: `${Math.min(100 - leftPct, widthPct)}%`,
                           }}
                           className={cn(
                             "absolute h-6 rounded-md px-2 text-[11px] font-medium flex items-center gap-1.5 shadow-xs truncate cursor-pointer hover:brightness-110 transition",
-                            STATUS_BAR_CLASS[task.status],
+                            STATUS_BAR_CLASS[task.status] ?? "bg-indigo-600 text-white",
                             overdue && "ring-2 ring-rose-500/70"
                           )}
                         >
@@ -265,7 +271,7 @@ export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
                         </button>
                       ) : (
                         <span className="text-[10px] text-slate-400 dark:text-zinc-600 pl-3 italic">
-                          Nằm ngoài khung thời gian đang xem
+                          {locale === "vi" ? "Ngoài khung thời gian" : "Outside visible range"}
                         </span>
                       )}
                     </div>
@@ -279,30 +285,30 @@ export function TimelineView({ tasks, onSelectTask }: TimelineViewProps) {
 
       {/* Danh sách công việc chưa đặt lịch */}
       {unscheduledTasks.length > 0 && (
-        <div className="rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/70 dark:bg-[#141418] p-4 space-y-2.5">
+        <div className="rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/70 dark:bg-[#141418] p-3.5 space-y-2">
           <div className="text-xs font-semibold text-slate-600 dark:text-zinc-300 flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-            Công việc chưa đặt ngày ({unscheduledTasks.length}) — bấm để thêm ngày bắt đầu / hạn chót
+            {t.board.calendar.unscheduled} ({unscheduledTasks.length})
           </div>
           <div className="flex flex-wrap gap-2">
-            {unscheduledTasks.slice(0, 12).map((t) => (
+            {unscheduledTasks.slice(0, 12).map((task) => (
               <button
-                key={t.id}
+                key={task.id}
                 type="button"
-                onClick={() => onSelectTask(t)}
+                onClick={() => onSelectTask(task)}
                 className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/10 hover:border-indigo-400 text-xs text-slate-700 dark:text-zinc-300 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <span className="font-mono text-[10px] text-indigo-600 dark:text-indigo-400">
-                  {t.code}
+                  {task.code}
                 </span>
-                <span className="truncate max-w-[180px]">{t.title}</span>
+                <span className="truncate max-w-[180px]">{task.title}</span>
                 <span
                   className={cn(
                     "text-[9px] px-1.5 py-0.5 rounded-full border",
-                    PRIORITY_META[t.priority].badgeClass
+                    PRIORITY_META[task.priority].badgeClass
                   )}
                 >
-                  {PRIORITY_META[t.priority].label}
+                  {getPriorityLabel(task.priority)}
                 </span>
               </button>
             ))}

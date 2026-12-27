@@ -6,14 +6,17 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-// Hàm định dạng ngày tháng ngắn gọn theo chuẩn tiếng Việt
-export function formatDateShort(date: Date | string | null | undefined): string {
+// Hàm định dạng ngày tháng ngắn gọn theo ngôn ngữ (mặc định hỗ trợ cả EN và VI)
+export function formatDateShort(
+  date: Date | string | null | undefined,
+  locale: "en" | "vi" = "vi"
+): string {
   if (!date) return "";
   const d = typeof date === "string" ? new Date(date) : date;
   if (Number.isNaN(d.getTime())) return "";
-  return new Intl.DateTimeFormat("vi-VN", {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN", {
     day: "2-digit",
-    month: "2-digit",
+    month: locale === "en" ? "short" : "2-digit",
   }).format(d);
 }
 

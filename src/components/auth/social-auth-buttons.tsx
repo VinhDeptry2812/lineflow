@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { Loader2 } from "lucide-react";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface ProvidersStatus {
   google: boolean;
@@ -19,25 +20,28 @@ export function SocialAuthButtons({
   disabled = false,
   callbackUrl = "/",
 }: SocialAuthButtonsProps) {
+  const { t, locale } = useI18n();
   const [status, setStatus] = useState<ProvidersStatus | null>(null);
   const [loadingProvider, setLoadingProvider] = useState<
     "google" | "github" | null
   >(null);
-  const [notice, setNotice] = useState<string>(() => {
+  const [oauthErrorCode, setOauthErrorCode] = useState<string>(() => {
     if (typeof window === "undefined") return "";
-    const err = new URLSearchParams(window.location.search).get("error");
-    if (!err) return "";
-    if (err === "AccessDenied") {
-      return "Bạn đã hủy đăng nhập hoặc tài khoản chưa được cấp quyền truy cập.";
-    }
-    if (err === "OAuthAccountNotLinked") {
-      return "Email này đã tồn tại bằng phương thức đăng nhập khác. Hãy đăng nhập bằng mật khẩu.";
-    }
-    if (err === "OAuthCallbackError" || err === "OAuthSignin") {
-      return "Không thể hoàn tất xác thực từ nhà cung cấp. Vui lòng thử lại trên đúng đường dẫn chính.";
-    }
-    return "Đăng nhập Social chưa hoàn tất. Vui lòng thử lại.";
+    return new URLSearchParams(window.location.search).get("error") ?? "";
   });
+  const [manualNotice, setManualNotice] = useState<string>("");
+
+  const notice =
+    manualNotice ||
+    (oauthErrorCode === "AccessDenied"
+      ? t.auth.oauthCancelled
+      : oauthErrorCode === "OAuthAccountNotLinked"
+      ? locale === "vi"
+        ? "Email này đã tồn tại bằng phương thức đăng nhập khác. Hãy đăng nhập bằng mật khẩu."
+        : "This email is already linked with another sign-in method. Please sign in with your password."
+      : oauthErrorCode
+      ? t.auth.oauthFailed
+      : "");
 
   // Reset trạng thái loading khi người dùng bấm nút Back từ trang Google/GitHub (BFCache)
   useEffect(() => {
@@ -75,15 +79,18 @@ export function SocialAuthButtons({
   }, []);
 
   async function handleOAuth(provider: "google" | "github") {
-    setNotice("");
+    setOauthErrorCode("");
+    setManualNotice("");
     const isConfigured = status ? status[provider] : false;
     if (!isConfigured) {
       const envName =
         provider === "google"
           ? "AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET"
           : "AUTH_GITHUB_ID / AUTH_GITHUB_SECRET";
-      setNotice(
-        `Đăng nhập ${provider === "google" ? "Google" : "GitHub"} chưa được kích hoạt trên máy chủ (cần thêm ${envName} vào biến môi trường).`
+      setManualNotice(
+        locale === "vi"
+          ? `Đăng nhập ${provider === "google" ? "Google" : "GitHub"} chưa được kích hoạt trên máy chủ (cần thêm ${envName}).`
+          : `${provider === "google" ? "Google" : "GitHub"} sign-in is not configured on this server (missing ${envName}).`
       );
       return;
     }
@@ -92,7 +99,7 @@ export function SocialAuthButtons({
     try {
       await signIn(provider, { callbackUrl });
     } catch {
-      setNotice("Không thể kết nối tới nhà cung cấp đăng nhập.");
+      setManualNotice(t.auth.oauthFailed);
       setLoadingProvider(null);
     }
   }
@@ -109,8 +116,8 @@ export function SocialAuthButtons({
           onClick={() => handleOAuth("google")}
           title={
             googleReady
-              ? "Tiếp tục với tài khoản Google"
-              : "Chưa cấu hình AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET"
+              ? t.auth.continueWithGoogle
+              : "AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET"
           }
           className={`w-full py-2.5 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-colors tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer ${
             googleReady
@@ -149,8 +156,8 @@ export function SocialAuthButtons({
           onClick={() => handleOAuth("github")}
           title={
             githubReady
-              ? "Tiếp tục với tài khoản GitHub"
-              : "Chưa cấu hình AUTH_GITHUB_ID / AUTH_GITHUB_SECRET"
+              ? t.auth.continueWithGitHub
+              : "AUTH_GITHUB_ID / AUTH_GITHUB_SECRET"
           }
           className={`w-full py-2.5 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 transition-colors tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer ${
             githubReady
@@ -186,7 +193,7 @@ export function SocialAuthButtons({
       <div className="relative flex items-center py-0.5">
         <div className="flex-1 border-t border-slate-200 dark:border-white/[0.08]" />
         <span className="px-2.5 text-[11px] text-slate-400 dark:text-zinc-500">
-          Hoặc tiếp tục với email
+          {t.auth.orWithEmail}
         </span>
         <div className="flex-1 border-t border-slate-200 dark:border-white/[0.08]" />
       </div>

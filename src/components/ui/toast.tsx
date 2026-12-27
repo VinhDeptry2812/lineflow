@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { syncThemeFromStorage } from "@/lib/theme";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 type ToastType = "success" | "error" | "info";
 
@@ -21,6 +22,7 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 // Provider quản lý thông báo Toast toàn ứng dụng
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   // Đồng bộ giao diện Sáng / Tối từ localStorage cho toàn ứng dụng
@@ -48,7 +50,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        aria-label="Thông báo hệ thống"
+        aria-label={t.common.systemNotification}
         className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 w-full max-w-sm pointer-events-none px-4 sm:px-0"
       >
         {toasts.map((toast) => (
@@ -77,7 +79,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <span className="flex-1 text-pretty">{toast.message}</span>
             <button
               type="button"
-              aria-label="Đóng thông báo"
+              aria-label={t.common.closeNotification}
               onClick={() => dismissToast(toast.id)}
               className="p-1 rounded-md text-slate-400 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 tactile-press cursor-pointer"
             >

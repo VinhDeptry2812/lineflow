@@ -25,6 +25,7 @@ import { exportTasksToCsv } from "@/lib/csv";
 import { ImportCsvModal } from "@/components/task/import-csv-modal";
 import { useToast } from "@/components/ui/toast";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface ListViewProps {
   tasks: TaskItem[];
@@ -49,6 +50,7 @@ export function ListView({
   onBulkUpdated,
 }: ListViewProps) {
   const { showToast } = useToast();
+  const { t, locale, getPriorityLabel, getStatusLabel } = useI18n();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
@@ -115,14 +117,18 @@ export function ListView({
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.error ?? "Không thể thực hiện thao tác hàng loạt", "error");
+        showToast(data.error ?? t.common.unknownError, "error");
         return;
       }
 
       showToast(
         payload.action === "delete"
-          ? `Đã xóa ${data.affectedCount} công việc`
-          : `Đã cập nhật ${data.affectedCount} công việc`,
+          ? locale === "vi"
+            ? `Đã xóa ${data.affectedCount} công việc`
+            : `Deleted ${data.affectedCount} tasks`
+          : locale === "vi"
+          ? `Đã cập nhật ${data.affectedCount} công việc`
+          : `Updated ${data.affectedCount} tasks`,
         "success"
       );
       setSelectedIds(new Set());
@@ -134,35 +140,35 @@ export function ListView({
   }
 
   return (
-    <div className="space-y-3 pb-16">
+    <div className="space-y-2.5 pb-16">
       <div className="flex items-center justify-between">
         <span className="text-xs text-slate-500 dark:text-zinc-500 tabular-nums">
-          Hiển thị {tasks.length} công việc
+          {tasks.length} {t.common.tasks}
           {activeSelectedIds.length > 0 && (
             <span className="ml-2 text-indigo-600 dark:text-indigo-400 font-medium">
-              • Đã chọn {activeSelectedIds.length}
+              • {activeSelectedIds.length} {t.board.list.selectedCount}
             </span>
           )}
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {canEdit && projectId && (
             <button
               type="button"
               onClick={() => setImportOpen(true)}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-indigo-500/50 text-xs font-medium inline-flex items-center gap-1.5 tactile-press cursor-pointer"
+              className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-indigo-500/50 text-xs font-medium inline-flex items-center gap-1.5 tactile-press cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-              Nhập CSV
+              {t.common.importCsv}
             </button>
           )}
           <button
             type="button"
             disabled={tasks.length === 0}
             onClick={handleExportCsv}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-indigo-500/50 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 tactile-press cursor-pointer"
+            className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-indigo-500/50 disabled:opacity-50 text-xs font-medium inline-flex items-center gap-1.5 tactile-press cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Xuất CSV
+            {t.common.exportCsv}
           </button>
         </div>
       </div>
@@ -182,27 +188,27 @@ export function ListView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-slate-50/95 dark:bg-[#16161a]/95 backdrop-blur-xs">
-              <tr className="border-b border-slate-200/80 dark:border-white/[0.08] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              <tr className="border-b border-slate-200/80 dark:border-white/[0.08] text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                 {canEdit && (
-                  <th className="py-2.5 pl-4 pr-2 w-10">
+                  <th className="py-2 pl-3 pr-2 w-9">
                     <input
                       type="checkbox"
-                      aria-label="Chọn tất cả công việc"
+                      aria-label={t.ai.generator.selectAll}
                       checked={allSelected}
                       onChange={toggleSelectAll}
                       className="rounded border-slate-300 dark:border-zinc-700 accent-indigo-600 cursor-pointer"
                     />
                   </th>
                 )}
-                <th className="py-2.5 px-4 w-28">Mã</th>
-                <th className="py-2.5 px-4">Tiêu đề</th>
-                <th className="py-2.5 px-4 w-36">Trạng thái</th>
-                <th className="py-2.5 px-4 w-32">Ưu tiên</th>
-                <th className="py-2.5 px-4 w-44">Người phụ trách</th>
-                <th className="py-2.5 px-4 w-32 text-right">Chi tiết</th>
+                <th className="py-2 px-3 w-28">{t.board.list.colCode}</th>
+                <th className="py-2 px-3">{t.board.list.colTitle}</th>
+                <th className="py-2 px-3 w-36">{t.board.list.colStatus}</th>
+                <th className="py-2 px-3 w-28">{t.board.list.colPriority}</th>
+                <th className="py-2 px-3 w-40">{t.board.list.colAssignee}</th>
+                <th className="py-2 px-3 w-32 text-right">{t.board.list.colDueDate}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] text-sm">
+            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] text-[13px]">
               {tasks.map((task) => {
                 const completedSub = task.subtasks.filter((s) => s.completed).length;
                 const overdue = isTaskOverdue(task.dueDate, task.status);
@@ -225,37 +231,37 @@ export function ListView({
                   >
                     {canEdit && (
                       <td
-                        className="py-3 pl-4 pr-2"
+                        className="py-2 pl-3 pr-2"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <input
                           type="checkbox"
-                          aria-label={`Chọn công việc ${task.code}`}
+                          aria-label={task.code}
                           checked={isSelected}
                           onChange={() => toggleSelectOne(task.id)}
                           className="rounded border-slate-300 dark:border-zinc-700 accent-indigo-600 cursor-pointer"
                         />
                       </td>
                     )}
-                    <td className="py-3 px-4 font-mono text-xs text-slate-500 dark:text-zinc-500 tabular-nums">
+                    <td className="py-2 px-3 font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
                       <div className="flex items-center gap-1.5">
                         <span
                           className={cn(
-                            "text-[9px] font-semibold px-1.5 py-0.5 rounded border",
-                            ISSUE_TYPE_META[task.type ?? "TASK"].badgeClass
+                            "text-[9px] font-semibold px-1 py-0.5 rounded border",
+                            (ISSUE_TYPE_META[task.type ?? "TASK"] ?? ISSUE_TYPE_META.TASK).badgeClass
                           )}
                         >
-                          {ISSUE_TYPE_META[task.type ?? "TASK"].shortLabel}
+                          {(ISSUE_TYPE_META[task.type ?? "TASK"] ?? ISSUE_TYPE_META.TASK).shortLabel}
                         </span>
                         <span>{task.code}</span>
                       </div>
                     </td>
-                    <td className="py-3 px-4 min-w-0">
+                    <td className="py-2 px-3 min-w-0">
                       <div className="flex items-center gap-2 font-medium text-slate-900 dark:text-zinc-100">
                         <span className="truncate">{task.title}</span>
                         {task.storyPoints !== null &&
                           task.storyPoints !== undefined && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 shrink-0 tabular-nums">
+                            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 shrink-0 tabular-nums">
                               {task.storyPoints}p
                             </span>
                           )}
@@ -269,7 +275,7 @@ export function ListView({
                               l.targetTask?.status !== "DONE"
                           )) && (
                           <span
-                            title="Đang bị chặn"
+                            title={t.board.blockedBadge}
                             className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 shrink-0"
                           >
                             <AlertTriangle className="w-3 h-3" />
@@ -277,7 +283,7 @@ export function ListView({
                         )}
                       </div>
                       {task.labels.length > 0 && (
-                        <div className="flex flex-wrap gap-1 mt-1">
+                        <div className="flex flex-wrap gap-1 mt-0.5">
                           {task.labels.map((lb) => (
                             <span
                               key={lb}
@@ -290,11 +296,11 @@ export function ListView({
                       )}
                     </td>
                     <td
-                      className="py-3 px-4"
+                      className="py-2 px-3"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <CustomSelect
-                        ariaLabel={`Trạng thái của ${task.code}`}
+                        ariaLabel={`${t.board.list.colStatus} ${task.code}`}
                         disabled={!canEdit}
                         value={task.status}
                         onChange={(val) =>
@@ -302,25 +308,25 @@ export function ListView({
                         }
                         searchable={false}
                         size="xs"
-                        className="min-w-[120px]"
+                        className="min-w-[116px]"
                         options={STATUS_COLUMNS.map((col) => ({
                           value: col.id,
-                          label: col.label,
+                          label: getStatusLabel(col.id, col.label),
                           dotClass: col.dotColor,
                         }))}
                       />
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-2 px-3">
                       <span
                         className={cn(
-                          "text-[11px] font-medium px-2 py-0.5 rounded-full border",
+                          "text-[10.5px] font-medium px-2 py-0.5 rounded-full border",
                           PRIORITY_META[task.priority].badgeClass
                         )}
                       >
-                        {PRIORITY_META[task.priority].label}
+                        {getPriorityLabel(task.priority)}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-500 dark:text-zinc-500">
+                    <td className="py-2 px-3 text-xs text-slate-500 dark:text-zinc-500">
                       {task.assignee ? (
                         <div className="flex items-center gap-2 min-w-0">
                           <img
@@ -331,31 +337,31 @@ export function ListView({
                               )}`
                             }
                             alt={task.assignee.name}
-                            width={20}
-                            height={20}
+                            width={18}
+                            height={18}
                             loading="lazy"
                             decoding="async"
-                            className="w-5 h-5 rounded-full shrink-0"
+                            className="w-4.5 h-4.5 rounded-full shrink-0"
                           />
                           <span className="truncate text-slate-700 dark:text-zinc-300">
                             {task.assignee.name}
                           </span>
                         </div>
                       ) : (
-                        <span>Chưa giao</span>
+                        <span>{t.common.unassigned}</span>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-right text-xs text-slate-500 dark:text-zinc-500 tabular-nums">
-                      <div className="inline-flex items-center gap-2.5">
+                    <td className="py-2 px-3 text-right text-xs text-slate-500 dark:text-zinc-500 tabular-nums">
+                      <div className="inline-flex items-center gap-2">
                         {task.subtasks.length > 0 && (
                           <span className="inline-flex items-center gap-1">
-                            <CheckSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                            <CheckSquare className="w-3 h-3" aria-hidden="true" />
                             {completedSub}/{task.subtasks.length}
                           </span>
                         )}
                         {(task._count?.comments ?? 0) > 0 && (
                           <span className="inline-flex items-center gap-1">
-                            <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                            <MessageSquare className="w-3 h-3" aria-hidden="true" />
                             {task._count?.comments}
                           </span>
                         )}
@@ -369,7 +375,7 @@ export function ListView({
                             )}
                           >
                             <Calendar className="w-3 h-3" aria-hidden="true" />
-                            {formatDateShort(task.dueDate)}
+                            {formatDateShort(task.dueDate, locale)}
                           </span>
                         )}
                       </div>
@@ -381,9 +387,9 @@ export function ListView({
                 <tr>
                   <td
                     colSpan={canEdit ? 7 : 6}
-                    className="py-10 text-center text-sm text-slate-500 dark:text-zinc-500"
+                    className="py-10 text-center text-xs text-slate-500 dark:text-zinc-500"
                   >
-                    Không tìm thấy công việc phù hợp bộ lọc.
+                    {t.board.list.emptyTitle}
                   </td>
                 </tr>
               )}
@@ -396,14 +402,14 @@ export function ListView({
       {canEdit && activeSelectedIds.length > 0 && (
         <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 max-w-[95vw] rounded-2xl border border-indigo-200 dark:border-indigo-500/35 bg-white/95 dark:bg-[#141418]/95 backdrop-blur-xl shadow-2xl px-4 py-2.5 flex flex-wrap items-center gap-2.5">
           <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 tabular-nums pr-2 border-r border-slate-200 dark:border-white/10">
-            Đã chọn {activeSelectedIds.length} việc
+            {activeSelectedIds.length} {t.board.list.selectedCount}
           </span>
 
           <CustomSelect
-            ariaLabel="Đổi trạng thái hàng loạt"
+            ariaLabel={t.board.list.bulkStatus}
             disabled={bulkBusy}
             value=""
-            placeholder="Đổi trạng thái…"
+            placeholder={t.board.list.bulkStatus}
             onChange={(val) => {
               if (val) void runBulkAction({ action: "update", status: val as TaskStatusType });
             }}
@@ -412,16 +418,16 @@ export function ListView({
             className="h-8"
             options={STATUS_COLUMNS.map((c) => ({
               value: c.id,
-              label: c.label,
+              label: getStatusLabel(c.id, c.label),
               dotClass: c.dotColor,
             }))}
           />
 
           <CustomSelect
-            ariaLabel="Đổi độ ưu tiên hàng loạt"
+            ariaLabel={t.board.list.bulkPriority}
             disabled={bulkBusy}
             value=""
-            placeholder="Đổi ưu tiên…"
+            placeholder={t.board.list.bulkPriority}
             onChange={(val) => {
               if (val) void runBulkAction({ action: "update", priority: val as TaskPriorityType });
             }}
@@ -430,7 +436,7 @@ export function ListView({
             className="h-8"
             options={(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((k) => ({
               value: k,
-              label: PRIORITY_META[k].label,
+              label: getPriorityLabel(k),
               dotClass:
                 k === "URGENT"
                   ? "bg-rose-500"
@@ -444,10 +450,10 @@ export function ListView({
 
           {sprints.length > 0 && (
             <CustomSelect
-              ariaLabel="Gán Sprint hàng loạt"
+              ariaLabel={t.board.backlog.assignToSprint}
               disabled={bulkBusy}
               value=""
-              placeholder="Gán Sprint…"
+              placeholder={t.board.backlog.assignToSprint}
               onChange={(val) => {
                 if (val === "__BACKLOG__") {
                   void runBulkAction({ action: "update", sprintId: null });
@@ -459,7 +465,7 @@ export function ListView({
               size="xs"
               className="h-8"
               options={[
-                { value: "__BACKLOG__", label: "Đưa về Backlog" },
+                { value: "__BACKLOG__", label: t.board.backlog.moveToBacklog },
                 ...sprints
                   .filter((s) => s.status !== "COMPLETED")
                   .map((s) => ({
@@ -479,14 +485,14 @@ export function ListView({
                 onClick={() => void runBulkAction({ action: "delete" })}
                 className="h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
               >
-                Xác nhận xóa ({activeSelectedIds.length})
+                {t.common.confirm} ({activeSelectedIds.length})
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmBulkDelete(false)}
                 className="h-8 px-2 text-xs text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer"
               >
-                Hủy
+                {t.common.cancel}
               </button>
             </div>
           ) : (
@@ -497,13 +503,13 @@ export function ListView({
               className="h-8 px-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-              Xóa
+              {t.common.delete}
             </button>
           )}
 
           <button
             type="button"
-            aria-label="Bỏ chọn tất cả"
+            aria-label={t.board.list.clearSelection}
             onClick={() => {
               setSelectedIds(new Set());
               setConfirmBulkDelete(false);

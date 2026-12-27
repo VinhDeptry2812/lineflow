@@ -27,7 +27,7 @@ const STRENGTH_TEXT_COLORS: Record<number, string> = {
 
 function RegisterFormContent() {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const searchParams = useSearchParams();
   const inviteToken = searchParams.get("invite");
 
@@ -61,7 +61,7 @@ function RegisterFormContent() {
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Không thể đăng ký tài khoản.");
+        setError(data.error ?? t.auth.registerError);
         return;
       }
 
@@ -74,7 +74,7 @@ function RegisterFormContent() {
       router.push("/");
       router.refresh();
     } catch {
-      setError("Lỗi kết nối máy chủ.");
+      setError(t.common.networkError);
     } finally {
       setLoading(false);
     }
@@ -123,7 +123,7 @@ function RegisterFormContent() {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Nguyễn Văn A"
+              placeholder={t.auth.fullNamePlaceholder}
               className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg bg-slate-50 dark:bg-[#18181b] text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition-colors"
             />
           </div>
@@ -161,7 +161,7 @@ function RegisterFormContent() {
             htmlFor="register-password"
             className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5"
           >
-            Mật khẩu (tối thiểu 6 ký tự)
+            {t.auth.password} ({t.auth.passwordPlaceholder})
           </label>
           <div className="relative">
             <Lock
@@ -183,7 +183,7 @@ function RegisterFormContent() {
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 transition-colors cursor-pointer"
             >
               {showPassword ? (
@@ -210,10 +210,19 @@ function RegisterFormContent() {
             </div>
             <div className="flex items-center justify-between text-[11px]">
               <span className={`font-medium ${STRENGTH_TEXT_COLORS[strength.score]}`}>
-                Độ mạnh: {strength.label}
+                {locale === "vi" ? "Độ mạnh:" : "Strength:"}{" "}
+                {strength.score === 1
+                  ? t.auth.passwordStrength.weak
+                  : strength.score === 2
+                  ? t.auth.passwordStrength.fair
+                  : strength.score === 3
+                  ? t.auth.passwordStrength.good
+                  : strength.score === 4
+                  ? t.auth.passwordStrength.strong
+                  : "—"}
               </span>
               <span className="text-slate-500 dark:text-zinc-400 truncate max-w-[240px]">
-                {strength.hint}
+                {locale === "vi" ? strength.hint : t.auth.passwordStrength.minLength}
               </span>
             </div>
           </div>
@@ -248,7 +257,7 @@ export default function RegisterPage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-app-canvas text-slate-500 dark:text-zinc-400 text-sm">
-          Đang tải trang đăng ký…
+          Loading…
         </div>
       }
     >

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CheckSquare, Plus, Square, Trash2 } from "lucide-react";
 import { SubtaskItem } from "@/types/app";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface TaskSubtasksSectionProps {
   subtasks: SubtaskItem[];
@@ -20,6 +21,7 @@ export function TaskSubtasksSection({
   onAddSubtask,
   onDeleteSubtask,
 }: TaskSubtasksSectionProps) {
+  const { t } = useI18n();
   const [newSubtask, setNewSubtask] = useState("");
 
   async function handleSubmit(e: React.FormEvent) {
@@ -33,7 +35,7 @@ export function TaskSubtasksSection({
     <div className="space-y-2.5">
       <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
         <CheckSquare className="w-3.5 h-3.5" aria-hidden="true" />
-        Công việc con ({subtasks.filter((s) => s.completed).length}/{subtasks.length})
+        {t.task.subtasks.title} ({subtasks.filter((s) => s.completed).length}/{subtasks.length})
       </h4>
 
       <div className="space-y-1.5">
@@ -66,7 +68,7 @@ export function TaskSubtasksSection({
             {canEdit && (
               <button
                 type="button"
-                aria-label={`Xóa công việc con ${sub.title}`}
+                aria-label={`${t.common.delete} ${sub.title}`}
                 onClick={() => onDeleteSubtask(sub.id)}
                 className="p-1 rounded text-slate-400 dark:text-zinc-500 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
               >
@@ -82,14 +84,14 @@ export function TaskSubtasksSection({
           <input
             value={newSubtask}
             onChange={(e) => setNewSubtask(e.target.value)}
-            placeholder="Thêm bước nhỏ mới..."
+            placeholder={t.task.subtasks.addPlaceholder}
             className="flex-1 text-xs px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#18181b] text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-white/10 focus:outline-none focus:border-indigo-500"
           />
           <button
             type="submit"
             className="px-3 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-zinc-100 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Thêm
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {t.common.add}
           </button>
         </form>
       )}

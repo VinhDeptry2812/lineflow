@@ -22,6 +22,7 @@ import {
 import { cn, formatDateShort } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface BacklogSprintsViewProps {
   projectId: string;
@@ -44,6 +45,7 @@ export function BacklogSprintsView({
   onQuickCreateInSprint,
 }: BacklogSprintsViewProps) {
   const { showToast } = useToast();
+  const { t, locale, getPriorityLabel, getSprintStatusLabel } = useI18n();
   const [newSprintOpen, setNewSprintOpen] = useState(false);
   const [sprintName, setSprintName] = useState("");
   const [sprintGoal, setSprintGoal] = useState("");
@@ -91,10 +93,13 @@ export function BacklogSprintsView({
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.error ?? "Không thể tạo Sprint", "error");
+        showToast(data.error ?? t.common.unknownError, "error");
         return;
       }
-      showToast(`Đã tạo ${data.sprint.name}`, "success");
+      showToast(
+        locale === "vi" ? `Đã tạo ${data.sprint.name}` : `Created ${data.sprint.name}`,
+        "success"
+      );
       setSprintName("");
       setSprintGoal("");
       setSprintStart("");
@@ -114,10 +119,13 @@ export function BacklogSprintsView({
     });
     const data = await res.json();
     if (!res.ok) {
-      showToast(data.error ?? "Không thể bắt đầu Sprint", "error");
+      showToast(data.error ?? t.common.unknownError, "error");
       return;
     }
-    showToast(`Đã bắt đầu ${sprint.name}!`, "success");
+    showToast(
+      locale === "vi" ? `Đã bắt đầu ${sprint.name}!` : `Started ${sprint.name}!`,
+      "success"
+    );
     await onRefresh();
   }
 
@@ -133,10 +141,15 @@ export function BacklogSprintsView({
     });
     const data = await res.json();
     if (!res.ok) {
-      showToast(data.error ?? "Không thể hoàn thành Sprint", "error");
+      showToast(data.error ?? t.common.unknownError, "error");
       return;
     }
-    showToast(`Đã hoàn thành ${completingSprint.name}`, "success");
+    showToast(
+      locale === "vi"
+        ? `Đã hoàn thành ${completingSprint.name}`
+        : `Completed ${completingSprint.name}`,
+      "success"
+    );
     setCompletingSprint(null);
     setMoveTargetSprintId("");
     await onRefresh();
@@ -145,10 +158,15 @@ export function BacklogSprintsView({
   async function handleDeleteSprint(sprint: SprintItem) {
     const res = await fetch(`/api/sprints/${sprint.id}`, { method: "DELETE" });
     if (!res.ok) {
-      showToast("Không thể xóa Sprint", "error");
+      showToast(t.common.unknownError, "error");
       return;
     }
-    showToast(`Đã xóa ${sprint.name} (các task đã đưa về Backlog)`, "info");
+    showToast(
+      locale === "vi"
+        ? `Đã xóa ${sprint.name} (các task đã đưa về Backlog)`
+        : `Deleted ${sprint.name} (tasks moved to Backlog)`,
+      "info"
+    );
     await onRefresh();
   }
 
@@ -159,41 +177,49 @@ export function BacklogSprintsView({
       body: JSON.stringify({ sprintId: targetSprintId }),
     });
     if (!res.ok) {
-      showToast("Không thể chuyển Sprint cho công việc", "error");
+      showToast(t.common.unknownError, "error");
       return;
     }
     showToast(
-      targetSprintId ? "Đã đưa công việc vào Sprint" : "Đã đưa công việc về Backlog",
+      targetSprintId
+        ? locale === "vi"
+          ? "Đã đưa công việc vào Sprint"
+          : "Moved task to Sprint"
+        : locale === "vi"
+        ? "Đã đưa công việc về Backlog"
+        : "Moved task to Backlog",
       "success"
     );
     await onRefresh();
   }
 
   function renderTaskRow(task: TaskItem) {
-    const typeMeta = ISSUE_TYPE_META[task.type ?? "TASK"];
+    const typeMeta = ISSUE_TYPE_META[task.type ?? "TASK"] ?? ISSUE_TYPE_META.TASK;
     return (
       <div
         key={task.id}
-        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#18181b] hover:border-indigo-400/60 dark:hover:border-indigo-500/45 transition-colors"
+        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#18181b] hover:border-indigo-400/60 dark:hover:border-indigo-500/45 transition-colors"
       >
         <div
           onClick={() => onSelectTask(task)}
-          className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
+          className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer"
         >
           <span
             className={cn(
-              "text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0",
+              "text-[9.5px] font-semibold px-1.5 py-0.5 rounded border shrink-0",
               typeMeta.badgeClass
             )}
           >
             {typeMeta.shortLabel}
           </span>
-          <span className="font-mono text-xs text-zinc-500 shrink-0">{task.code}</span>
-          <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
+          <span className="font-mono text-xs text-slate-500 dark:text-zinc-400 shrink-0 tabular-nums">
+            {task.code}
+          </span>
+          <span className="text-[13px] font-medium text-slate-900 dark:text-zinc-100 truncate">
             {task.title}
           </span>
           {task.epic && (
-            <span className="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 truncate max-w-[140px]">
+            <span className="hidden sm:inline-block font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 truncate max-w-[140px]">
               {task.epic.code}
             </span>
           )}
@@ -202,10 +228,10 @@ export function BacklogSprintsView({
         <div className="flex items-center gap-2 shrink-0">
           {task.storyPoints !== null && task.storyPoints !== undefined && (
             <span
-              title="Story Points"
-              className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 tabular-nums"
+              title={t.task.storyPointsLabel}
+              className="text-[10.5px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 tabular-nums"
             >
-              {task.storyPoints} pts
+              {task.storyPoints} {t.board.backlog.pointsTotal}
             </span>
           )}
           <span
@@ -214,11 +240,11 @@ export function BacklogSprintsView({
               PRIORITY_META[task.priority].badgeClass
             )}
           >
-            {PRIORITY_META[task.priority].label}
+            {getPriorityLabel(task.priority)}
           </span>
           {canEdit && (
             <CustomSelect
-              ariaLabel={`Chuyển Sprint cho ${task.code}`}
+              ariaLabel={`${t.board.backlog.assignToSprint} ${task.code}`}
               value={task.sprintId ?? ""}
               onChange={(val) => handleAssignSprint(task.id, val || null)}
               searchable={planningAndActiveSprints.length > 4}
@@ -226,11 +252,11 @@ export function BacklogSprintsView({
               align="right"
               className="max-w-[160px]"
               options={[
-                { value: "", label: "Backlog" },
+                { value: "", label: t.common.backlog },
                 ...planningAndActiveSprints.map((sp) => ({
                   value: sp.id,
                   label: sp.name,
-                  badge: sp.status,
+                  badge: getSprintStatusLabel(sp.status),
                 })),
               ]}
             />
@@ -241,24 +267,26 @@ export function BacklogSprintsView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Thanh tiêu đề & tạo Sprint */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-            Backlog & Chu kỳ Sprint (Scrum)
+          <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-100">
+            {t.board.backlog.title}
           </h2>
-          <p className="text-xs text-zinc-500">
-            Lập kế hoạch Sprint, phân bổ Story Points và theo dõi tiến độ Epic
+          <p className="text-xs text-slate-500 dark:text-zinc-400">
+            {locale === "vi"
+              ? "Lập kế hoạch Sprint, phân bổ Story Points và theo dõi tiến độ Epic"
+              : "Plan Sprints, allocate Story Points, and track Epic progress"}
           </p>
         </div>
         {canEdit && (
           <button
             type="button"
             onClick={() => setNewSprintOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/25 text-xs font-semibold tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/25 text-xs font-semibold tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
           >
-            <Plus className="w-4 h-4" aria-hidden="true" /> Tạo Sprint mới
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {t.board.backlog.createSprint}
           </button>
         )}
       </div>
@@ -267,53 +295,53 @@ export function BacklogSprintsView({
       {newSprintOpen && canEdit && (
         <form
           onSubmit={handleCreateSprint}
-          className="rounded-xl border border-indigo-500/30 bg-white dark:bg-[#111114] p-4 space-y-3 shadow-sm modal-surface"
+          className="rounded-xl border border-indigo-500/30 bg-white dark:bg-[#111114] p-3.5 space-y-2.5 shadow-sm modal-surface"
         >
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
             <input
               type="text"
               required
-              placeholder="Tên Sprint (VD: Sprint 3 — Thanh toán)"
+              placeholder={t.board.backlog.sprintNamePlaceholder}
               value={sprintName}
               onChange={(e) => setSprintName(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-transparent text-sm"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-transparent text-xs"
             />
             <input
               type="date"
-              aria-label="Ngày bắt đầu Sprint"
+              aria-label={t.board.backlog.startDate}
               value={sprintStart}
               onChange={(e) => setSprintStart(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-transparent text-sm"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-transparent text-xs"
             />
             <input
               type="date"
-              aria-label="Ngày kết thúc Sprint"
+              aria-label={t.board.backlog.endDate}
               value={sprintEnd}
               onChange={(e) => setSprintEnd(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-transparent text-sm"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-transparent text-xs"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="text"
-              placeholder="Mục tiêu Sprint (Sprint Goal)..."
+              placeholder={t.board.backlog.sprintGoalPlaceholder}
               value={sprintGoal}
               onChange={(e) => setSprintGoal(e.target.value)}
-              className="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-transparent text-sm"
+              className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-transparent text-xs"
             />
             <button
               type="button"
               onClick={() => setNewSprintOpen(false)}
-              className="px-3 py-2 rounded-xl text-xs text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="px-3 py-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
             >
-              Hủy
+              {t.common.cancel}
             </button>
             <button
               type="submit"
               disabled={creating}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium disabled:opacity-50 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium disabled:opacity-50 cursor-pointer"
             >
-              {creating ? "Đang tạo..." : "Lưu Sprint"}
+              {creating ? t.common.creating : t.common.save}
             </button>
           </div>
         </form>
@@ -321,11 +349,11 @@ export function BacklogSprintsView({
 
       {/* Tóm tắt Epic hiện có */}
       {epics.length > 0 && (
-        <div className="rounded-2xl border border-violet-500/20 bg-violet-500/5 p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-violet-700 dark:text-violet-300 uppercase tracking-wider mb-3">
-            <Layers className="w-4 h-4" /> Danh sách Epic ({epics.length})
+        <div className="rounded-xl border border-violet-500/20 bg-violet-500/5 p-3.5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-violet-700 dark:text-violet-300 uppercase tracking-wider mb-2.5">
+            <Layers className="w-3.5 h-3.5" /> Epics ({epics.length})
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
             {epics.map((ep) => {
               const children = tasks.filter((t) => t.epicId === ep.id);
               const doneCount = children.filter((t) => t.status === "DONE").length;
@@ -336,15 +364,15 @@ export function BacklogSprintsView({
                     key={ep.id}
                     type="button"
                     onClick={() => onSelectTask(ep)}
-                    className="text-left p-3 rounded-xl border border-violet-200/80 dark:border-violet-500/25 bg-white dark:bg-[#18181b] hover:border-violet-400/70 transition cursor-pointer"
+                    className="text-left p-2.5 rounded-lg border border-violet-200/80 dark:border-violet-500/25 bg-white dark:bg-[#18181b] hover:border-violet-400/70 transition cursor-pointer"
                   >
                     <div className="flex items-center justify-between text-xs mb-1">
                       <span className="font-mono text-violet-600 dark:text-violet-400">{ep.code}</span>
                       <span className="text-slate-500 dark:text-zinc-400 tabular-nums">
-                        {doneCount}/{children.length} xong ({pct}%)
+                        {doneCount}/{children.length} {t.common.done} ({pct}%)
                       </span>
                     </div>
-                    <p className="text-sm font-medium text-slate-900 dark:text-zinc-100 truncate">
+                    <p className="text-[13px] font-medium text-slate-900 dark:text-zinc-100 truncate">
                       {ep.title}
                     </p>
                     <div className="mt-2 h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
@@ -361,7 +389,7 @@ export function BacklogSprintsView({
       )}
 
       {/* Danh sách các Sprint đang hoạt động hoặc đang lập kế hoạch */}
-      <div className="space-y-4">
+      <div className="space-y-3">
         {planningAndActiveSprints.map((sp) => {
           const sprintTasks = tasks.filter((t) => t.sprintId === sp.id && t.type !== "EPIC");
           const totalPts = sprintTasks.reduce((acc, t) => acc + (t.storyPoints ?? 0), 0);
@@ -373,34 +401,35 @@ export function BacklogSprintsView({
           return (
             <div
               key={sp.id}
-              className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 space-y-3 shadow-xs"
+              className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-3.5 space-y-2.5 shadow-2xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
                       {sp.name}
                     </h3>
                     <span
                       className={cn(
-                        "text-[11px] font-medium px-2 py-0.5 rounded-full border",
+                        "text-[10.5px] font-medium px-2 py-0.5 rounded-full border",
                         statusMeta.badgeClass
                       )}
                     >
-                      {statusMeta.label}
+                      {getSprintStatusLabel(sp.status)}
                     </span>
-                    <span className="text-xs text-zinc-500 tabular-nums">
-                      {sprintTasks.length} việc • {donePts}/{totalPts} pts
+                    <span className="text-xs text-slate-500 dark:text-zinc-400 tabular-nums">
+                      {sprintTasks.length} {t.common.tasks} • {donePts}/{totalPts} {t.board.backlog.pointsTotal}
                     </span>
                   </div>
                   {(sp.goal || sp.startDate || sp.endDate) && (
-                    <div className="flex items-center gap-3 text-xs text-zinc-500 flex-wrap">
+                    <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-zinc-400 flex-wrap">
                       {sp.goal && <span>{sp.goal}</span>}
                       {(sp.startDate || sp.endDate) && (
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1 tabular-nums">
                           <Calendar className="w-3.5 h-3.5" />
-                          {sp.startDate ? formatDateShort(sp.startDate) : "?"} <ArrowRight className="w-3 h-3" />{" "}
-                          {sp.endDate ? formatDateShort(sp.endDate) : "?"}
+                          {sp.startDate ? formatDateShort(sp.startDate, locale) : "?"}{" "}
+                          <ArrowRight className="w-3 h-3" />{" "}
+                          {sp.endDate ? formatDateShort(sp.endDate, locale) : "?"}
                         </span>
                       )}
                     </div>
@@ -408,21 +437,21 @@ export function BacklogSprintsView({
                 </div>
 
                 {canEdit && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => onQuickCreateInSprint(sp.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Thêm việc
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {t.board.addTaskHere}
                     </button>
                     {sp.status === "PLANNING" && (
                       <button
                         type="button"
                         onClick={() => handleStartSprint(sp)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium tactile-press cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium tactile-press cursor-pointer"
                       >
-                        <Play className="w-3.5 h-3.5" aria-hidden="true" /> Bắt đầu Sprint
+                        <Play className="w-3.5 h-3.5" aria-hidden="true" /> {t.board.backlog.startSprint}
                       </button>
                     )}
                     {sp.status === "ACTIVE" && (
@@ -435,16 +464,17 @@ export function BacklogSprintsView({
                           );
                           setMoveTargetSprintId(nextPlan?.id ?? "");
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35 hover:bg-emerald-500/25 text-xs font-medium cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35 hover:bg-emerald-500/25 text-xs font-medium cursor-pointer"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Hoàn thành Sprint
+                        <CheckCircle2 className="w-3.5 h-3.5" /> {t.board.backlog.completeSprint}
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => handleDeleteSprint(sp)}
-                      title="Xóa Sprint"
-                      className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10"
+                      title={t.board.backlog.deleteSprint}
+                      aria-label={t.board.backlog.deleteSprint}
+                      className="p-1.5 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -453,11 +483,11 @@ export function BacklogSprintsView({
               </div>
 
               {sprintTasks.length === 0 ? (
-                <div className="py-6 text-center text-xs text-zinc-500 border border-dashed border-zinc-300 dark:border-zinc-800 rounded-xl">
-                  Chưa có công việc nào trong Sprint này. Hãy chọn Sprint ở danh sách Backlog bên dưới để đưa vào.
+                <div className="py-5 text-center text-xs text-slate-500 dark:text-zinc-500 border border-dashed border-slate-300/80 dark:border-zinc-800 rounded-lg">
+                  {t.board.backlog.emptySprint}
                 </div>
               ) : (
-                <div className="space-y-2">{sprintTasks.map(renderTaskRow)}</div>
+                <div className="space-y-1.5">{sprintTasks.map(renderTaskRow)}</div>
               )}
             </div>
           );
@@ -465,62 +495,64 @@ export function BacklogSprintsView({
       </div>
 
       {/* Khu vực Backlog */}
-      <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-4 space-y-3 shadow-xs">
+      <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-3.5 space-y-2.5 shadow-2xs">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              Backlog ({backlogTasks.length})
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+              {t.board.backlog.backlogSection} ({backlogTasks.length})
             </h3>
-            <p className="text-xs text-zinc-500">
-              Các công việc chưa được xếp vào Sprint nào
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              {locale === "vi"
+                ? "Các công việc chưa được xếp vào Sprint nào"
+                : "Tasks not yet assigned to a Sprint"}
             </p>
           </div>
           {canEdit && (
             <button
               type="button"
               onClick={() => onQuickCreateInSprint(null)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-zinc-700 text-xs hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" /> Thêm vào Backlog
+              <Plus className="w-3.5 h-3.5" /> {t.board.addTaskHere}
             </button>
           )}
         </div>
 
         {backlogTasks.length === 0 ? (
-          <div className="py-6 text-center text-xs text-zinc-500">
-            Backlog trống — toàn bộ công việc đã được đưa vào Sprint!
+          <div className="py-5 text-center text-xs text-slate-500 dark:text-zinc-500">
+            {t.board.backlog.emptyBacklog}
           </div>
         ) : (
-          <div className="space-y-2">{backlogTasks.map(renderTaskRow)}</div>
+          <div className="space-y-1.5">{backlogTasks.map(renderTaskRow)}</div>
         )}
       </div>
 
       {/* Lịch sử Sprint đã hoàn thành */}
       {completedSprints.length > 0 && (
-        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800/80 p-4">
+        <div className="rounded-xl border border-slate-200 dark:border-zinc-800/80 p-3.5">
           <button
             type="button"
             onClick={() => setShowCompleted((v) => !v)}
-            className="flex items-center gap-2 text-xs font-semibold text-zinc-500 hover:text-zinc-200"
+            className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 cursor-pointer"
           >
             {showCompleted ? (
               <ChevronDown className="w-4 h-4" />
             ) : (
               <ChevronRight className="w-4 h-4" />
             )}
-            Sprint đã hoàn thành ({completedSprints.length})
+            {getSprintStatusLabel("COMPLETED")} ({completedSprints.length})
           </button>
           {showCompleted && (
-            <div className="mt-3 space-y-2">
+            <div className="mt-2.5 space-y-1.5">
               {completedSprints.map((sp) => (
                 <div
                   key={sp.id}
-                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-zinc-900/60 text-xs"
+                  className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-100/80 dark:bg-zinc-900/60 text-xs"
                 >
                   <span className="font-medium text-slate-800 dark:text-zinc-200">{sp.name}</span>
-                  <span className="text-slate-500 dark:text-zinc-500">
-                    {sp.startDate ? formatDateShort(sp.startDate) : ""} -{" "}
-                    {sp.endDate ? formatDateShort(sp.endDate) : ""}
+                  <span className="text-slate-500 dark:text-zinc-500 tabular-nums">
+                    {sp.startDate ? formatDateShort(sp.startDate, locale) : ""} -{" "}
+                    {sp.endDate ? formatDateShort(sp.endDate, locale) : ""}
                   </span>
                 </div>
               ))}
@@ -534,26 +566,26 @@ export function BacklogSprintsView({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 dark:bg-black/70 backdrop-blur-xs p-4 modal-backdrop">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] p-5 space-y-4 shadow-2xl modal-surface">
             <h3 className="text-base font-semibold text-slate-900 dark:text-zinc-100">
-              Hoàn thành {completingSprint.name}
+              {t.board.backlog.completeModalTitle}: {completingSprint.name}
             </h3>
             <p className="text-xs text-slate-600 dark:text-zinc-400">
-              Các công việc chưa ở trạng thái &quot;Hoàn thành&quot; (DONE) sẽ được tự động di chuyển sang:
+              {t.board.backlog.completeModalDesc}
             </p>
             <CustomSelect
-              ariaLabel="Chọn Sprint chuyển tiếp công việc chưa xong"
+              ariaLabel={t.board.backlog.completeModalTitle}
               value={moveTargetSprintId}
               onChange={setMoveTargetSprintId}
               searchable={planningAndActiveSprints.length > 4}
               size="md"
               className="w-full"
               options={[
-                { value: "", label: "Đưa về Backlog" },
+                { value: "", label: t.board.backlog.moveToBacklog },
                 ...planningAndActiveSprints
                   .filter((s) => s.id !== completingSprint.id)
                   .map((s) => ({
                     value: s.id,
-                    label: `Chuyển sang ${s.name}`,
-                    badge: s.status,
+                    label: s.name,
+                    badge: getSprintStatusLabel(s.status),
                   })),
               ]}
             />
@@ -563,14 +595,14 @@ export function BacklogSprintsView({
                 onClick={() => setCompletingSprint(null)}
                 className="px-3.5 py-2 rounded-lg text-xs text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
               >
-                Hủy
+                {t.common.cancel}
               </button>
               <button
                 type="button"
                 onClick={handleConfirmCompleteSprint}
                 className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
               >
-                Xác nhận hoàn thành
+                {t.common.confirm}
               </button>
             </div>
           </div>

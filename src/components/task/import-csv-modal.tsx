@@ -16,6 +16,7 @@ import {
   parseTasksCsv,
 } from "@/lib/csv";
 import { useToast } from "@/components/ui/toast";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface ImportCsvModalProps {
   open: boolean;
@@ -32,6 +33,7 @@ export function ImportCsvModal({
   onImported,
 }: ImportCsvModalProps) {
   const { showToast } = useToast();
+  const { t, locale } = useI18n();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [fileName, setFileName] = useState("");
   const [parseResult, setParseResult] = useState<CsvParseResult | null>(null);
@@ -72,11 +74,13 @@ export function ImportCsvModal({
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.error ?? "Không thể nhập tệp CSV", "error");
+        showToast(data.error ?? t.common.unknownError, "error");
         return;
       }
       showToast(
-        `Đã nhập thành công ${data.createdCount} công việc từ CSV`,
+        locale === "vi"
+          ? `Đã nhập thành công ${data.createdCount} công việc từ CSV`
+          : `Imported ${data.createdCount} tasks from CSV`,
         "success"
       );
       setParseResult(null);
@@ -84,7 +88,7 @@ export function ImportCsvModal({
       await onImported();
       onClose();
     } catch {
-      showToast("Lỗi kết nối khi nhập CSV", "error");
+      showToast(t.common.networkError, "error");
     } finally {
       setImporting(false);
     }
@@ -109,12 +113,12 @@ export function ImportCsvModal({
               aria-hidden="true"
             />
             <h3 id="import-csv-title" className="text-sm font-semibold">
-              Nhập công việc hàng loạt từ CSV
+              {t.task.importCsv.title}
             </h3>
           </div>
           <button
             type="button"
-            aria-label="Đóng hộp thoại nhập CSV"
+            aria-label={t.common.close}
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
           >
@@ -126,10 +130,10 @@ export function ImportCsvModal({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#18181b]/70 p-4">
             <div className="space-y-1">
               <div className="text-xs font-semibold text-slate-800 dark:text-zinc-100">
-                Chọn tệp CSV (UTF-8, tối đa 100 công việc mỗi lần)
+                {t.task.importCsv.chooseFile} (UTF-8, max 100)
               </div>
               <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                Hỗ trợ cột: title, type, status, priority, storyPoints, dueDate, labels, description.
+                {t.task.importCsv.desc}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -139,7 +143,7 @@ export function ImportCsvModal({
                 className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#111114] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                Tải file mẫu
+                {t.task.importCsv.downloadSample}
               </button>
               <input
                 ref={fileInputRef}
@@ -154,14 +158,14 @@ export function ImportCsvModal({
                 className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                Chọn tệp CSV
+                {t.task.importCsv.chooseFile}
               </button>
             </div>
           </div>
 
           {fileName && (
             <div className="text-xs text-slate-600 dark:text-zinc-300">
-              Tệp đã chọn: <span className="font-mono font-semibold">{fileName}</span>
+              File: <span className="font-mono font-semibold">{fileName}</span>
             </div>
           )}
 
@@ -170,12 +174,12 @@ export function ImportCsvModal({
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  {parseResult.validRows.length} dòng hợp lệ
+                  {parseResult.validRows.length} {t.task.importCsv.previewCount}
                 </span>
                 {parseResult.errors.length > 0 && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 font-medium">
                     <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                    {parseResult.errors.length} dòng bị bỏ qua do lỗi
+                    {parseResult.errors.length} {locale === "vi" ? "dòng lỗi" : "invalid rows"}
                   </span>
                 )}
               </div>
@@ -184,7 +188,7 @@ export function ImportCsvModal({
                 <div className="rounded-xl border border-rose-200 dark:border-rose-500/25 bg-rose-50/70 dark:bg-rose-500/10 p-3 space-y-1 text-xs text-rose-800 dark:text-rose-200 max-h-32 overflow-y-auto">
                   {parseResult.errors.map((err, idx) => (
                     <div key={idx}>
-                      Dòng {err.rowNumber}: {err.message}
+                      #{err.rowNumber}: {err.message}
                     </div>
                   ))}
                 </div>
@@ -195,11 +199,11 @@ export function ImportCsvModal({
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 dark:bg-white/[0.04] text-[11px] uppercase text-slate-500 dark:text-zinc-400">
                       <tr>
-                        <th className="px-3 py-2">Tiêu đề</th>
-                        <th className="px-3 py-2">Loại</th>
-                        <th className="px-3 py-2">Trạng thái</th>
-                        <th className="px-3 py-2">Ưu tiên</th>
-                        <th className="px-3 py-2">Điểm</th>
+                        <th className="px-3 py-2">{t.board.list.colTitle}</th>
+                        <th className="px-3 py-2">{t.board.list.colType}</th>
+                        <th className="px-3 py-2">{t.board.list.colStatus}</th>
+                        <th className="px-3 py-2">{t.board.list.colPriority}</th>
+                        <th className="px-3 py-2">{t.board.list.colPoints}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200/70 dark:divide-white/[0.06]">
@@ -235,7 +239,7 @@ export function ImportCsvModal({
               onClick={onClose}
               className="px-4 py-2 rounded-lg text-xs text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer"
             >
-              Hủy
+              {t.common.cancel}
             </button>
             <button
               type="button"
@@ -250,11 +254,11 @@ export function ImportCsvModal({
               {importing ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                  Đang nhập…
+                  {t.task.importCsv.importing}
                 </>
               ) : (
                 <>
-                  Nhập {parseResult?.validRows.length ?? 0} công việc
+                  {t.task.importCsv.importBtn} ({parseResult?.validRows.length ?? 0})
                 </>
               )}
             </button>

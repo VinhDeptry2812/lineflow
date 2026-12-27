@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Bot, Menu, Plus, Settings, Sparkles, Trash2 } from "lucide-react";
+import { Bot, Menu, PanelLeftOpen, Plus, Settings, Sparkles, Trash2 } from "lucide-react";
 import {
   IssueTypeValue,
   SavedViewItem,
@@ -120,6 +120,7 @@ const VALID_TABS: ActiveTab[] = [
   "backlog",
   "list",
   "calendar",
+  "timeline",
   "mytasks",
   "analytics",
   "activity",
@@ -146,7 +147,7 @@ export function WorkspaceShell({
   initialSprints = [],
 }: WorkspaceShellProps) {
   const { showToast } = useToast();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const searchParams = useSearchParams();
   const mainContainerRef = useRef<HTMLDivElement>(null);
   const lastSyncRef = useRef<number>(0);
@@ -218,18 +219,58 @@ export function WorkspaceShell({
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [trashModalOpen, setTrashModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
-  // Phím tắt Alt+A để mở/đóng nhanh AI Copilot Drawer
+  // Đọc trạng thái thu gọn Sidebar từ localStorage sau khi mount để tránh Hydration Mismatch
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("lineflow_sidebar_collapsed") === "true") {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn storage
+    }
+  }, []);
+
+  const handleToggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("lineflow_sidebar_collapsed", String(next));
+      } catch {
+        // Bỏ qua nếu trình duyệt chặn storage
+      }
+      return next;
+    });
+  }, []);
+
+  // Phím tắt toàn cục: Alt+A (AI Copilot) và Ctrl+B / Cmd+B (Thu gọn / Mở rộng Sidebar trái)
   useEffect(() => {
     function onGlobalKeyDown(e: KeyboardEvent) {
       if (e.altKey && e.key.toLowerCase() === "a") {
         e.preventDefault();
         setCopilotOpen((prev) => !prev);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b") {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        e.preventDefault();
+        handleToggleSidebar();
       }
     }
     window.addEventListener("keydown", onGlobalKeyDown);
     return () => window.removeEventListener("keydown", onGlobalKeyDown);
-  }, []);
+  }, [handleToggleSidebar]);
 
   // Đồng bộ đầy đủ URL query params khi người dùng chuyển dự án, tab hoặc bộ lọc
   useEffect(() => {
@@ -504,7 +545,7 @@ export function WorkspaceShell({
     });
     const data = await res.json();
     if (!res.ok) {
-      showToast(data.error ?? "Không thể tạo Workspace mới", "error");
+      showToast(data.error ?? t.common.unknownError, "error");
       return false;
     }
     await refreshWorkspaces();
@@ -513,7 +554,12 @@ export function WorkspaceShell({
       if (data.workspace.projects?.[0]) {
         setSelectedProjectId(data.workspace.projects[0].id);
       }
-      showToast(`Đã tạo Workspace ${data.workspace.name}`, "success");
+      showToast(
+        locale === "vi"
+          ? `Đã tạo Workspace ${data.workspace.name}`
+          : `Created Workspace ${data.workspace.name}`,
+        "success"
+      );
     }
     return true;
   }
@@ -531,13 +577,18 @@ export function WorkspaceShell({
     });
     const data = await res.json();
     if (!res.ok) {
-      showToast(data.error ?? "Không thể tạo dự án mới", "error");
+      showToast(data.error ?? t.common.unknownError, "error");
       return false;
     }
     if (data.project) {
       await refreshWorkspaces();
       setSelectedProjectId(data.project.id);
-      showToast(`Đã tạo dự án ${data.project.name}`, "success");
+      showToast(
+        locale === "vi"
+          ? `Đã tạo dự án ${data.project.name}`
+          : `Created project ${data.project.name}`,
+        "success"
+      );
     }
     return true;
   }
@@ -562,7 +613,7 @@ export function WorkspaceShell({
       body: JSON.stringify({ projectId: currentProject.id, items: updates }),
     });
     if (!res.ok) {
-      showToast("Không thể lưu thứ tự công việc", "error");
+      showToast(t.common.unknownError, "error");
     }
     await fetchTasks(currentProject.id);
   }
@@ -578,9 +629,9 @@ export function WorkspaceShell({
       body: JSON.stringify({ status: newStatus }),
     });
     if (!res.ok) {
-      showToast("Không thể cập nhật trạng thái công việc", "error");
+      showToast(t.common.unknownError, "error");
     } else {
-      showToast("Đã cập nhật trạng thái công việc", "success");
+      showToast(t.task.updatedToast, "success");
     }
     if (currentProject?.id) {
       await fetchTasks(currentProject.id);
@@ -604,10 +655,15 @@ export function WorkspaceShell({
 
     if (!res.ok) {
       setTasks(prevTasks);
-      showToast("Không thể đổi hạn chót công việc", "error");
+      showToast(t.common.unknownError, "error");
       return;
     }
-    showToast(`Đã dời hạn chót sang ngày ${newDateKey}`, "success");
+    showToast(
+      locale === "vi"
+        ? `Đã dời hạn chót sang ngày ${newDateKey}`
+        : `Rescheduled due date to ${newDateKey}`,
+      "success"
+    );
     if (currentProject?.id) {
       await fetchTasks(currentProject.id);
     }
@@ -638,11 +694,14 @@ export function WorkspaceShell({
     });
     const data = await res.json();
     if (!res.ok) {
-      showToast(data.error ?? "Không thể lưu chế độ xem", "error");
+      showToast(data.error ?? t.common.unknownError, "error");
       return false;
     }
     setSavedViews((prev) => [data.view, ...prev]);
-    showToast(`Đã lưu chế độ xem "${name}"`, "success");
+    showToast(
+      locale === "vi" ? `Đã lưu chế độ xem "${name}"` : `Saved view "${name}"`,
+      "success"
+    );
     return true;
   }
 
@@ -661,7 +720,12 @@ export function WorkspaceShell({
     setLabelFilter(f.labelFilter ?? "ALL");
     setOverdueOnly(Boolean(f.overdueOnly));
     setActiveTab("list");
-    showToast(`Đã áp dụng chế độ xem "${view.name}"`, "info");
+    showToast(
+      locale === "vi"
+        ? `Đã áp dụng chế độ xem "${view.name}"`
+        : `Applied view "${view.name}"`,
+      "info"
+    );
   }
 
   // Xóa một Saved View khỏi Sidebar
@@ -670,11 +734,14 @@ export function WorkspaceShell({
       method: "DELETE",
     });
     if (!res.ok) {
-      showToast("Không thể xóa chế độ xem", "error");
+      showToast(t.common.unknownError, "error");
       return;
     }
     setSavedViews((prev) => prev.filter((v) => v.id !== viewId));
-    showToast("Đã xóa chế độ xem đã lưu", "info");
+    showToast(
+      locale === "vi" ? "Đã xóa chế độ xem đã lưu" : "Deleted saved view",
+      "info"
+    );
   }
 
   useEffect(() => {
@@ -719,6 +786,8 @@ export function WorkspaceShell({
       <WorkspaceSidebar
         mobileMenuOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={handleToggleSidebar}
         workspaces={workspaces}
         currentWorkspace={currentWorkspace}
         currentProject={currentProject}
@@ -743,38 +812,50 @@ export function WorkspaceShell({
 
       {/* Khu vực nội dung chính */}
       <div className="flex-1 flex flex-col min-w-0 relative z-10">
-        {/* Topbar sắc nét kiểu App Shell */}
-        <header className="h-14 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/85 dark:bg-[#09090b]/85 glass-surface backdrop-blur-md px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* Topbar Compact Pro 48px */}
+        <header className="h-12 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/90 dark:bg-[#09090b]/85 glass-surface backdrop-blur-md px-3 lg:px-4 flex items-center justify-between gap-3 sticky top-0 z-30">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
-              aria-label="Mở thanh điều hướng"
+              aria-label={t.common.openNavigation}
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
+              className="lg:hidden p-1.5 rounded-md border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
             >
               <Menu className="w-4 h-4" aria-hidden="true" />
             </button>
-            <div className="min-w-0 flex items-center gap-2.5">
+            {sidebarCollapsed && (
+              <button
+                type="button"
+                aria-label={t.common.expandSidebar}
+                title={t.common.expandSidebar}
+                onClick={handleToggleSidebar}
+                className="hidden lg:inline-flex p-1.5 rounded-md border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
+              >
+                <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+            <div className="min-w-0 flex items-center gap-2">
               {currentProject && (
-                <span className="hidden sm:inline-flex font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/25">
+                <span className="hidden sm:inline-flex font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/25">
                   {currentProject.key}
                 </span>
               )}
-              <h1 className="text-sm font-semibold tracking-[-0.015em] text-slate-900 dark:text-zinc-50 truncate">
-                {currentProject?.name ?? "Chưa chọn dự án"}
+              <h1 className="text-[13.5px] font-semibold tracking-[-0.015em] text-slate-900 dark:text-zinc-50 truncate">
+                {currentProject?.name ?? t.nav.noProjectSelected}
               </h1>
-              {/* Dải chỉ số nhanh (KPI Strip) chuẩn App Shell */}
+              {/* Dải chỉ số nhanh (KPI Strip) chuẩn Compact Pro */}
               {!loadingTasks && tasks.length > 0 && (
-                <div className="hidden xl:flex items-center gap-2 ml-2 pl-3 border-l border-slate-200 dark:border-white/10 text-[11px] text-slate-500 dark:text-zinc-400">
+                <div className="hidden xl:flex items-center gap-2 ml-1.5 pl-2.5 border-l border-slate-200 dark:border-white/10 text-[11px] text-slate-500 dark:text-zinc-400">
                   <span className="tabular-nums">
-                    <strong className="font-semibold text-slate-700 dark:text-zinc-200">{tasks.length}</strong> task
+                    <strong className="font-semibold text-slate-700 dark:text-zinc-200">{tasks.length}</strong>{" "}
+                    {t.common.tasks}
                   </span>
                   <span aria-hidden="true" className="opacity-40">·</span>
                   <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
                     <strong className="font-semibold">
                       {tasks.filter((t) => t.status === "DONE").length}
                     </strong>{" "}
-                    xong
+                    {t.common.done}
                   </span>
                   {tasks.some((t) => isTaskOverdue(t.dueDate, t.status)) && (
                     <>
@@ -783,7 +864,7 @@ export function WorkspaceShell({
                         <strong className="font-semibold">
                           {tasks.filter((t) => isTaskOverdue(t.dueDate, t.status)).length}
                         </strong>{" "}
-                        quá hạn
+                        {t.common.overdue}
                       </span>
                     </>
                   )}
@@ -792,7 +873,7 @@ export function WorkspaceShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <NotificationBell
               dueAlertTasks={dueAlertTasks}
               onSelectTaskById={(taskId, projectId) => {
@@ -902,8 +983,8 @@ export function WorkspaceShell({
           onSaveView={handleSaveCurrentView}
         />
 
-        {/* Nội dung chính */}
-        <main ref={mainContainerRef} className="flex-1 p-4 lg:p-6 overflow-y-auto">
+        {/* Nội dung chính chuẩn Compact Pro */}
+        <main ref={mainContainerRef} className="flex-1 p-3 lg:p-4 overflow-y-auto">
           {loadingTasks ? (
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               {[1, 2, 3, 4].map((i) => (

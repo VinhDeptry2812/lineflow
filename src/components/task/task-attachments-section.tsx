@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { ExternalLink, FileText, Paperclip, Trash2, Upload } from "lucide-react";
 import { AttachmentItem } from "@/types/app";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface TaskAttachmentsSectionProps {
   attachments: AttachmentItem[];
@@ -24,6 +25,7 @@ export function TaskAttachmentsSection({
   onUploadFile,
   onDeleteAttachment,
 }: TaskAttachmentsSectionProps) {
+  const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -38,7 +40,7 @@ export function TaskAttachmentsSection({
       <div className="flex items-center justify-between">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
           <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
-          Tệp đính kèm ({attachments.length})
+          {t.task.attachments.title} ({attachments.length})
         </h4>
         {canEdit && (
           <>
@@ -56,7 +58,7 @@ export function TaskAttachmentsSection({
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/25 text-xs font-medium cursor-pointer disabled:opacity-50"
             >
               <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-              {uploading ? "Đang tải..." : "Tải tệp lên"}
+              {uploading ? t.task.attachments.uploading : t.task.attachments.uploadBtn}
             </button>
           </>
         )}
@@ -107,7 +109,7 @@ export function TaskAttachmentsSection({
                 {canEdit && (att.uploader?.id === currentUserId || isAdmin) && (
                   <button
                     type="button"
-                    aria-label={`Xóa tệp ${att.fileName}`}
+                    aria-label={`${t.task.attachments.remove} ${att.fileName}`}
                     onClick={() => onDeleteAttachment(att.id)}
                     className="p-1 text-slate-400 dark:text-zinc-500 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                   >

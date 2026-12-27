@@ -33,6 +33,7 @@ import {
   SCHEMA_COLOR_META,
 } from "@/lib/project-schema";
 import { cn, formatDateShort, isTaskOverdue } from "@/lib/utils";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface KanbanBoardProps {
   tasks: TaskItem[];
@@ -59,6 +60,7 @@ function SortableTaskCard({
   issueTypes: ProjectIssueTypeConfig[];
   onSelect: () => void;
 }) {
+  const { t, locale, getPriorityLabel } = useI18n();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({
       id: task.id,
@@ -98,69 +100,69 @@ function SortableTaskCard({
         }
       }}
       className={cn(
-        "group rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#18181b] p-3.5 shadow-xs hover:border-indigo-400/70 dark:hover:border-indigo-500/50 hover:shadow-md tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 select-none",
+        "group rounded-lg border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#18181b] p-2.5 shadow-2xs hover:border-indigo-400/70 dark:hover:border-indigo-500/50 hover:shadow-sm tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 select-none",
         canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
         isDragging && "opacity-35"
       )}
     >
-      <div className="flex items-center justify-between gap-2 mb-2">
+      <div className="flex items-center justify-between gap-1.5 mb-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
           <span
             className={cn(
-              "text-[9px] font-semibold px-1.5 py-0.5 rounded border",
+              "text-[9px] font-semibold px-1 py-0.5 rounded border",
               typeMeta.badgeClass
             )}
           >
             {typeMeta.shortLabel}
           </span>
-          <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+          <span className="font-mono text-[10.5px] text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
             {task.code}
           </span>
           {isBlocked && (
             <span
-              title="Công việc đang bị chặn bởi task khác chưa hoàn thành"
-              className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
+              title={t.board.blockedBadge}
+              className="inline-flex items-center gap-0.5 text-[9.5px] px-1 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
             >
               <AlertTriangle className="w-2.5 h-2.5" aria-hidden="true" />
-              Chặn
+              {t.board.blockedBadge}
             </span>
           )}
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {task.storyPoints !== null && task.storyPoints !== undefined && (
             <span
-              title="Story Points"
-              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 tabular-nums"
+              title={t.task.storyPointsLabel}
+              className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 tabular-nums"
             >
               {task.storyPoints}p
             </span>
           )}
           <span
             className={cn(
-              "text-[10px] font-medium px-2 py-0.5 rounded-full border",
+              "text-[10px] font-medium px-1.5 py-0.5 rounded-full border",
               PRIORITY_META[task.priority].badgeClass
             )}
           >
-            {PRIORITY_META[task.priority].label}
+            {getPriorityLabel(task.priority)}
           </span>
         </div>
       </div>
 
-      <h4 className="text-sm font-medium text-zinc-900 dark:text-zinc-100 leading-snug line-clamp-2 mb-2 text-pretty">
+      <h4 className="text-[13px] font-medium text-slate-900 dark:text-zinc-100 leading-snug line-clamp-2 mb-1.5 text-pretty">
         {task.title}
       </h4>
 
       {(task.epic || task.labels.length > 0) && (
-        <div className="flex flex-wrap gap-1 mb-3">
+        <div className="flex flex-wrap gap-1 mb-2">
           {task.epic && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 truncate max-w-[120px]">
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 truncate max-w-[120px]">
               {task.epic.code}
             </span>
           )}
           {task.labels.slice(0, 3).map((label) => (
             <span
               key={label}
-              className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
+              className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300"
             >
               {label}
             </span>
@@ -168,38 +170,38 @@ function SortableTaskCard({
         </div>
       )}
 
-      <div className="flex items-center justify-between pt-2 border-t border-zinc-100 dark:border-zinc-800/70 text-xs text-zinc-500">
-        <div className="flex items-center gap-3 tabular-nums">
+      <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-zinc-800/70 text-[11px] text-slate-500 dark:text-zinc-400">
+        <div className="flex items-center gap-2.5 tabular-nums">
           {task.subtasks.length > 0 && (
             <span className="inline-flex items-center gap-1">
-              <CheckSquare className="w-3.5 h-3.5" aria-hidden="true" />
+              <CheckSquare className="w-3 h-3" aria-hidden="true" />
               {completedSubtasks}/{task.subtasks.length}
             </span>
           )}
           {(task._count?.comments ?? 0) > 0 && (
             <span className="inline-flex items-center gap-1">
-              <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+              <MessageSquare className="w-3 h-3" aria-hidden="true" />
               {task._count?.comments}
             </span>
           )}
           {(task._count?.attachments ?? 0) > 0 && (
             <span className="inline-flex items-center gap-1">
-              <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
+              <Paperclip className="w-3 h-3" aria-hidden="true" />
               {task._count?.attachments}
             </span>
           )}
           {task.dueDate && (
             <span
-              title={overdue ? "Đã quá hạn" : "Hạn chót"}
+              title={overdue ? t.filter.overdueOnly : t.task.dueDateLabel}
               className={cn(
-                "inline-flex items-center gap-1 px-1.5 py-0.5 rounded",
+                "inline-flex items-center gap-1 px-1 py-0.5 rounded",
                 overdue
-                  ? "bg-rose-500/15 text-rose-400 font-medium"
-                  : "text-zinc-500"
+                  ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 font-medium"
+                  : "text-slate-500 dark:text-zinc-400"
               )}
             >
               <Calendar className="w-3 h-3" aria-hidden="true" />
-              {formatDateShort(task.dueDate)}
+              {formatDateShort(task.dueDate, locale)}
             </span>
           )}
         </div>
@@ -214,15 +216,17 @@ function SortableTaskCard({
                 )}`
               }
               alt={task.assignee.name}
-              width={20}
-              height={20}
+              width={18}
+              height={18}
               loading="lazy"
               decoding="async"
-              className="w-5 h-5 rounded-full bg-slate-200 dark:bg-zinc-800"
+              className="w-4.5 h-4.5 rounded-full bg-slate-200 dark:bg-zinc-800"
             />
           </div>
         ) : (
-          <span className="text-[11px] text-zinc-500/70">Chưa giao</span>
+          <span className="text-[10.5px] text-slate-400 dark:text-zinc-500/70">
+            {t.common.unassigned}
+          </span>
         )}
       </div>
     </div>
@@ -247,38 +251,40 @@ function KanbanColumn({
   onSelectTask: (task: TaskItem) => void;
   onQuickCreate: (status: TaskStatusType) => void;
 }) {
+  const { t, getStatusLabel } = useI18n();
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
   });
   const isOverWip = Boolean(wipLimit && tasks.length > wipLimit);
+  const displayLabel = getStatusLabel(column.id, column.label);
 
   return (
     <div
       ref={setNodeRef}
       className={cn(
-        "flex flex-col rounded-xl border bg-slate-100/75 dark:bg-[#111114] p-3 min-h-[540px] w-72 shrink-0 lg:w-auto lg:flex-1 transition-colors",
+        "flex flex-col rounded-xl border bg-slate-100/70 dark:bg-[#111114] p-2.5 min-h-[540px] w-[272px] shrink-0 lg:w-auto lg:flex-1 transition-colors",
         isOverWip
           ? "border-amber-400/80 dark:border-amber-500/50 bg-amber-50/40 dark:bg-amber-500/[0.05]"
           : "border-slate-200/80 dark:border-white/[0.08]",
         isOver && "border-indigo-500/60 bg-indigo-50/80 dark:bg-indigo-500/[0.08]"
       )}
     >
-      <div className="flex items-center justify-between px-1 mb-3">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between px-1 mb-2">
+        <div className="flex items-center gap-1.5">
           <span className={cn("w-2 h-2 rounded-full", column.dotColor)} aria-hidden="true" />
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-zinc-300">
-            {column.label}
+          <h3 className="text-[11.5px] font-semibold uppercase tracking-wider text-slate-700 dark:text-zinc-300">
+            {displayLabel}
           </h3>
           <span
             title={
               isOverWip
-                ? `Vượt giới hạn WIP (${tasks.length}/${wipLimit}) — có nguy cơ tắc nghẽn cổ chai`
+                ? `${t.board.wipLimitReached} (${tasks.length}/${wipLimit})`
                 : wipLimit
-                ? `Giới hạn WIP: tối đa ${wipLimit} công việc`
+                ? `${t.board.wipLimitLabel}: ${wipLimit}`
                 : undefined
             }
             className={cn(
-              "text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded-md border",
+              "text-[10.5px] font-mono tabular-nums px-1.5 py-0.5 rounded border",
               isOverWip
                 ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-400/60 font-semibold"
                 : "text-slate-600 dark:text-zinc-400 bg-white dark:bg-white/[0.06] border-slate-200/80 dark:border-white/[0.08]"
@@ -290,18 +296,18 @@ function KanbanColumn({
         {canEdit && (
           <button
             type="button"
-            aria-label={`Thêm công việc vào cột ${column.label}`}
+            aria-label={`${t.board.addTaskHere}: ${displayLabel}`}
             onClick={() => onQuickCreate(column.id)}
-            title="Thêm công việc vào cột này"
-            className="p-1 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
+            title={t.board.addTaskHere}
+            className="p-1 rounded-md text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-200/60 dark:hover:bg-zinc-800 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
           >
-            <Plus className="w-4 h-4" aria-hidden="true" />
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         )}
       </div>
 
       <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-        <div className="flex flex-col gap-2.5 flex-1">
+        <div className="flex flex-col gap-2 flex-1">
           {tasks.map((task) => (
             <SortableTaskCard
               key={task.id}
@@ -312,8 +318,8 @@ function KanbanColumn({
             />
           ))}
           {tasks.length === 0 && (
-            <div className="flex-1 flex items-center justify-center border border-dashed border-zinc-300 dark:border-zinc-800 rounded-xl text-xs text-zinc-500 p-4 text-center">
-              Chưa có công việc nào
+            <div className="flex-1 flex items-center justify-center border border-dashed border-slate-300/80 dark:border-zinc-800 rounded-lg text-xs text-slate-400 dark:text-zinc-500 p-4 text-center">
+              {t.board.emptyColumn}
             </div>
           )}
         </div>
@@ -419,7 +425,7 @@ export function KanbanBoard({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex gap-4 overflow-x-auto pb-4">
+      <div className="flex gap-3 overflow-x-auto pb-4">
         {columns.map((col) => (
           <KanbanColumn
             key={col.id}

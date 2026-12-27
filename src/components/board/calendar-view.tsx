@@ -10,6 +10,7 @@ import {
 import { PRIORITY_META, SprintItem, TaskItem } from "@/types/app";
 import { buildCalendarMonthDays } from "@/lib/calendar";
 import { cn, formatDateShort, isTaskOverdue } from "@/lib/utils";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface CalendarViewProps {
   tasks: TaskItem[];
@@ -20,23 +21,6 @@ interface CalendarViewProps {
   onRescheduleTask?: (taskId: string, newDateKey: string) => Promise<void> | void;
 }
 
-const WEEKDAY_LABELS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-
-const MONTH_NAMES_VI = [
-  "Tháng 1",
-  "Tháng 2",
-  "Tháng 3",
-  "Tháng 4",
-  "Tháng 5",
-  "Tháng 6",
-  "Tháng 7",
-  "Tháng 8",
-  "Tháng 9",
-  "Tháng 10",
-  "Tháng 11",
-  "Tháng 12",
-];
-
 // Chế độ xem Lịch tháng chuẩn SaaS hiển thị hạn chót công việc & mốc thời gian Sprint
 export function CalendarView({
   tasks,
@@ -46,11 +30,21 @@ export function CalendarView({
   onQuickCreateForDate,
   onRescheduleTask,
 }: CalendarViewProps) {
+  const { t, locale } = useI18n();
   const now = new Date();
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
+
+  const monthHeading = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", {
+        month: "long",
+        year: "numeric",
+      }).format(new Date(viewYear, viewMonth, 1)),
+    [locale, viewYear, viewMonth]
+  );
 
   const cells = useMemo(
     () => buildCalendarMonthDays(viewYear, viewMonth, tasks),
@@ -108,15 +102,15 @@ export function CalendarView({
               className="w-5 h-5 text-indigo-600 dark:text-indigo-400"
               aria-hidden="true"
             />
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-zinc-100">
-              {MONTH_NAMES_VI[viewMonth]}, {viewYear}
+            <h2 className="text-base font-semibold capitalize text-slate-900 dark:text-zinc-100">
+              {monthHeading}
             </h2>
           </div>
 
           <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] p-0.5">
             <button
               type="button"
-              aria-label="Tháng trước"
+              aria-label={t.board.calendar.prevMonth}
               onClick={goPrevMonth}
               className="p-1.5 rounded-md text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
             >
@@ -127,11 +121,11 @@ export function CalendarView({
               onClick={goToday}
               className="px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] rounded-md cursor-pointer"
             >
-              Hôm nay
+              {t.common.today}
             </button>
             <button
               type="button"
-              aria-label="Tháng sau"
+              aria-label={t.board.calendar.nextMonth}
               onClick={goNextMonth}
               className="p-1.5 rounded-md text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
             >
@@ -143,12 +137,12 @@ export function CalendarView({
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
           {canEdit && onRescheduleTask && (
             <span className="px-2.5 py-1 rounded-full bg-indigo-50/80 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/25 text-indigo-700 dark:text-indigo-300">
-              Kéo thả thẻ sang ngày khác để đổi hạn chót
+              {t.board.calendar.dragHint}
             </span>
           )}
           {unscheduledCount > 0 && (
             <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 tabular-nums">
-              {unscheduledCount} việc chưa đặt hạn chót
+              {unscheduledCount} {t.board.calendar.noDueDate}
             </span>
           )}
         </div>
@@ -166,8 +160,8 @@ export function CalendarView({
                 {sp.name}
               </span>
               <span className="text-slate-500 dark:text-zinc-400 tabular-nums">
-                {sp.startDate ? formatDateShort(sp.startDate) : "?"} →{" "}
-                {sp.endDate ? formatDateShort(sp.endDate) : "?"}
+                {sp.startDate ? formatDateShort(sp.startDate, locale) : "?"} →{" "}
+                {sp.endDate ? formatDateShort(sp.endDate, locale) : "?"}
               </span>
             </div>
           ))}
@@ -177,7 +171,7 @@ export function CalendarView({
       {/* Lưới lịch Thứ 2 -> Chủ nhật */}
       <div className="rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] overflow-hidden shadow-xs">
         <div className="grid grid-cols-7 border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-50 dark:bg-white/[0.03]">
-          {WEEKDAY_LABELS.map((day) => (
+          {t.board.calendar.weekdays.map((day) => (
             <div
               key={day}
               className="py-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400"
@@ -243,7 +237,7 @@ export function CalendarView({
                 {canEdit && (
                   <button
                     type="button"
-                    aria-label={`Tạo công việc cho ngày ${cell.dateKey}`}
+                    aria-label={`${t.board.addTaskHere} ${cell.dateKey}`}
                     onClick={() => onQuickCreateForDate(cell.dateKey)}
                     className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-md text-slate-400 dark:text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition-opacity cursor-pointer"
                   >
@@ -272,7 +266,7 @@ export function CalendarView({
                         setDropTargetDate(null);
                       }}
                       onClick={() => onSelectTask(task)}
-                      title={`${task.code}: ${task.title}${canEdit ? " (Kéo thả sang ngày khác để đổi hạn chót)" : ""}`}
+                      title={`${task.code}: ${task.title}`}
                       className={cn(
                         "w-full text-left px-1.5 py-1 rounded-md border text-[11px] leading-tight truncate transition cursor-pointer",
                         draggedTaskId === task.id && "opacity-50",

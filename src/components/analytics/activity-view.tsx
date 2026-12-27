@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Activity } from "lucide-react";
 import { formatDateShort } from "@/lib/utils";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface ActivityFeedItem {
   id: string;
@@ -21,6 +22,7 @@ export function ActivityView({
   projectId: string;
   onOpenTaskById: (taskId: string) => void;
 }) {
+  const { t, locale } = useI18n();
   const [activities, setActivities] = useState<ActivityFeedItem[]>([]);
   const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
   const loading = loadedProjectId !== projectId;
@@ -60,13 +62,13 @@ export function ActivityView({
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-white/[0.08] flex items-center gap-2">
         <Activity className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
         <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
-          Nhật ký hoạt động gần đây
+          {t.analytics.activityTitle}
         </h3>
       </div>
 
       {activities.length === 0 ? (
         <div className="py-12 text-center text-xs text-slate-500 dark:text-zinc-500">
-          Chưa có hoạt động nào được ghi nhận trong dự án này.
+          {t.analytics.noActivity}
         </div>
       ) : (
         <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
@@ -92,7 +94,7 @@ export function ActivityView({
                 </button>
               </div>
               <span className="text-[11px] text-slate-500 dark:text-zinc-500 tabular-nums shrink-0">
-                {formatDateShort(act.createdAt)}
+                {formatDateShort(act.createdAt, locale)}
               </span>
             </div>
           ))}

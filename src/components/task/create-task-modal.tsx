@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { ISSUE_TEMPLATES, isDefaultTemplateOrEmpty } from "@/lib/issue-templates";
+import { useI18n } from "@/components/providers/i18n-provider";
 import {
   ISSUE_TYPE_META,
   IssueTypeValue,
@@ -55,6 +56,7 @@ function CreateTaskModalContent({
   onCreated,
 }: CreateTaskModalProps) {
   const { showToast } = useToast();
+  const { t, locale, getPriorityLabel, getStatusLabel, getIssueTypeLabel } = useI18n();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState<IssueTypeValue>("TASK");
@@ -119,12 +121,12 @@ function CreateTaskModalContent({
         setLabelsInput("");
         setStoryPoints("");
         setEpicId("");
-        showToast("Đã tạo công việc mới", "success");
+        showToast(t.task.createdToast, "success");
         await onCreated();
         onClose();
       } else {
         const err = await res.json().catch(() => ({}));
-        showToast(err.error ?? "Không thể tạo công việc", "error");
+        showToast(err.error ?? t.common.unknownError, "error");
       }
     } finally {
       setSaving(false);
@@ -145,11 +147,11 @@ function CreateTaskModalContent({
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-white/[0.08]">
           <h3 id="create-task-title" className="text-sm font-semibold tracking-[-0.01em]">
-            Tạo công việc mới
+            {t.task.createTitle}
           </h3>
           <button
             type="button"
-            aria-label="Đóng hộp thoại tạo công việc"
+            aria-label={t.common.close}
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
           >
@@ -160,9 +162,11 @@ function CreateTaskModalContent({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Loại Issue</label>
+              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
+                {t.task.typeLabel}
+              </label>
               <CustomSelect
-                ariaLabel="Loại Issue"
+                ariaLabel={t.task.typeLabel}
                 value={type}
                 onChange={(v) => {
                   const nextType = v as IssueTypeValue;
@@ -176,24 +180,26 @@ function CreateTaskModalContent({
                 className="w-full"
                 options={(Object.keys(ISSUE_TYPE_META) as IssueTypeValue[]).map((k) => ({
                   value: k,
-                  label: ISSUE_TYPE_META[k].label,
+                  label: getIssueTypeLabel(k, ISSUE_TYPE_META[k].label),
                   badge: ISSUE_TYPE_META[k].shortLabel,
                 }))}
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Story Points</label>
+              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
+                {t.task.storyPointsLabel}
+              </label>
               <CustomSelect
-                ariaLabel="Story Points"
+                ariaLabel={t.task.storyPointsLabel}
                 value={storyPoints}
                 onChange={setStoryPoints}
                 searchable={false}
                 className="w-full"
                 options={[
-                  { value: "", label: "Chưa ước lượng" },
+                  { value: "", label: t.common.none },
                   ...STORY_POINTS_OPTIONS.map((pt) => ({
                     value: String(pt),
-                    label: `${pt} điểm`,
+                    label: `${pt} ${t.common.points}`,
                     badge: `${pt} SP`,
                   })),
                 ]}
@@ -202,8 +208,8 @@ function CreateTaskModalContent({
           </div>
 
           <div>
-            <label htmlFor="create-task-input-title" className="block text-xs text-zinc-400 mb-1">
-              Tiêu đề
+            <label htmlFor="create-task-input-title" className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
+              {t.task.titleLabel}
             </label>
             <input
               id="create-task-input-title"
@@ -211,7 +217,7 @@ function CreateTaskModalContent({
               autoFocus
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ví dụ: Thiết kế API lọc task theo độ ưu tiên…"
+              placeholder={t.task.titlePlaceholder}
               className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             />
           </div>
@@ -219,14 +225,14 @@ function CreateTaskModalContent({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label htmlFor="create-task-desc" className="block text-xs text-slate-500 dark:text-zinc-400">
-                Mô tả
+                {t.task.descLabel}
               </label>
               <button
                 type="button"
                 onClick={() => setDescription(ISSUE_TEMPLATES[type])}
                 className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
               >
-                Chèn mẫu {ISSUE_TYPE_META[type].label}
+                {t.task.templateLabel}: {getIssueTypeLabel(type, ISSUE_TYPE_META[type]?.label)}
               </button>
             </div>
             <textarea
@@ -234,38 +240,42 @@ function CreateTaskModalContent({
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Chi tiết yêu cầu hoặc tiêu chí hoàn thành…"
+              placeholder={t.task.descPlaceholder}
               className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Trạng thái</label>
+              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
+                {t.task.statusLabel}
+              </label>
               <CustomSelect
-                ariaLabel="Trạng thái"
+                ariaLabel={t.task.statusLabel}
                 value={status}
                 onChange={(v) => setStatus(v as TaskStatusType)}
                 searchable={false}
                 className="w-full"
                 options={STATUS_COLUMNS.map((c) => ({
                   value: c.id,
-                  label: c.label,
+                  label: getStatusLabel(c.id, c.label),
                   dotClass: c.dotColor,
                 }))}
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Độ ưu tiên</label>
+              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
+                {t.task.priorityLabel}
+              </label>
               <CustomSelect
-                ariaLabel="Độ ưu tiên"
+                ariaLabel={t.task.priorityLabel}
                 value={priority}
                 onChange={(v) => setPriority(v as TaskPriorityType)}
                 searchable={false}
                 className="w-full"
                 options={(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((key) => ({
                   value: key,
-                  label: PRIORITY_META[key].label,
+                  label: getPriorityLabel(key),
                   dotClass:
                     key === "URGENT"
                       ? "bg-rose-500"
@@ -282,16 +292,18 @@ function CreateTaskModalContent({
           {type !== "EPIC" && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Sprint</label>
+                <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
+                  {t.task.sprintLabel}
+                </label>
                 <CustomSelect
-                  ariaLabel="Chọn Sprint"
+                  ariaLabel={t.task.sprintLabel}
                   value={sprintId}
                   onChange={setSprintId}
                   searchable={sprints.length > 4}
-                  searchPlaceholder="Tìm Sprint…"
+                  searchPlaceholder={t.common.search}
                   className="w-full"
                   options={[
-                    { value: "", label: "Backlog" },
+                    { value: "", label: t.common.backlog },
                     ...sprints
                       .filter((s) => s.status !== "COMPLETED")
                       .map((s) => ({
@@ -303,16 +315,18 @@ function CreateTaskModalContent({
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Thuộc Epic</label>
+                <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
+                  {t.task.epicLabel}
+                </label>
                 <CustomSelect
-                  ariaLabel="Chọn Epic"
+                  ariaLabel={t.task.epicLabel}
                   value={epicId}
                   onChange={setEpicId}
                   searchable={epics.length > 4}
-                  searchPlaceholder="Tìm Epic…"
+                  searchPlaceholder={t.common.search}
                   className="w-full"
                   options={[
-                    { value: "", label: "Không thuộc Epic" },
+                    { value: "", label: t.common.none },
                     ...epics.map((ep) => ({
                       value: ep.id,
                       label: ep.title,
@@ -326,16 +340,18 @@ function CreateTaskModalContent({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">Người phụ trách</label>
+              <label className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
+                {t.task.assigneeLabel}
+              </label>
               <CustomSelect
-                ariaLabel="Người phụ trách"
+                ariaLabel={t.task.assigneeLabel}
                 value={assigneeId}
                 onChange={setAssigneeId}
                 searchable={members.length > 4}
-                searchPlaceholder="Tìm thành viên…"
+                searchPlaceholder={t.common.search}
                 className="w-full"
                 options={[
-                  { value: "", label: "Chưa giao" },
+                  { value: "", label: t.common.unassigned },
                   ...members.map((m) => ({
                     value: m.user.id,
                     label: m.user.name,
@@ -345,14 +361,14 @@ function CreateTaskModalContent({
               />
             </div>
             <div>
-              <label htmlFor="create-task-labels" className="block text-xs text-zinc-400 mb-1">
-                Nhãn (cách nhau dấu phẩy)
+              <label htmlFor="create-task-labels" className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
+                {t.task.labelsLabel}
               </label>
               <input
                 id="create-task-labels"
                 value={labelsInput}
                 onChange={(e) => setLabelsInput(e.target.value)}
-                placeholder="Frontend, UI/UX…"
+                placeholder={t.task.labelsPlaceholder}
                 className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
               />
             </div>
@@ -361,7 +377,7 @@ function CreateTaskModalContent({
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label htmlFor="create-task-start-date" className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
-                Ngày bắt đầu
+                {t.task.startDateLabel}
               </label>
               <input
                 id="create-task-start-date"
@@ -373,7 +389,7 @@ function CreateTaskModalContent({
             </div>
             <div>
               <label htmlFor="create-task-due-date" className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
-                Hạn chót
+                {t.task.dueDateLabel}
               </label>
               <input
                 id="create-task-due-date"
@@ -385,7 +401,7 @@ function CreateTaskModalContent({
             </div>
             <div>
               <label htmlFor="create-task-est-hours" className="block text-xs text-slate-500 dark:text-zinc-400 mb-1">
-                Ước lượng (giờ)
+                {t.task.estimatedHoursLabel}
               </label>
               <input
                 id="create-task-est-hours"
@@ -395,7 +411,7 @@ function CreateTaskModalContent({
                 max="1000"
                 value={estimatedHours}
                 onChange={(e) => setEstimatedHours(e.target.value)}
-                placeholder="Vd: 6"
+                placeholder={locale === "vi" ? "Vd: 6" : "e.g. 6"}
                 className="w-full rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 px-3 py-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
               />
             </div>
@@ -405,16 +421,16 @@ function CreateTaskModalContent({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs text-zinc-400 hover:text-zinc-200 tactile-press cursor-pointer"
+              className="px-4 py-2 rounded-lg text-xs text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 tactile-press cursor-pointer"
             >
-              Hủy
+              {t.common.cancel}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/25 disabled:opacity-50 text-xs font-semibold tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
             >
-              {saving ? "Đang tạo…" : "Tạo công việc"}
+              {saving ? t.common.creating : t.nav.createTask}
             </button>
           </div>
         </form>

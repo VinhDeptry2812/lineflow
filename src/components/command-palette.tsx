@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Command } from "cmdk";
 import { FolderKanban, Moon, Plus, Search, Sparkles, Sun } from "lucide-react";
 import { ProjectItem, TaskItem } from "@/types/app";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -31,6 +32,7 @@ export function CommandPalette({
   onOpenAiModal,
   onToggleTheme,
 }: CommandPaletteProps) {
+  const { t } = useI18n();
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -51,7 +53,7 @@ export function CommandPalette({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Bảng lệnh nhanh"
+      aria-label={t.nav.quickFind}
       className="fixed inset-0 z-50 flex items-start justify-center pt-[14vh] bg-slate-950/60 dark:bg-black/75 backdrop-blur-xs p-4 overscroll-contain modal-backdrop"
       onClick={() => onOpenChange(false)}
     >
@@ -67,7 +69,7 @@ export function CommandPalette({
             />
             <Command.Input
               autoFocus
-              placeholder="Tìm công việc, chuyển dự án hoặc chạy lệnh nhanh…"
+              placeholder={t.modals.commandPlaceholder}
               className="w-full py-3.5 text-sm bg-transparent text-slate-900 dark:text-zinc-100 focus:outline-none placeholder:text-slate-400 dark:placeholder:text-zinc-500"
             />
             <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-white/10">
@@ -77,11 +79,11 @@ export function CommandPalette({
 
           <Command.List className="max-h-80 overflow-y-auto p-2 space-y-2">
             <Command.Empty className="py-8 text-center text-xs text-slate-500 dark:text-zinc-500">
-              Không tìm thấy kết quả phù hợp.
+              {t.modals.commandNoResults}
             </Command.Empty>
 
             <Command.Group
-              heading="Hành động nhanh"
+              heading={t.modals.commandGroupActions}
               className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 px-2 py-1"
             >
               {canEdit && (
@@ -94,7 +96,7 @@ export function CommandPalette({
                     className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm text-slate-700 dark:text-zinc-200 aria-selected:bg-indigo-50 dark:aria-selected:bg-indigo-500/20 aria-selected:text-indigo-700 dark:aria-selected:text-indigo-300 cursor-pointer"
                   >
                     <Plus className="w-4 h-4 text-emerald-500" aria-hidden="true" />
-                    Tạo công việc mới
+                    {t.task.createTitle}
                   </Command.Item>
                   <Command.Item
                     onSelect={() => {
@@ -104,7 +106,7 @@ export function CommandPalette({
                     className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm text-slate-700 dark:text-zinc-200 aria-selected:bg-indigo-50 dark:aria-selected:bg-indigo-500/20 aria-selected:text-indigo-700 dark:aria-selected:text-indigo-300 cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4 text-indigo-500 dark:text-indigo-400" aria-hidden="true" />
-                    AI Chia nhỏ công việc từ mô tả
+                    {t.ai.generator.title}
                   </Command.Item>
                 </>
               )}
@@ -117,13 +119,13 @@ export function CommandPalette({
               >
                 <Sun className="w-4 h-4 hidden dark:block text-amber-400" aria-hidden="true" />
                 <Moon className="w-4 h-4 block dark:hidden text-indigo-500" aria-hidden="true" />
-                Chuyển giao diện Sáng / Tối
+                {t.common.lightMode} / {t.common.darkMode}
               </Command.Item>
             </Command.Group>
 
             {projects.length > 0 && (
               <Command.Group
-                heading="Dự án"
+                heading={t.nav.projects}
                 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 px-2 py-1"
               >
                 {projects.map((p) => (
@@ -145,7 +147,7 @@ export function CommandPalette({
 
             {tasks.length > 0 && (
               <Command.Group
-                heading="Công việc trong dự án hiện tại"
+                heading={t.modals.commandGroupTasks}
                 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 px-2 py-1"
               >
                 {tasks.slice(0, 10).map((t) => (

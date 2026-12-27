@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { NotificationItem, NotificationTypeValue, TaskItem } from "@/types/app";
 import { cn, formatDateShort } from "@/lib/utils";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 interface NotificationBellProps {
   onSelectTaskById: (taskId: string, projectId?: string) => void;
@@ -56,6 +57,7 @@ export function NotificationBell({
   onSelectTaskById,
   dueAlertTasks = [],
 }: NotificationBellProps) {
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [filterMode, setFilterMode] = useState<"all" | "unread">("all");
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -187,7 +189,7 @@ export function NotificationBell({
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        aria-label="Thông báo"
+        aria-label={t.modals.notificationsTitle}
         onClick={() => {
           setOpen((v) => !v);
           if (!open) void loadNotifications();
@@ -208,7 +210,7 @@ export function NotificationBell({
           <div className="px-4 py-3 border-b border-slate-200/80 dark:border-white/[0.08] space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold">
-                Thông báo ({unreadCount} chưa đọc)
+                {t.modals.notificationsTitle} ({unreadCount})
               </span>
               <div className="flex items-center gap-2">
                 {unreadCount > 0 && (
@@ -217,7 +219,7 @@ export function NotificationBell({
                     onClick={handleMarkAllRead}
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
                   >
-                    <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" /> Đọc hết
+                    <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" /> {t.modals.markAllRead}
                   </button>
                 )}
                 {hasReadItems && (
@@ -226,7 +228,8 @@ export function NotificationBell({
                     onClick={handleClearRead}
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                   >
-                    <Trash2 className="w-3 h-3" aria-hidden="true" /> Dọn đã đọc
+                    <Trash2 className="w-3 h-3" aria-hidden="true" />{" "}
+                    {locale === "vi" ? "Dọn đã đọc" : "Clear read"}
                   </button>
                 )}
               </div>
@@ -244,7 +247,7 @@ export function NotificationBell({
                     : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
                 )}
               >
-                Tất cả ({notifications.length})
+                {t.common.all} ({notifications.length})
               </button>
               <button
                 type="button"
@@ -256,7 +259,7 @@ export function NotificationBell({
                     : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
                 )}
               >
-                Chưa đọc ({unreadCount})
+                {locale === "vi" ? "Chưa đọc" : "Unread"} ({unreadCount})
               </button>
             </div>
           </div>
@@ -267,29 +270,29 @@ export function NotificationBell({
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                 <CalendarClock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>
-                  Bạn có {dueAlertTasks.length} việc quá hạn / đến hạn hôm nay
+                  {t.modals.dueAlertsTitle} ({dueAlertTasks.length})
                 </span>
               </div>
               <div className="space-y-1">
-                {dueAlertTasks.slice(0, 3).map((t) => (
+                {dueAlertTasks.slice(0, 3).map((task) => (
                   <button
-                    key={t.id}
+                    key={task.id}
                     type="button"
                     onClick={() => {
                       setOpen(false);
-                      onSelectTaskById(t.id, t.projectId);
+                      onSelectTaskById(task.id, task.projectId);
                     }}
                     className="w-full text-left flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-md bg-white/80 dark:bg-black/25 hover:bg-white dark:hover:bg-black/40 text-slate-800 dark:text-zinc-200 cursor-pointer"
                   >
                     <span className="truncate">
                       <span className="font-mono text-amber-700 dark:text-amber-300 mr-1.5">
-                        {t.code}
+                        {task.code}
                       </span>
-                      {t.title}
+                      {task.title}
                     </span>
-                    {t.dueDate && (
+                    {task.dueDate && (
                       <span className="text-[10px] text-rose-600 dark:text-rose-400 shrink-0 tabular-nums">
-                        {formatDateShort(t.dueDate)}
+                        {formatDateShort(task.dueDate, locale)}
                       </span>
                     )}
                   </button>
@@ -302,9 +305,7 @@ export function NotificationBell({
           <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-white/[0.06]">
             {visibleNotifications.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-500 dark:text-zinc-400">
-                {filterMode === "unread"
-                  ? "Bạn đã đọc hết tất cả thông báo."
-                  : "Chưa có thông báo nào."}
+                {t.modals.noNotifications}
               </div>
             ) : (
               visibleNotifications.map((n) => {
@@ -348,12 +349,12 @@ export function NotificationBell({
                         {n.message}
                       </p>
                       <span className="block text-[10px] text-slate-400 dark:text-zinc-500 tabular-nums">
-                        {formatDateShort(n.createdAt)}
+                        {formatDateShort(n.createdAt, locale)}
                       </span>
                     </div>
                     <button
                       type="button"
-                      aria-label="Xóa thông báo này"
+                      aria-label={t.common.delete}
                       onClick={(e) => handleDeleteOne(e, n)}
                       className="opacity-0 group-hover:opacity-100 p-1 rounded text-slate-400 dark:text-zinc-500 hover:text-rose-600 dark:hover:text-rose-400 transition-opacity cursor-pointer"
                     >

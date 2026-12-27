@@ -4,9 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Mail } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 // Trang yêu cầu đặt lại mật khẩu qua Email (Resend)
 export default function ForgotPasswordPage() {
+  const { t, locale } = useI18n();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -28,7 +30,7 @@ export default function ForgotPasswordPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Không thể gửi yêu cầu đặt lại mật khẩu.");
+        setError(data.error ?? t.common.unknownError);
         return;
       }
       setResult({
@@ -36,7 +38,7 @@ export default function ForgotPasswordPage() {
         devResetUrl: data.devResetUrl,
       });
     } catch {
-      setError("Lỗi kết nối máy chủ.");
+      setError(t.common.networkError);
     } finally {
       setLoading(false);
     }
@@ -44,16 +46,16 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell
-      title="Quên mật khẩu"
-      subtitle="Nhập email tài khoản của bạn để nhận liên kết đặt lại mật khẩu an toàn."
+      title={t.auth.forgotTitle}
+      subtitle={t.auth.forgotSubtitle}
       footer={
         <>
-          Nhớ mật khẩu rồi?{" "}
+          {t.auth.haveAccount}{" "}
           <Link
             href="/login"
             className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline"
           >
-            Quay lại đăng nhập
+            {t.auth.backToLogin}
           </Link>
         </>
       }
@@ -63,16 +65,16 @@ export default function ForgotPasswordPage() {
           <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/25 bg-emerald-50 dark:bg-emerald-500/10 p-4 text-xs text-emerald-900 dark:text-emerald-200 space-y-2">
             <div className="flex items-center gap-2 font-semibold">
               <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Đã tiếp nhận yêu cầu</span>
+              <span>{t.auth.resetSentTitle}</span>
             </div>
-            <p className="leading-relaxed">{result.message}</p>
+            <p className="leading-relaxed">
+              {locale === "vi" ? result.message : t.auth.resetSentDesc}
+            </p>
           </div>
 
           {result.devResetUrl && (
             <div className="rounded-xl border border-amber-200 dark:border-amber-500/25 bg-amber-50 dark:bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200 space-y-1.5">
-              <div className="font-semibold">
-                Chế độ phát triển (chưa có RESEND_API_KEY):
-              </div>
+              <div className="font-semibold">{t.auth.devResetLinkLabel}</div>
               <Link
                 href={result.devResetUrl}
                 className="underline break-all font-mono text-[11px] text-indigo-700 dark:text-indigo-300"
@@ -86,7 +88,7 @@ export default function ForgotPasswordPage() {
             href="/login"
             className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center justify-center gap-2 tactile-press"
           >
-            Quay lại trang đăng nhập
+            {t.auth.backToLogin}
           </Link>
         </div>
       ) : (
@@ -96,7 +98,7 @@ export default function ForgotPasswordPage() {
               htmlFor="forgot-email"
               className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5"
             >
-              Email đã đăng ký
+              {t.auth.email}
             </label>
             <div className="relative">
               <Mail
@@ -111,7 +113,7 @@ export default function ForgotPasswordPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                placeholder={t.auth.emailPlaceholder}
                 className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg bg-slate-50 dark:bg-[#18181b] text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:border-indigo-500 transition-colors"
               />
             </div>
@@ -132,7 +134,7 @@ export default function ForgotPasswordPage() {
             disabled={loading}
             className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shadow-indigo-600/25 disabled:opacity-50 text-sm font-semibold flex items-center justify-center gap-2 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
           >
-            {loading ? "Đang gửi yêu cầu…" : "Gửi liên kết đặt lại mật khẩu"}
+            {loading ? t.auth.sendingReset : t.auth.sendResetBtn}
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </form>

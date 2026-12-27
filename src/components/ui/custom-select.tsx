@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { normalizeVietnameseText } from "@/lib/ai";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 export interface CustomSelectOption {
   value: string;
@@ -56,11 +57,11 @@ export function CustomSelect({
   value,
   onChange,
   options,
-  placeholder = "Chọn mục…",
+  placeholder,
   disabled = false,
   searchable,
-  searchPlaceholder = "Tìm kiếm…",
-  emptyText = "Không tìm thấy kết quả",
+  searchPlaceholder,
+  emptyText,
   size = "sm",
   ariaLabel,
   id,
@@ -68,6 +69,10 @@ export function CustomSelect({
   menuClassName,
   align = "left",
 }: CustomSelectProps) {
+  const { t } = useI18n();
+  const resolvedPlaceholder = placeholder ?? t.common.selectOption;
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t.common.searchOptions;
+  const resolvedEmptyText = emptyText ?? t.common.noMatchingOptions;
   const generatedId = useId();
   const listboxId = `${id ?? generatedId}-listbox`;
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -290,7 +295,7 @@ export function CustomSelect({
               !selectedOption && "text-slate-400 dark:text-zinc-500"
             )}
           >
-            {selectedOption ? selectedOption.label : placeholder}
+            {selectedOption ? selectedOption.label : resolvedPlaceholder}
           </span>
         </span>
         <ChevronDown
@@ -337,8 +342,8 @@ export function CustomSelect({
                       setQuery(e.target.value);
                       setActiveIndex(0);
                     }}
-                    placeholder={searchPlaceholder}
-                    aria-label={searchPlaceholder}
+                    placeholder={resolvedSearchPlaceholder}
+                    aria-label={resolvedSearchPlaceholder}
                     className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-lg bg-slate-50 dark:bg-[#1b1b22] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
                   />
                 </div>
@@ -353,7 +358,7 @@ export function CustomSelect({
             >
               {filteredOptions.length === 0 ? (
                 <div className="px-3 py-4 text-center text-xs text-slate-400 dark:text-zinc-500">
-                  {emptyText}
+                  {resolvedEmptyText}
                 </div>
               ) : (
                 filteredOptions.map((opt, idx) => {
