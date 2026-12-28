@@ -46,3 +46,7 @@ next-env.d.ts
 
 # k6 runtime benchmark outputs
 k6/results/
+
+# demo video local folders & artifacts
+demo-video/
+demo-video-v2/
