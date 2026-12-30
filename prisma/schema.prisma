@@ -197,10 +197,11 @@ model Project {
   key              String    // Tiền tố mã task, ví dụ: "LF" -> LF-1, LF-2
   description      String?
   taskSequence     Int       @default(0) // Bộ đếm tuần tự nguyên tử để sinh mã task không bao giờ trùng
-  workflowConfig   Json?     // Cấu hình WIP Limit, Workflow Guards và 4 luật Automation của dự án
-  customStatuses   Json?     // Danh sách cột trạng thái tùy biến theo Status Category
-  customIssueTypes Json?     // Danh sách loại công việc tùy biến kèm template Markdown
-  workspaceId      String
+  workflowConfig     Json?     // Cấu hình WIP Limit, Workflow Guards và 4 luật Automation của dự án
+  customStatuses     Json?     // Danh sách cột trạng thái tùy biến theo Status Category
+  customIssueTypes   Json?     // Danh sách loại công việc tùy biến kèm template Markdown
+  integrationsConfig Json?     // Cấu hình Outgoing Webhooks cho Discord & Telegram Bot (lưu bí mật ở DB)
+  workspaceId        String
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -312,6 +313,9 @@ model Task {
   @@unique([projectId, code])
   @@index([projectId, status, position])
   @@index([projectId, deletedAt])
+  @@index([projectId, deletedAt, updatedAt])
+  @@index([projectId, sprintId, deletedAt])
+  @@index([assigneeId, deletedAt])
   @@index([sprintId])
   @@index([epicId])
 }
@@ -426,6 +430,7 @@ model Comment {
   author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([taskId, createdAt])
+  @@index([createdAt])
 }
 
 // Bảng nhật ký hoạt động (Activity Log)
@@ -441,4 +446,5 @@ model ActivityLog {
   actor     User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
 
   @@index([taskId, createdAt])
+  @@index([createdAt])
 }

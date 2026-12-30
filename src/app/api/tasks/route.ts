@@ -11,8 +11,12 @@ import {
 import {
   createTasksPayloadSchema,
   formatZodError,
-  parseTaskCodeNumber,
 } from "@/lib/validators";
+import {
+  allocateAtomicTaskCodes,
+  validateBatchTaskRelations,
+} from "@/lib/services/task-mutation.service";
+import { dispatchProjectIntegrationEvent } from "@/lib/integrations";
 
 // Cấu hình include chuẩn cho danh sách Task trên Board & Backlog
 const TASK_LIST_INCLUDE = {
@@ -83,26 +87,70 @@ export async function GET(request: Request) {
     }
 
     const isTrash = searchParams.get("trash") === "1";
+    const cursor = searchParams.get("cursor")?.trim() || undefined;
+    const rawLimit = Number.parseInt(searchParams.get("limit") ?? "150", 10);
+    const limit = Number.isFinite(rawLimit)
+      ? Math.min(300, Math.max(1, rawLimit))
+      : 150;
 
-    const rawTasks = await prisma.task.findMany({
-      where: {
-        projectId,
-        deletedAt: isTrash ? { not: null } : null,
-      },
-      include: TASK_LIST_INCLUDE,
-      orderBy: isTrash
-        ? [{ deletedAt: "desc" }]
-        : [{ position: "asc" }, { createdAt: "asc" }],
-      take: 300,
-    });
+    // Hỗ trợ lọc & tìm kiếm phía máy chủ cho dự án lớn (>300 công việc)
+    const search = searchParams.get("search")?.trim() || undefined;
+    const statusParam = searchParams.get("status")?.trim() || undefined;
+    const priorityParam = searchParams.get("priority")?.trim() || undefined;
+    const typeParam = searchParams.get("type")?.trim() || undefined;
+    const assigneeParam = searchParams.get("assigneeId")?.trim() || undefined;
+    const sprintParam = searchParams.get("sprintId")?.trim() || undefined;
 
-    const tasks = rawTasks.map(({ worklogs, ...rest }) => ({
+    const where: Prisma.TaskWhereInput = {
+      projectId,
+      deletedAt: isTrash ? { not: null } : null,
+      ...(statusParam && statusParam !== "ALL" ? { status: statusParam } : {}),
+      ...(priorityParam &&
+      priorityParam !== "ALL" &&
+      Object.values(TaskPriority).includes(priorityParam as TaskPriority)
+        ? { priority: priorityParam as TaskPriority }
+        : {}),
+      ...(typeParam && typeParam !== "ALL" ? { type: typeParam } : {}),
+      ...(assigneeParam && assigneeParam !== "ALL"
+        ? assigneeParam === "UNASSIGNED"
+          ? { assigneeId: null }
+          : { assigneeId: assigneeParam }
+        : {}),
+      ...(sprintParam && sprintParam !== "ALL" ? { sprintId: sprintParam } : {}),
+      ...(search
+        ? {
+            OR: [
+              { title: { contains: search, mode: "insensitive" } },
+              { code: { contains: search, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    };
+
+    const [rawTasks, totalCount] = await Promise.all([
+      prisma.task.findMany({
+        where,
+        include: TASK_LIST_INCLUDE,
+        orderBy: isTrash
+          ? [{ deletedAt: "desc" }, { id: "asc" }]
+          : [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+        take: limit + 1,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      }),
+      prisma.task.count({ where }),
+    ]);
+
+    const hasMore = rawTasks.length > limit;
+    const pageRows = hasMore ? rawTasks.slice(0, limit) : rawTasks;
+    const nextCursor = hasMore ? pageRows[pageRows.length - 1]?.id ?? null : null;
+
+    const tasks = pageRows.map(({ worklogs, ...rest }) => ({
       ...rest,
       loggedHours:
         Math.round(worklogs.reduce((sum, w) => sum + w.hours, 0) * 100) / 100,
     }));
 
-    return NextResponse.json({ tasks });
+    return NextResponse.json({ tasks, totalCount, nextCursor, hasMore });
   } catch (error) {
     console.error("Lỗi lấy danh sách task:", error);
     return NextResponse.json({ error: "Lỗi máy chủ" }, { status: 500 });
@@ -128,7 +176,15 @@ export async function POST(request: Request) {
 
     const project = await prisma.project.findUnique({
       where: { id: projectId },
-      select: { id: true, key: true, workspaceId: true, taskSequence: true, customStatuses: true },
+      select: {
+        id: true,
+        name: true,
+        key: true,
+        workspaceId: true,
+        taskSequence: true,
+        customStatuses: true,
+        integrationsConfig: true,
+      },
     });
 
     if (!project) {
@@ -146,31 +202,29 @@ export async function POST(request: Request) {
     const currentUserId = session.user.id;
     const currentUserName = session.user.name ?? "Thành viên";
 
-    // Cấp phát dải mã tuần tự nguyên tử trong transaction để không bao giờ trùng mã LF-x
+    // Xác minh toàn bộ Sprint, Epic và Assignee thuộc đúng Dự án / Workspace (chống Cross-Tenant IDOR)
+    const relationCheck = await validateBatchTaskRelations(prisma, {
+      projectId: project.id,
+      workspaceId: project.workspaceId,
+      items,
+    });
+    if (!relationCheck.ok) {
+      return NextResponse.json({ error: relationCheck.error }, { status: 400 });
+    }
+
+    // Cấp phát dải mã tuần tự nguyên tử bằng increment trong transaction để chống Race Condition
     const createdTasks = await prisma.$transaction(async (tx) => {
-      const existingTasks = await tx.task.findMany({
-        where: { projectId },
-        select: { code: true },
-      });
-
-      const maxExistingCode = existingTasks.reduce(
-        (max, t) => Math.max(max, parseTaskCodeNumber(t.code)),
-        0
-      );
-      const baseSequence = Math.max(project.taskSequence, maxExistingCode);
-
-      await tx.project.update({
-        where: { id: project.id },
-        data: { taskSequence: baseSequence + items.length },
-      });
+      const [{ codes }, currentCount] = await Promise.all([
+        allocateAtomicTaskCodes(tx, project.id, items.length),
+        tx.task.count({ where: { projectId: project.id, deletedAt: null } }),
+      ]);
 
       const projectStatuses = parseProjectStatuses(project.customStatuses);
-      const currentCount = existingTasks.length;
       const results: Prisma.TaskGetPayload<{ include: typeof TASK_LIST_INCLUDE }>[] = [];
 
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
-        const code = `${project.key}-${baseSequence + i + 1}`;
+        const code = codes[i];
         const status = item.status ?? "TODO";
         const isDone = isCompletedStatus(status, projectStatuses);
         const isStarted = isStartedStatus(status, projectStatuses);
@@ -232,6 +286,23 @@ export async function POST(request: Request) {
 
       return results;
     });
+
+    // Gửi thông báo bất đồng bộ ra Discord / Telegram nếu dự án đã bật tích hợp
+    if (project.integrationsConfig && createdTasks.length > 0) {
+      const first = createdTasks[0];
+      void dispatchProjectIntegrationEvent(project.integrationsConfig, {
+        type: "taskCreated",
+        projectName: project.name,
+        actorName: currentUserName,
+        taskCode: first.code,
+        taskTitle:
+          createdTasks.length > 1
+            ? `${first.title} (+${createdTasks.length - 1} việc khác)`
+            : first.title,
+        priority: first.priority,
+        status: first.status,
+      });
+    }
 
     return NextResponse.json({ tasks: createdTasks }, { status: 201 });
   } catch (error) {

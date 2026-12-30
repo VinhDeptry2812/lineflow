@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { WorkspaceShell } from "@/components/workspace/workspace-shell";
 import { SprintItem, TaskItem, WorkspaceItem } from "@/types/app";
+import { maskIntegrationsConfig } from "@/lib/integrations";
 
 interface HomePageProps {
   searchParams: Promise<{ project?: string }>;
@@ -65,6 +66,7 @@ async function WorkspaceLoader({
       workflowConfig: (p.workflowConfig as Record<string, unknown> | null) ?? null,
       customStatuses: (p.customStatuses as unknown[] | null) ?? null,
       customIssueTypes: (p.customIssueTypes as unknown[] | null) ?? null,
+      integrationsSummary: maskIntegrationsConfig(p.integrationsConfig),
       workspaceId: p.workspaceId,
     })),
     members: m.workspace.members.map((mem) => ({
@@ -86,9 +88,12 @@ async function WorkspaceLoader({
 
   let initialTasks: TaskItem[] = [];
   let initialSprints: SprintItem[] = [];
+  let initialTotalTaskCount = 0;
+  let initialNextCursor: string | null = null;
 
   if (initialProjectId) {
-    const [rawTasks, rawSprints] = await Promise.all([
+    const INITIAL_PAGE_LIMIT = 150;
+    const [rawTasks, totalCount, rawSprints] = await Promise.all([
       prisma.task.findMany({
         where: { projectId: initialProjectId, deletedAt: null },
         include: {
@@ -97,7 +102,14 @@ async function WorkspaceLoader({
           },
           epic: { select: { id: true, code: true, title: true } },
           sprint: { select: { id: true, name: true, status: true } },
-          subtasks: { orderBy: { createdAt: "asc" } },
+          subtasks: {
+            include: {
+              assignee: {
+                select: { id: true, name: true, email: true, avatarUrl: true },
+              },
+            },
+            orderBy: { createdAt: "asc" },
+          },
           worklogs: { select: { hours: true } },
           outgoingLinks: {
             include: {
@@ -129,8 +141,11 @@ async function WorkspaceLoader({
             select: { comments: true, attachments: true, epicChildren: true },
           },
         },
-        orderBy: [{ position: "asc" }, { createdAt: "desc" }],
-        take: 300,
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+        take: INITIAL_PAGE_LIMIT + 1,
+      }),
+      prisma.task.count({
+        where: { projectId: initialProjectId, deletedAt: null },
       }),
       prisma.sprint.findMany({
         where: { projectId: initialProjectId },
@@ -139,7 +154,12 @@ async function WorkspaceLoader({
       }),
     ]);
 
-    initialTasks = rawTasks.map((t) => ({
+    initialTotalTaskCount = totalCount;
+    const hasMore = rawTasks.length > INITIAL_PAGE_LIMIT;
+    const pageRows = hasMore ? rawTasks.slice(0, INITIAL_PAGE_LIMIT) : rawTasks;
+    initialNextCursor = hasMore ? pageRows[pageRows.length - 1]?.id ?? null : null;
+
+    initialTasks = pageRows.map((t) => ({
       id: t.id,
       code: t.code,
       title: t.title,
@@ -171,6 +191,9 @@ async function WorkspaceLoader({
         title: s.title,
         completed: s.completed,
         taskId: s.taskId,
+        assigneeId: s.assigneeId,
+        assignee: s.assignee,
+        dueDate: s.dueDate ? s.dueDate.toISOString() : null,
       })),
       outgoingLinks: t.outgoingLinks,
       incomingLinks: t.incomingLinks,
@@ -201,6 +224,8 @@ async function WorkspaceLoader({
       initialProjectId={initialProjectId}
       initialTasks={initialTasks}
       initialSprints={initialSprints}
+      initialTotalTaskCount={initialTotalTaskCount}
+      initialNextCursor={initialNextCursor}
     />
   );
 }

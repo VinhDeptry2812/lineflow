@@ -4,9 +4,26 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canEditTasks, getUserWorkspaceRole } from "@/lib/permissions";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { buildServerTimingHeader, getOrCreateRequestId, logEvent } from "@/lib/logger";
+import {
+  buildServerTimingHeader,
+  getOrCreateRequestId,
+  logEvent,
+} from "@/lib/logger";
+import {
+  isCompletedStatus,
+  isStartedStatus,
+  parseProjectStatuses,
+} from "@/lib/project-schema";
+import { parseWorkflowConfig } from "@/lib/workflow";
+import { resolveProjectStatusId } from "@/lib/ai-copilot-tools";
+import {
+  allocateAtomicTaskCodes,
+  buildUnblockNotificationRows,
+  computeStatusTransitionTimestamps,
+  evaluateTaskDoneGuard,
+} from "@/lib/services/task-mutation.service";
 
-// Lược đồ kiểm tra dữ liệu đầu vào cho các hành động ghi đã được người dùng xác nhận
+// Lược đồ kiểm tra dữ liệu đầu vào cho các hành động ghi đã được người dùng xác nhận (hỗ trợ Custom Status)
 const executeActionSchema = z.discriminatedUnion("action", [
   z.object({
     projectId: z.string().min(1),
@@ -15,7 +32,7 @@ const executeActionSchema = z.discriminatedUnion("action", [
       title: z.string().min(2).max(200),
       description: z.string().max(4000).optional(),
       priority: z.enum(["URGENT", "HIGH", "MEDIUM", "LOW"]).default("MEDIUM"),
-      status: z.enum(["BACKLOG", "TODO", "IN_PROGRESS", "DONE"]).default("TODO"),
+      status: z.string().trim().min(1).max(32).default("TODO"),
       storyPoints: z.number().int().min(1).max(21).optional(),
       labels: z.array(z.string().max(40)).max(6).optional(),
       assigneeId: z.string().optional(),
@@ -26,7 +43,7 @@ const executeActionSchema = z.discriminatedUnion("action", [
     action: z.literal("updateTaskStatus"),
     payload: z.object({
       taskCode: z.string().min(2).max(32),
-      status: z.enum(["BACKLOG", "TODO", "IN_PROGRESS", "DONE"]),
+      status: z.string().trim().min(1).max(32),
     }),
   }),
   z.object({
@@ -63,7 +80,10 @@ export async function POST(request: Request) {
     const parsed = executeActionSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Dữ liệu hành động không hợp lệ", details: parsed.error.flatten() },
+        {
+          error: "Dữ liệu hành động không hợp lệ",
+          details: parsed.error.flatten(),
+        },
         { status: 400 }
       );
     }
@@ -71,25 +91,50 @@ export async function POST(request: Request) {
     const data = parsed.data;
     const project = await prisma.project.findUnique({
       where: { id: data.projectId },
-      select: { id: true, key: true, workspaceId: true },
+      select: {
+        id: true,
+        key: true,
+        workspaceId: true,
+        customStatuses: true,
+        workflowConfig: true,
+      },
     });
 
     if (!project) {
-      return NextResponse.json({ error: "Không tìm thấy dự án" }, { status: 404 });
+      return NextResponse.json(
+        { error: "Không tìm thấy dự án" },
+        { status: 404 }
+      );
     }
 
     // Kiểm tra quyền RBAC chặt chẽ (chặn VIEWER)
     const role = await getUserWorkspaceRole(userId, project.workspaceId);
     if (!role || !canEditTasks(role)) {
       return NextResponse.json(
-        { error: "Vai trò Viewer chỉ có quyền xem, không thể thực thi thay đổi dữ liệu." },
+        {
+          error:
+            "Vai trò Viewer chỉ có quyền xem, không thể thực thi thay đổi dữ liệu.",
+        },
         { status: 403 }
       );
     }
 
+    const projectStatuses = parseProjectStatuses(project.customStatuses);
+    const workflowConfig = parseWorkflowConfig(project.workflowConfig);
     const dbStart = performance.now();
 
     if (data.action === "createTask") {
+      const resolvedStatus = resolveProjectStatusId(
+        data.payload.status,
+        projectStatuses
+      );
+      if (!resolvedStatus) {
+        return NextResponse.json(
+          { error: `Trạng thái "${data.payload.status}" không tồn tại trong cấu hình dự án.` },
+          { status: 400 }
+        );
+      }
+
       // Nếu có assigneeId, xác minh người đó thuộc cùng Workspace
       let validAssigneeId: string | null = null;
       if (data.payload.assigneeId) {
@@ -104,23 +149,24 @@ export async function POST(request: Request) {
         if (member) validAssigneeId = data.payload.assigneeId;
       }
 
-      const created = await prisma.$transaction(async (tx) => {
-        const updatedProject = await tx.project.update({
-          where: { id: project.id },
-          data: { taskSequence: { increment: 1 } },
-          select: { taskSequence: true, key: true },
-        });
+      const now = new Date();
+      const isDone = isCompletedStatus(resolvedStatus, projectStatuses);
+      const isStarted = isStartedStatus(resolvedStatus, projectStatuses);
 
-        const code = `${updatedProject.key}-${updatedProject.taskSequence}`;
+      const created = await prisma.$transaction(async (tx) => {
+        const { codes } = await allocateAtomicTaskCodes(tx, project.id, 1);
+        const code = codes[0];
         const task = await tx.task.create({
           data: {
             code,
             title: data.payload.title.trim(),
             description: data.payload.description?.trim() || null,
             priority: data.payload.priority,
-            status: data.payload.status,
+            status: resolvedStatus,
             storyPoints: data.payload.storyPoints ?? null,
             labels: data.payload.labels ?? [],
+            startedAt: isStarted || isDone ? now : null,
+            completedAt: isDone ? now : null,
             projectId: project.id,
             creatorId: userId,
             assigneeId: validAssigneeId,
@@ -177,22 +223,99 @@ export async function POST(request: Request) {
     }
 
     if (data.action === "updateTaskStatus") {
+      const resolvedStatus = resolveProjectStatusId(
+        data.payload.status,
+        projectStatuses
+      );
+      if (!resolvedStatus) {
+        return NextResponse.json(
+          { error: `Trạng thái "${data.payload.status}" không tồn tại trong cấu hình dự án.` },
+          { status: 400 }
+        );
+      }
+
       const normalizedCode = data.payload.taskCode.trim().toUpperCase();
       const target = await prisma.task.findFirst({
-        where: { projectId: project.id, code: normalizedCode },
-        select: { id: true, code: true, title: true, status: true },
+        where: { projectId: project.id, code: normalizedCode, deletedAt: null },
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          status: true,
+          startedAt: true,
+          subtasks: { select: { completed: true } },
+          incomingLinks: {
+            include: {
+              sourceTask: {
+                select: {
+                  id: true,
+                  code: true,
+                  title: true,
+                  status: true,
+                  assigneeId: true,
+                },
+              },
+            },
+          },
+          outgoingLinks: {
+            include: {
+              targetTask: {
+                select: {
+                  id: true,
+                  code: true,
+                  title: true,
+                  status: true,
+                  assigneeId: true,
+                },
+              },
+            },
+          },
+        },
       });
 
       if (!target) {
         return NextResponse.json(
-          { error: `Không tìm thấy công việc có mã ${normalizedCode} trong dự án này.` },
+          {
+            error: `Không tìm thấy công việc đang hoạt động có mã ${normalizedCode} trong dự án này.`,
+          },
           { status: 404 }
         );
       }
 
+      const guard = evaluateTaskDoneGuard({
+        workflowConfig,
+        projectStatuses,
+        prevStatus: target.status,
+        nextStatus: resolvedStatus,
+        incomingLinks: target.incomingLinks,
+        outgoingLinks: target.outgoingLinks,
+        subtasks: target.subtasks,
+      });
+      if (!guard.allowed) {
+        return NextResponse.json(
+          {
+            error: `Không thể chuyển ${target.code} sang Hoàn thành: ${guard.reasons.join(" ")}`,
+            guardBlocked: true,
+            reasons: guard.reasons,
+          },
+          { status: 409 }
+        );
+      }
+
+      const timestamps = computeStatusTransitionTimestamps({
+        prevStatus: target.status,
+        nextStatus: resolvedStatus,
+        prevStartedAt: target.startedAt,
+        projectStatuses,
+      });
+
       const updated = await prisma.task.update({
         where: { id: target.id },
-        data: { status: data.payload.status },
+        data: {
+          status: resolvedStatus,
+          startedAt: timestamps.startedAt,
+          completedAt: timestamps.completedAt,
+        },
         select: {
           id: true,
           code: true,
@@ -211,6 +334,24 @@ export async function POST(request: Request) {
           actorId: userId,
         },
       });
+
+      if (timestamps.targetIsCompleted && !timestamps.existingIsCompleted) {
+        const unblockRows = buildUnblockNotificationRows({
+          actorId: userId,
+          completedTask: {
+            id: updated.id,
+            code: updated.code,
+            title: updated.title,
+          },
+          outgoingLinks: target.outgoingLinks,
+          incomingLinks: target.incomingLinks,
+          projectStatuses,
+          workflowConfig,
+        });
+        if (unblockRows.length > 0) {
+          await prisma.notification.createMany({ data: unblockRows });
+        }
+      }
 
       const dbDur = performance.now() - dbStart;
       return NextResponse.json(
@@ -235,13 +376,15 @@ export async function POST(request: Request) {
     // Hành động assignTask
     const normalizedCode = data.payload.taskCode.trim().toUpperCase();
     const target = await prisma.task.findFirst({
-      where: { projectId: project.id, code: normalizedCode },
+      where: { projectId: project.id, code: normalizedCode, deletedAt: null },
       select: { id: true, code: true, title: true },
     });
 
     if (!target) {
       return NextResponse.json(
-        { error: `Không tìm thấy công việc có mã ${normalizedCode} trong dự án này.` },
+        {
+          error: `Không tìm thấy công việc đang hoạt động có mã ${normalizedCode} trong dự án này.`,
+        },
         { status: 404 }
       );
     }

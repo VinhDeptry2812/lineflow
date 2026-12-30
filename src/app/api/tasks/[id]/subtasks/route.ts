@@ -32,7 +32,7 @@ export async function POST(
       },
     });
 
-    if (!task) {
+    if (!task || task.deletedAt) {
       return NextResponse.json({ error: "Không tìm thấy công việc" }, { status: 404 });
     }
 
@@ -50,6 +50,18 @@ export async function POST(
     };
 
     if (subtaskId && completed !== undefined) {
+      // Chống IDOR chéo Task/Workspace: xác minh subtask thuộc đúng công việc hiện tại
+      const targetSubtask = await prisma.subtask.findFirst({
+        where: { id: subtaskId, taskId },
+        select: { id: true },
+      });
+      if (!targetSubtask) {
+        return NextResponse.json(
+          { error: "Không tìm thấy công việc con thuộc công việc này" },
+          { status: 404 }
+        );
+      }
+
       const updated = await prisma.subtask.update({
         where: { id: subtaskId },
         data: { completed },

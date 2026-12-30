@@ -9,7 +9,8 @@ export type WorkspaceAuditAction =
   | "INVITE_LINK_CREATED"
   | "INVITE_LINK_REVOKED"
   | "WORKFLOW_UPDATED"
-  | "SCHEMA_CUSTOMIZED";
+  | "SCHEMA_CUSTOMIZED"
+  | "INTEGRATIONS_UPDATED";
 
 // Ghi nhật ký kiểm toán bảo mật & phân quyền cho Workspace (an toàn, không làm lỗi luồng chính)
 export async function recordWorkspaceAudit(params: {
