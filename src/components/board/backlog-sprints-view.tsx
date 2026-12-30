@@ -221,7 +221,7 @@ export function BacklogSprintsView({
         >
           <span
             className={cn(
-              "text-[9.5px] font-semibold px-1.5 py-0.5 rounded border shrink-0",
+              "text-micro font-semibold px-1.5 py-0.5 rounded border shrink-0",
               typeMeta.badgeClass
             )}
           >
@@ -230,11 +230,11 @@ export function BacklogSprintsView({
           <span className="font-mono text-xs text-slate-500 dark:text-zinc-400 shrink-0 tabular-nums">
             {task.code}
           </span>
-          <span className="text-[13px] font-medium text-slate-900 dark:text-zinc-100 truncate">
+          <span className="text-control font-medium text-slate-900 dark:text-zinc-100 truncate">
             {task.title}
           </span>
           {task.epic && (
-            <span className="hidden sm:inline-block font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 truncate max-w-[140px]">
+            <span className="hidden sm:inline-block font-mono text-micro px-1.5 py-0.5 rounded-full bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 truncate max-w-[140px]">
               {task.epic.code}
             </span>
           )}
@@ -244,14 +244,14 @@ export function BacklogSprintsView({
           {task.storyPoints !== null && task.storyPoints !== undefined && (
             <span
               title={t.task.storyPointsLabel}
-              className="text-[10.5px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 tabular-nums"
+              className="text-micro font-mono font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 tabular-nums"
             >
               {task.storyPoints} {t.board.backlog.pointsTotal}
             </span>
           )}
           <span
             className={cn(
-              "text-[10px] px-2 py-0.5 rounded-full border",
+              "text-micro px-2 py-0.5 rounded-full border",
               PRIORITY_META[task.priority].badgeClass
             )}
           >
@@ -387,7 +387,7 @@ export function BacklogSprintsView({
                         {doneCount}/{children.length} {t.common.done} ({pct}%)
                       </span>
                     </div>
-                    <p className="text-[13px] font-medium text-slate-900 dark:text-zinc-100 truncate">
+                    <p className="text-control font-medium text-slate-900 dark:text-zinc-100 truncate">
                       {ep.title}
                     </p>
                     <div className="mt-2 h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
@@ -426,7 +426,7 @@ export function BacklogSprintsView({
                     </h3>
                     <span
                       className={cn(
-                        "text-[10.5px] font-medium px-2 py-0.5 rounded-full border",
+                        "text-micro font-medium px-2 py-0.5 rounded-full border",
                         statusMeta.badgeClass
                       )}
                     >

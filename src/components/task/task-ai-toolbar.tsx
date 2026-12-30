@@ -165,7 +165,7 @@ export function TaskAiToolbar({
     <div className="space-y-3">
       {/* Hàng nút kích hoạt nhanh 4 công cụ AI */}
       <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-xl border border-indigo-200/70 dark:border-indigo-500/20 bg-indigo-50/50 dark:bg-indigo-500/[0.06]">
-        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 px-1.5">
+        <span className="inline-flex items-center gap-1 text-micro font-semibold text-indigo-700 dark:text-indigo-300 px-1.5">
           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
           {t.task.aiToolbar.title}:
         </span>
@@ -175,7 +175,7 @@ export function TaskAiToolbar({
             type="button"
             disabled={loadingMode !== null}
             onClick={() => void runAssist("improve_description")}
-            className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/10 hover:border-indigo-400 text-[11px] font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/10 hover:border-indigo-400 text-micro font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors cursor-pointer"
           >
             {loadingMode === "improve_description" ? (
               <Loader2 className="w-3 h-3 animate-spin text-indigo-500" aria-hidden="true" />
@@ -191,7 +191,7 @@ export function TaskAiToolbar({
             type="button"
             disabled={loadingMode !== null}
             onClick={() => void runAssist("generate_subtasks")}
-            className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/10 hover:border-indigo-400 text-[11px] font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/10 hover:border-indigo-400 text-micro font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors cursor-pointer"
           >
             {loadingMode === "generate_subtasks" ? (
               <Loader2 className="w-3 h-3 animate-spin text-emerald-500" aria-hidden="true" />
@@ -206,7 +206,7 @@ export function TaskAiToolbar({
           type="button"
           disabled={loadingMode !== null}
           onClick={() => void runAssist("estimate_and_triage")}
-          className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/10 hover:border-indigo-400 text-[11px] font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors cursor-pointer"
+          className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/10 hover:border-indigo-400 text-micro font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors cursor-pointer"
         >
           {loadingMode === "estimate_and_triage" ? (
             <Loader2 className="w-3 h-3 animate-spin text-amber-500" aria-hidden="true" />
@@ -221,7 +221,7 @@ export function TaskAiToolbar({
             type="button"
             disabled={loadingMode !== null}
             onClick={() => void runAssist("summarize_comments")}
-            className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/10 hover:border-indigo-400 text-[11px] font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/10 hover:border-indigo-400 text-micro font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors cursor-pointer"
           >
             {loadingMode === "summarize_comments" ? (
               <Loader2 className="w-3 h-3 animate-spin text-violet-500" aria-hidden="true" />
@@ -233,7 +233,7 @@ export function TaskAiToolbar({
         )}
 
         {source === "demo-fallback" && (
-          <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+          <span className="ml-auto text-micro px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
             Demo Fallback
           </span>
         )}
@@ -367,7 +367,7 @@ export function TaskAiToolbar({
             </span>
             <span
               className={cn(
-                "px-2 py-0.5 rounded-md border text-[11px] font-medium",
+                "px-2 py-0.5 rounded-md border text-micro font-medium",
                 PRIORITY_META[estimateResult.priority].badgeClass
               )}
             >
@@ -376,7 +376,7 @@ export function TaskAiToolbar({
             {estimateResult.labels.map((lb) => (
               <span
                 key={lb}
-                className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-zinc-300 text-[11px]"
+                className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-zinc-300 text-micro"
               >
                 #{lb}
               </span>
@@ -389,13 +389,13 @@ export function TaskAiToolbar({
 
           {estimateResult.similarTasks.length > 0 && (
             <div className="rounded-lg border border-amber-300/80 dark:border-amber-500/35 bg-amber-50/80 dark:bg-amber-500/10 p-2.5 space-y-1">
-              <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
+              <div className="text-micro font-semibold text-amber-800 dark:text-amber-200 flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 {locale === "vi"
                   ? "Phát hiện công việc tương tự trong dự án:"
                   : "Similar tasks detected in this project:"}
               </div>
-              <ul className="text-[11px] text-amber-900/90 dark:text-amber-100/90 space-y-0.5 pl-5 list-disc">
+              <ul className="text-micro text-amber-900/90 dark:text-amber-100/90 space-y-0.5 pl-5 list-disc">
                 {estimateResult.similarTasks.map((st) => (
                   <li key={st.id}>
                     <span className="font-mono font-semibold">{st.code}</span> — {st.title} (

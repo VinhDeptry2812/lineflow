@@ -3,8 +3,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ==========================================================================
-   LineFlow AI — Precision Indigo & Emerald Design System Tokens
-   Tham chiếu: design-system/lineflow-ai/MASTER.md (UI/UX Pro Max)
+   LineFlow AI — Precision Neutral + Single Indigo Accent Design System
+   6-Tier Type Scale: 11px (micro) · 12px (xs) · 13px (control) · 14px (sm) · 16px (base) · 20–24px (xl/2xl)
    ========================================================================== */
 
 :root {
@@ -23,18 +23,20 @@
   --text-secondary: #475569;
   --text-muted: #64748b;
 
-  /* Màu thương hiệu: Primary Indigo + Accent CTA Emerald */
+  /* 1 Màu thương hiệu duy nhất: Precision Indigo */
   --color-primary: #4f46e5;
   --color-primary-hover: #4338ca;
-  --color-primary-soft: rgba(99, 102, 241, 0.1);
-  --color-accent: #059669;
-  --color-accent-hover: #047857;
-  --color-accent-soft: rgba(5, 150, 105, 0.1);
-  --color-ring: rgba(99, 102, 241, 0.55);
+  --color-primary-soft: rgba(79, 70, 229, 0.09);
+  --color-ring: rgba(79, 70, 229, 0.45);
+
+  /* Màu ngữ nghĩa (chỉ dùng cho trạng thái, cảnh báo & chỉ số — không tranh spotlight CTA) */
+  --color-success: #059669;
+  --color-warning: #d97706;
+  --color-danger: #e11d48;
 
   /* Độ nổi (Elevation Scale) */
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02);
-  --shadow-card-hover: 0 6px 18px -6px rgba(15, 23, 42, 0.12), 0 2px 6px -2px rgba(99, 102, 241, 0.08);
+  --shadow-card-hover: 0 8px 20px -8px rgba(15, 23, 42, 0.12), 0 2px 6px -2px rgba(79, 70, 229, 0.08);
   --shadow-elevated: 0 20px 40px -12px rgba(15, 23, 42, 0.18);
 }
 
@@ -54,24 +56,37 @@ html.dark {
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
 
-  /* Màu thương hiệu cho nền tối */
+  /* 1 Màu thương hiệu duy nhất trên nền tối */
   --color-primary: #6366f1;
   --color-primary-hover: #818cf8;
   --color-primary-soft: rgba(99, 102, 241, 0.16);
-  --color-accent: #10b981;
-  --color-accent-hover: #059669;
-  --color-accent-soft: rgba(16, 185, 129, 0.16);
-  --color-ring: rgba(129, 140, 248, 0.6);
+  --color-ring: rgba(129, 140, 248, 0.55);
+
+  /* Màu ngữ nghĩa */
+  --color-success: #10b981;
+  --color-warning: #f59e0b;
+  --color-danger: #fb7185;
 
   /* Độ nổi */
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-card-hover: 0 8px 24px -6px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(99, 102, 241, 0.25);
+  --shadow-card-hover: 0 10px 26px -8px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(99, 102, 241, 0.28);
   --shadow-elevated: 0 24px 48px -12px rgba(0, 0, 0, 0.72);
 }
 
 @theme inline {
   --font-sans: var(--font-sans), "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* 6 bậc Type Scale chuẩn hóa cho Tailwind CSS v4 (11px micro & 13px control) */
+@utility text-micro {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+}
+
+@utility text-control {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
 }
 
 @layer base {
@@ -101,16 +116,16 @@ html.dark {
 }
 
 /* ==========================================================================
-   Semantic Surface & Button Utilities (Precision Indigo & Emerald)
+   Semantic Surface & Button Utilities (Precision Neutral + Single Indigo)
    ========================================================================== */
 
-/* Nền tổng thể App Shell sạch sẽ cho Compact Pro Light Mode */
+/* Nền tổng thể App Shell sạch sẽ kiểu Linear */
 .bg-app-canvas,
 .bg-biolum-canvas {
   background-color: var(--bg-canvas);
   background-image: radial-gradient(
-    ellipse 70% 40% at 50% -18%,
-    rgba(79, 70, 229, 0.05),
+    ellipse 68% 36% at 50% -18%,
+    rgba(79, 70, 229, 0.045),
     transparent 65%
   );
 }
@@ -119,8 +134,8 @@ html.dark .bg-app-canvas,
 html.dark .bg-biolum-canvas {
   background-color: var(--bg-canvas);
   background-image: radial-gradient(
-    ellipse 75% 45% at 50% -15%,
-    rgba(99, 102, 241, 0.12),
+    ellipse 72% 40% at 50% -15%,
+    rgba(99, 102, 241, 0.1),
     transparent 68%
   );
 }
@@ -136,7 +151,10 @@ html.dark .bg-biolum-canvas {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
-  transition: border-color 150ms ease, box-shadow 180ms ease, transform 150ms ease;
+  transition:
+    border-color 160ms ease,
+    box-shadow 180ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .surface-card:hover {
@@ -144,36 +162,59 @@ html.dark .bg-biolum-canvas {
   box-shadow: var(--shadow-card-hover);
 }
 
-/* Nút Primary Indigo sắc nét */
-.btn-primary {
-  background-color: #4f46e5;
-  color: #ffffff;
-  box-shadow: 0 1px 2px rgba(79, 70, 229, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-}
-
-.btn-primary:hover:not(:disabled) {
-  background-color: #4338ca;
-  box-shadow: 0 4px 14px -3px rgba(99, 102, 241, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2);
-}
-
-/* Nút CTA Emerald (điểm nhấn hành động chính / AI) — giữ tương thích alias btn-biolum-gradient */
+/* Nút Primary Indigo duy nhất trên màn hình (CTA hành động chính) */
+.btn-primary,
 .btn-cta-emerald,
 .btn-biolum-gradient {
-  background: linear-gradient(135deg, #4f46e5 0%, #059669 100%);
+  background-color: var(--color-primary);
   color: #ffffff;
-  box-shadow: 0 2px 10px -2px rgba(79, 70, 229, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  box-shadow: 0 1px 2px rgba(79, 70, 229, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition:
+    background-color 160ms ease,
+    box-shadow 180ms ease,
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.btn-primary:hover:not(:disabled),
 .btn-cta-emerald:hover:not(:disabled),
 .btn-biolum-gradient:hover:not(:disabled) {
-  background: linear-gradient(135deg, #4338ca 0%, #047857 100%);
-  box-shadow: 0 6px 18px -4px rgba(5, 150, 105, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background-color: var(--color-primary-hover);
+  box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Nút AI tinh tế: bề mặt trung tính kèm viền Indigo nhẹ, không tranh spotlight với nút Primary */
+.btn-ai-subtle {
+  background-color: var(--bg-surface);
+  color: var(--color-primary);
+  border: 1px solid rgba(79, 70, 229, 0.24);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-ai-subtle:hover:not(:disabled) {
+  background-color: var(--color-primary-soft);
+  border-color: rgba(79, 70, 229, 0.42);
+}
+
+html.dark .btn-ai-subtle {
+  background-color: rgba(99, 102, 241, 0.08);
+  color: #a5b4fc;
+  border-color: rgba(99, 102, 241, 0.28);
+}
+
+html.dark .btn-ai-subtle:hover:not(:disabled) {
+  background-color: rgba(99, 102, 241, 0.16);
+  border-color: rgba(129, 140, 248, 0.45);
 }
 
 /* Phản hồi xúc giác tức thì khi nhấn nút */
 .tactile-press {
   transition:
-    transform 100ms ease-out,
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 150ms ease,
     border-color 150ms ease,
     color 150ms ease,
@@ -184,11 +225,11 @@ html.dark .bg-biolum-canvas {
   transform: scale(0.975);
 }
 
-/* Hiệu ứng xuất hiện mượt mà kiểu spring cho hộp thoại */
+/* Hiệu ứng xuất hiện mượt mà kiểu Snappy Pro cho hộp thoại (fallback CSS bên cạnh GSAP) */
 @keyframes modalSurfaceIn {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(6px);
+    transform: scale(0.97) translateY(6px);
   }
   to {
     opacity: 1;
@@ -206,16 +247,16 @@ html.dark .bg-biolum-canvas {
 }
 
 .modal-backdrop {
-  animation: backdropFadeIn 150ms ease-out both;
+  animation: backdropFadeIn 160ms ease-out both;
 }
 
 .modal-surface {
-  animation: modalSurfaceIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalSurfaceIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Nền lưới điểm kỹ thuật tinh tế */
 .bg-hairline-grid {
-  background-image: radial-gradient(rgba(99, 102, 241, 0.14) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(79, 70, 229, 0.12) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 

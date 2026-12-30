@@ -208,7 +208,7 @@ function RegisterFormContent() {
                 />
               ))}
             </div>
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex items-center justify-between text-micro">
               <span className={`font-medium ${STRENGTH_TEXT_COLORS[strength.score]}`}>
                 {locale === "vi" ? "Độ mạnh:" : "Strength:"}{" "}
                 {strength.score === 1

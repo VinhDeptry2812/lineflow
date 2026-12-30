@@ -184,7 +184,7 @@ export function SocialAuthButtons({
         <div
           role="status"
           aria-live="polite"
-          className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 rounded-lg px-3 py-2"
+          className="text-micro text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 rounded-lg px-3 py-2"
         >
           {notice}
         </div>
@@ -192,7 +192,7 @@ export function SocialAuthButtons({
 
       <div className="relative flex items-center py-0.5">
         <div className="flex-1 border-t border-slate-200 dark:border-white/[0.08]" />
-        <span className="px-2.5 text-[11px] text-slate-400 dark:text-zinc-500">
+        <span className="px-2.5 text-micro text-slate-400 dark:text-zinc-500">
           {t.auth.orWithEmail}
         </span>
         <div className="flex-1 border-t border-slate-200 dark:border-white/[0.08]" />

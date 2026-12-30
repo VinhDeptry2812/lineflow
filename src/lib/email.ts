@@ -45,7 +45,7 @@ export async function sendEmail(params: {
   }
 
   const from =
-    process.env.EMAIL_FROM?.trim() || "LineFlow AI <onboarding@resend.dev>";
+    process.env.EMAIL_FROM?.trim() || "Lineflow <onboarding@resend.dev>";
 
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -86,7 +86,7 @@ export async function sendPasswordResetEmail(params: {
   const safeUrl = escapeHtml(params.resetUrl);
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #0f172a;">
-      <h2 style="margin: 0 0 12px; color: #4f46e5;">LineFlow AI — Đặt lại mật khẩu</h2>
+      <h2 style="margin: 0 0 12px; color: #4f46e5;">Lineflow — Đặt lại mật khẩu</h2>
       <p style="font-size: 14px; line-height: 1.6;">Xin chào <strong>${safeName}</strong>,</p>
       <p style="font-size: 14px; line-height: 1.6;">Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Nhấn vào nút bên dưới để tạo mật khẩu mới (liên kết có hiệu lực trong <strong>30 phút</strong>):</p>
       <p style="margin: 24px 0;">
@@ -97,7 +97,7 @@ export async function sendPasswordResetEmail(params: {
   `;
   return sendEmail({
     to: params.to,
-    subject: "[LineFlow AI] Yêu cầu đặt lại mật khẩu",
+    subject: "[Lineflow] Yêu cầu đặt lại mật khẩu",
     html,
   });
 }
@@ -117,7 +117,7 @@ export async function sendWorkspaceInviteEmail(params: {
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #0f172a;">
       <h2 style="margin: 0 0 12px; color: #4f46e5;">Lời mời tham gia ${safeWorkspace}</h2>
-      <p style="font-size: 14px; line-height: 1.6;"><strong>${safeInviter}</strong> đã mời bạn tham gia Workspace <strong>${safeWorkspace}</strong> trên LineFlow AI với vai trò <strong>${safeRole}</strong>.</p>
+      <p style="font-size: 14px; line-height: 1.6;"><strong>${safeInviter}</strong> đã mời bạn tham gia Workspace <strong>${safeWorkspace}</strong> trên Lineflow với vai trò <strong>${safeRole}</strong>.</p>
       <p style="margin: 24px 0;">
         <a href="${safeUrl}" style="display: inline-block; background: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 20px; border-radius: 8px;">Chấp nhận lời mời</a>
       </p>
@@ -126,7 +126,7 @@ export async function sendWorkspaceInviteEmail(params: {
   `;
   return sendEmail({
     to: params.to,
-    subject: `[LineFlow AI] Lời mời tham gia ${params.workspaceName}`,
+    subject: `[Lineflow] Lời mời tham gia ${params.workspaceName}`,
     html,
   });
 }

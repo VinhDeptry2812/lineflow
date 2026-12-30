@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  BookOpen,
   ChevronDown,
   Lightbulb,
   Moon,
@@ -16,6 +15,7 @@ import {
 import { GUIDE_CONTENT } from "@/lib/guide-content";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
+import { LineflowBrand } from "@/components/ui/lineflow-logo";
 import { toggleAppTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -98,14 +98,11 @@ export function GuideClient() {
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href="/"
-              className="inline-flex items-center gap-2 font-semibold text-sm tracking-[-0.015em] text-slate-900 dark:text-zinc-50 hover:opacity-85 transition"
+              className="inline-flex items-center hover:opacity-85 transition"
             >
-              <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white inline-flex items-center justify-center shadow-sm shadow-indigo-600/25">
-                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-              </span>
-              <span className="truncate">LineFlow AI</span>
+              <LineflowBrand size="md" />
             </Link>
-            <span className="hidden sm:inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/25">
+            <span className="hidden sm:inline-block text-micro font-medium px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/25">
               {data.chaptersCountLabel}
             </span>
           </div>
@@ -136,7 +133,7 @@ export function GuideClient() {
       <section className="border-b border-slate-200/80 dark:border-white/[0.08] bg-white/60 dark:bg-[#111114]/60">
         <div className="max-w-6xl mx-auto px-4 py-8 lg:py-10 space-y-4">
           <div className="max-w-2xl space-y-2">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+            <div className="inline-flex items-center gap-1.5 text-micro font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Documentation</span>
             </div>
@@ -179,7 +176,7 @@ export function GuideClient() {
         {/* Sticky Table of Contents */}
         <aside className="lg:col-span-3">
           <div className="lg:sticky lg:top-20 space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500 px-2">
+            <div className="text-micro font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500 px-2">
               {data.tocTitle}
             </div>
             <nav aria-label={data.tocTitle} className="space-y-0.5">
@@ -197,7 +194,7 @@ export function GuideClient() {
                         : "text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.05] hover:text-slate-900 dark:hover:text-zinc-100"
                     )}
                   >
-                    <span className="font-mono text-[10px] opacity-70 shrink-0 mt-0.5">
+                    <span className="font-mono text-micro opacity-70 shrink-0 mt-0.5">
                       {sec.badge.replace(/\D+/g, "").padStart(2, "0")}
                     </span>
                     <span className="leading-snug">{sec.title}</span>
@@ -222,13 +219,13 @@ export function GuideClient() {
                 className="scroll-mt-20 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111114] p-5 lg:p-6 shadow-2xs space-y-4"
               >
                 <div className="space-y-1">
-                  <span className="inline-block font-mono text-[10.5px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/25">
+                  <span className="inline-block font-mono text-micro font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/25">
                     {sec.badge}
                   </span>
                   <h2 className="text-lg font-bold tracking-[-0.02em] text-slate-900 dark:text-zinc-50">
                     {sec.title}
                   </h2>
-                  <p className="text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                  <p className="text-control text-slate-600 dark:text-zinc-400 leading-relaxed">
                     {sec.summary}
                   </p>
                 </div>
@@ -245,7 +242,7 @@ export function GuideClient() {
                           {idx + 1}
                         </span>
                         <div className="space-y-0.5 min-w-0">
-                          <h3 className="text-[13px] font-semibold text-slate-900 dark:text-zinc-100">
+                          <h3 className="text-control font-semibold text-slate-900 dark:text-zinc-100">
                             {step.title}
                           </h3>
                           <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
@@ -265,7 +262,7 @@ export function GuideClient() {
                         key={item.label}
                         className="rounded-xl border border-slate-200/70 dark:border-white/[0.06] bg-slate-50/70 dark:bg-[#18181b]/60 p-3.5 space-y-1"
                       >
-                        <h3 className="text-[13px] font-semibold text-slate-900 dark:text-zinc-100">
+                        <h3 className="text-control font-semibold text-slate-900 dark:text-zinc-100">
                           {item.label}
                         </h3>
                         <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">

@@ -74,7 +74,7 @@ export function CommandPalette({
               placeholder={t.modals.commandPlaceholder}
               className="w-full py-3.5 text-sm bg-transparent text-slate-900 dark:text-zinc-100 focus:outline-none placeholder:text-slate-400 dark:placeholder:text-zinc-500"
             />
-            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-white/10">
+            <kbd className="font-mono text-micro px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-white/10">
               ESC
             </kbd>
           </div>
@@ -86,7 +86,7 @@ export function CommandPalette({
 
             <Command.Group
               heading={t.modals.commandGroupActions}
-              className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 px-2 py-1"
+              className="text-micro font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 px-2 py-1"
             >
               {canEdit && (
                 <>
@@ -139,7 +139,7 @@ export function CommandPalette({
             {projects.length > 0 && (
               <Command.Group
                 heading={t.nav.projects}
-                className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 px-2 py-1"
+                className="text-micro font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 px-2 py-1"
               >
                 {projects.map((p) => (
                   <Command.Item
@@ -161,7 +161,7 @@ export function CommandPalette({
             {tasks.length > 0 && (
               <Command.Group
                 heading={t.modals.commandGroupTasks}
-                className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 px-2 py-1"
+                className="text-micro font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 px-2 py-1"
               >
                 {tasks.slice(0, 10).map((t) => (
                   <Command.Item

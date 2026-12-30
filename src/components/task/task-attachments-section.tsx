@@ -102,7 +102,7 @@ export function TaskAttachmentsSection({
                     <span className="truncate">{att.fileName}</span>
                     <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
                   </a>
-                  <div className="text-[10px] text-slate-500 dark:text-zinc-500">
+                  <div className="text-micro text-slate-500 dark:text-zinc-500">
                     {Math.max(1, Math.round(att.fileSize / 1024))} KB
                   </div>
                 </div>

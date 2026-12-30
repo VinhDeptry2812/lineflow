@@ -244,7 +244,7 @@ export function CustomSelect({
 
   const sizeClasses =
     size === "xs"
-      ? "px-2 py-1 text-[11px] rounded-md gap-1.5"
+      ? "px-2 py-1 text-micro rounded-md gap-1.5"
       : size === "md"
       ? "px-3 py-2 text-sm rounded-xl gap-2"
       : "px-2.5 py-1.5 text-xs rounded-lg gap-2";
@@ -284,7 +284,7 @@ export function CustomSelect({
           {selectedOption?.avatarFallback && (
             <span
               aria-hidden="true"
-              className="w-4 h-4 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[9px] font-semibold flex items-center justify-center shrink-0"
+              className="w-4 h-4 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-micro font-semibold flex items-center justify-center shrink-0"
             >
               {selectedOption.avatarFallback}
             </span>
@@ -397,7 +397,7 @@ export function CustomSelect({
                         {opt.avatarFallback && (
                           <span
                             aria-hidden="true"
-                            className="w-5 h-5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold flex items-center justify-center shrink-0"
+                            className="w-5 h-5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-micro font-semibold flex items-center justify-center shrink-0"
                           >
                             {opt.avatarFallback}
                           </span>
@@ -405,7 +405,7 @@ export function CustomSelect({
                         <span className="min-w-0">
                           <span className="block truncate">{opt.label}</span>
                           {opt.sublabel && (
-                            <span className="block text-[10px] text-slate-400 dark:text-zinc-500 truncate">
+                            <span className="block text-micro text-slate-400 dark:text-zinc-500 truncate">
                               {opt.sublabel}
                             </span>
                           )}
@@ -414,7 +414,7 @@ export function CustomSelect({
 
                       <span className="flex items-center gap-1.5 shrink-0">
                         {opt.badge && (
-                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.08] text-slate-500 dark:text-zinc-400">
+                          <span className="font-mono text-micro px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.08] text-slate-500 dark:text-zinc-400">
                             {opt.badge}
                           </span>
                         )}

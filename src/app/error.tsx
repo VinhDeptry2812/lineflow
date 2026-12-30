@@ -16,7 +16,7 @@ export default function GlobalError({
   const { t } = useI18n();
 
   useEffect(() => {
-    console.error("LineFlow AI runtime error:", error);
+    console.error("Lineflow runtime error:", error);
   }, [error]);
 
   return (
@@ -31,7 +31,7 @@ export default function GlobalError({
             {t.modals.errorDesc}
           </p>
           {error.digest && (
-            <p className="text-[11px] font-mono text-[var(--text-muted)] pt-1">
+            <p className="text-micro font-mono text-[var(--text-muted)] pt-1">
               ID: {error.digest}
             </p>
           )}

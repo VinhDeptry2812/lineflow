@@ -89,11 +89,11 @@ export function ActivityView({
                   onClick={() => onOpenTaskById(act.task.id)}
                   className="inline-flex items-center gap-1.5 text-xs text-indigo-600 dark:text-indigo-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 rounded cursor-pointer"
                 >
-                  <span className="font-mono text-[11px]">{act.task.code}</span>
+                  <span className="font-mono text-micro">{act.task.code}</span>
                   <span className="truncate">{act.task.title}</span>
                 </button>
               </div>
-              <span className="text-[11px] text-slate-500 dark:text-zinc-500 tabular-nums shrink-0">
+              <span className="text-micro text-slate-500 dark:text-zinc-500 tabular-nums shrink-0">
                 {formatDateShort(act.createdAt, locale)}
               </span>
             </div>

@@ -21,7 +21,7 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LineFlow AI — Smart Project Management",
+  title: "Lineflow — Smart Project Management",
   description:
     "Modern Linear-style project management platform with AI Copilot, RBAC Pro, custom workflows, and bilingual EN/VI support.",
 };

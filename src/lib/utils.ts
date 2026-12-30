@@ -1,6 +1,15 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import { isCompletedStatus, type ProjectStatusConfig } from "@/lib/project-schema";
+
+// Đăng ký 2 bậc cỡ chữ tùy biến (text-micro, text-control) vào nhóm font-size để tailwind-merge không xóa nhầm khi đi kèm text-color
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [{ text: ["micro", "control"] }],
+    },
+  },
+});
 
 // Hàm gộp class Tailwind an toàn, tránh xung đột class
 export function cn(...inputs: ClassValue[]) {

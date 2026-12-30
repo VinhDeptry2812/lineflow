@@ -475,10 +475,10 @@ export function MembersModal({
                             className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white dark:bg-[#111114] border border-slate-200 dark:border-white/10 text-xs"
                           >
                             <div className="min-w-0 flex items-center gap-2">
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold">
+                              <span className="font-mono text-micro px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold">
                                 {inv.role}
                               </span>
-                              <span className="truncate text-slate-600 dark:text-zinc-400 font-mono text-[11px]">
+                              <span className="truncate text-slate-600 dark:text-zinc-400 font-mono text-micro">
                                 /invite/{inv.token.slice(0, 12)}…
                               </span>
                             </div>
@@ -548,7 +548,7 @@ export function MembersModal({
 
               {/* Danh sách thành viên */}
               <div className="space-y-2">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
+                <div className="text-micro font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
                   {t.members.currentMembers} ({members.length})
                 </div>
                 <div className="divide-y divide-slate-200/80 dark:divide-white/[0.08] rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-[#18181b]/40">
@@ -567,12 +567,12 @@ export function MembersModal({
                           <div className="text-sm font-medium text-slate-900 dark:text-zinc-100 truncate flex items-center gap-1.5">
                             <span>{m.user.name}</span>
                             {isSelf && (
-                              <span className="text-[10px] font-normal text-indigo-600 dark:text-indigo-400">
+                              <span className="text-micro font-normal text-indigo-600 dark:text-indigo-400">
                                 ({t.common.you})
                               </span>
                             )}
                             {m.user.jobTitle && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-white/[0.06] text-slate-600 dark:text-zinc-400 font-normal">
+                              <span className="text-micro px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-white/[0.06] text-slate-600 dark:text-zinc-400 font-normal">
                                 {m.user.jobTitle}
                               </span>
                             )}
@@ -584,7 +584,7 @@ export function MembersModal({
 
                         <div className="flex items-center gap-2 shrink-0">
                           {m.role === "OWNER" ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full border bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30">
+                            <span className="inline-flex items-center gap-1 text-micro font-semibold px-2.5 py-1 rounded-full border bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30">
                               <Crown className="w-3 h-3" aria-hidden="true" />
                               OWNER
                             </span>
@@ -619,14 +619,14 @@ export function MembersModal({
                                     type="button"
                                     disabled={isBusy}
                                     onClick={() => handleRemoveMember(m.id)}
-                                    className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-medium cursor-pointer"
+                                    className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-micro font-medium cursor-pointer"
                                   >
                                     {t.common.delete}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmRemoveId(null)}
-                                    className="px-1.5 py-1 text-[11px] text-slate-500 cursor-pointer"
+                                    className="px-1.5 py-1 text-micro text-slate-500 cursor-pointer"
                                   >
                                     {t.common.cancel}
                                   </button>
@@ -645,7 +645,7 @@ export function MembersModal({
                           ) : (
                             <span
                               className={cn(
-                                "text-[11px] font-semibold px-2.5 py-1 rounded-full border",
+                                "text-micro font-semibold px-2.5 py-1 rounded-full border",
                                 meta.badgeClass
                               )}
                             >
@@ -705,7 +705,7 @@ export function MembersModal({
                       {locale === "vi" ? "Quyền hạn" : "Capability"}
                     </th>
                     {ALL_ROLES.map((r) => (
-                      <th key={r} className="py-2.5 px-2 text-center font-mono text-[10px] font-semibold">
+                      <th key={r} className="py-2.5 px-2 text-center font-mono text-micro font-semibold">
                         <span className={cn("px-1.5 py-0.5 rounded border", ROLE_META[r].badgeClass)}>
                           {r}
                         </span>
@@ -720,7 +720,7 @@ export function MembersModal({
                         <div className="font-medium text-slate-800 dark:text-zinc-200">
                           {locale === "vi" ? row.labelVi : row.labelEn}
                         </div>
-                        <div className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono">
+                        <div className="text-micro text-slate-400 dark:text-zinc-500 font-mono">
                           {row.permission}
                         </div>
                       </td>
@@ -764,7 +764,7 @@ export function MembersModal({
                     <div className="space-y-0.5 min-w-0">
                       <div className="flex items-center gap-2">
                         <ShieldCheck className="w-3.5 h-3.5 text-indigo-500 shrink-0" aria-hidden="true" />
-                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold">
+                        <span className="font-mono text-micro px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold">
                           {log.action}
                         </span>
                         <span className="text-xs font-medium text-slate-800 dark:text-zinc-200">
@@ -775,7 +775,7 @@ export function MembersModal({
                         {log.detail}
                       </p>
                     </div>
-                    <span className="text-[10px] text-slate-400 dark:text-zinc-500 shrink-0 tabular-nums">
+                    <span className="text-micro text-slate-400 dark:text-zinc-500 shrink-0 tabular-nums">
                       {new Date(log.createdAt).toLocaleString(locale === "vi" ? "vi-VN" : "en-US")}
                     </span>
                   </div>

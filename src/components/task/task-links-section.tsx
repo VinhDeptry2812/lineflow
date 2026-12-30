@@ -54,7 +54,7 @@ export function TaskLinksSection({
             className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#18181b]/80 border border-slate-200/80 dark:border-white/[0.08] text-xs"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-medium">
+              <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-micro font-medium">
                 {getTaskLinkLabel(lnk.type)}
               </span>
               <span className="font-mono text-slate-500 dark:text-zinc-400">
@@ -83,7 +83,7 @@ export function TaskLinksSection({
             className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#18181b]/80 border border-slate-200/80 dark:border-white/[0.08] text-xs"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-medium">
+              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-micro font-medium">
                 {getTaskLinkLabel(lnk.type, true)}
               </span>
               <span className="font-mono text-slate-500 dark:text-zinc-400">

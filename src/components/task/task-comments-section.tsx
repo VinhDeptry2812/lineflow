@@ -224,7 +224,7 @@ export function TaskCommentsSection({
               aria-label="@mention"
               className="absolute bottom-full left-0 mb-1.5 w-72 rounded-xl border border-slate-200 dark:border-indigo-500/30 bg-white dark:bg-[#111114] shadow-xl p-1 z-20"
             >
-              <div className="px-2 py-1 text-[10px] text-slate-500 dark:text-zinc-400 uppercase flex items-center justify-between">
+              <div className="px-2 py-1 text-micro text-slate-500 dark:text-zinc-400 uppercase flex items-center justify-between">
                 <span>@mention</span>
                 <span className="font-mono">↑↓ Enter</span>
               </div>
@@ -245,7 +245,7 @@ export function TaskCommentsSection({
                     }`}
                   >
                     <span className="truncate">{m.user.name}</span>
-                    <span className="text-[10px] text-slate-400 dark:text-zinc-500 ml-2 shrink-0">
+                    <span className="text-micro text-slate-400 dark:text-zinc-500 ml-2 shrink-0">
                       {m.role}
                     </span>
                   </button>
@@ -275,7 +275,7 @@ export function TaskCommentsSection({
               className="w-full text-xs px-3 py-2 bg-transparent text-slate-900 dark:text-zinc-100 focus:outline-none resize-none"
             />
             <div className="flex items-center justify-between px-3 py-1.5 border-t border-slate-200/70 dark:border-white/[0.06]">
-              <span className="text-[10px] font-mono text-slate-400 dark:text-zinc-500">
+              <span className="text-micro font-mono text-slate-400 dark:text-zinc-500">
                 Ctrl + Enter
               </span>
               <button

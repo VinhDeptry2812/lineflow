@@ -174,7 +174,7 @@ export function CalendarView({
           {t.board.calendar.weekdays.map((day) => (
             <div
               key={day}
-              className="py-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400"
+              className="py-2.5 text-center text-micro font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400"
             >
               {day}
             </div>
@@ -268,7 +268,7 @@ export function CalendarView({
                       onClick={() => onSelectTask(task)}
                       title={`${task.code}: ${task.title}`}
                       className={cn(
-                        "w-full text-left px-1.5 py-1 rounded-md border text-[11px] leading-tight truncate transition cursor-pointer",
+                        "w-full text-left px-1.5 py-1 rounded-md border text-micro leading-tight truncate transition cursor-pointer",
                         draggedTaskId === task.id && "opacity-50",
                         isDone
                           ? "bg-emerald-50/80 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/25 text-slate-500 dark:text-zinc-400 line-through"
@@ -280,7 +280,7 @@ export function CalendarView({
                               )
                       )}
                     >
-                      <span className="font-mono text-[10px] mr-1 opacity-80">
+                      <span className="font-mono text-micro mr-1 opacity-80">
                         {task.code}
                       </span>
                       <span>{task.title}</span>

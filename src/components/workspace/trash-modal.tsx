@@ -166,7 +166,7 @@ export function TrashModal({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold">
+                      <span className="font-mono text-micro text-indigo-600 dark:text-indigo-400 font-semibold">
                         {task.code}
                       </span>
                       <span className="text-xs font-medium text-slate-900 dark:text-zinc-100 truncate">
@@ -174,7 +174,7 @@ export function TrashModal({
                       </span>
                     </div>
                     {task.deletedAt && (
-                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                      <p className="text-micro text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
                         {formatDateTime(task.deletedAt)}
                       </p>
                     )}

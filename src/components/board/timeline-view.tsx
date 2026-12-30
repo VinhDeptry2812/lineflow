@@ -170,7 +170,7 @@ export function TimelineView({
       <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] overflow-x-auto shadow-xs">
         <div className="min-w-[820px]">
           {/* Hàng tiêu đề ngày */}
-          <div className="grid grid-cols-12 border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-[#141418] text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+          <div className="grid grid-cols-12 border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-50/80 dark:bg-[#141418] text-micro font-medium text-slate-500 dark:text-zinc-400">
             <div className="col-span-4 px-4 py-2 border-r border-slate-200/80 dark:border-white/[0.08]">
               {t.board.timeline.taskColumn}
             </div>
@@ -184,7 +184,7 @@ export function TimelineView({
                     key={d.toISOString()}
                     style={{ width: `${100 / zoomDays}%` }}
                     className={cn(
-                      "py-2.5 text-center border-r border-slate-200/40 dark:border-white/[0.04] text-[10px] tabular-nums",
+                      "py-2.5 text-center border-r border-slate-200/40 dark:border-white/[0.04] text-micro tabular-nums",
                       isToday && "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold"
                     )}
                   >
@@ -228,13 +228,13 @@ export function TimelineView({
                       <div className="min-w-0 flex items-center gap-2">
                         <span
                           className={cn(
-                            "text-[9px] font-semibold px-1.5 py-0.5 rounded border shrink-0",
+                            "text-micro font-semibold px-1.5 py-0.5 rounded border shrink-0",
                             typeMeta.badgeClass
                           )}
                         >
                           {typeMeta.shortLabel}
                         </span>
-                        <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400 shrink-0">
+                        <span className="font-mono text-micro text-slate-500 dark:text-zinc-400 shrink-0">
                           {task.code}
                         </span>
                         <span className="text-xs font-medium text-slate-800 dark:text-zinc-200 truncate">
@@ -269,7 +269,7 @@ export function TimelineView({
                             width: `${Math.min(100 - leftPct, widthPct)}%`,
                           }}
                           className={cn(
-                            "absolute h-6 rounded-md px-2 text-[11px] font-medium flex items-center gap-1.5 shadow-xs truncate cursor-pointer hover:brightness-110 transition",
+                            "absolute h-6 rounded-md px-2 text-micro font-medium flex items-center gap-1.5 shadow-xs truncate cursor-pointer hover:brightness-110 transition",
                             statusMeta.barClass,
                             overdue && "ring-2 ring-rose-500/70"
                           )}
@@ -277,7 +277,7 @@ export function TimelineView({
                           <span className="truncate">{task.title}</span>
                         </button>
                       ) : (
-                        <span className="text-[10px] text-slate-400 dark:text-zinc-600 pl-3 italic">
+                        <span className="text-micro text-slate-400 dark:text-zinc-600 pl-3 italic">
                           {locale === "vi" ? "Ngoài khung thời gian" : "Outside visible range"}
                         </span>
                       )}
@@ -305,13 +305,13 @@ export function TimelineView({
                 onClick={() => onSelectTask(task)}
                 className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18181b] border border-slate-200 dark:border-white/10 hover:border-indigo-400 text-xs text-slate-700 dark:text-zinc-300 inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <span className="font-mono text-[10px] text-indigo-600 dark:text-indigo-400">
+                <span className="font-mono text-micro text-indigo-600 dark:text-indigo-400">
                   {task.code}
                 </span>
                 <span className="truncate max-w-[180px]">{task.title}</span>
                 <span
                   className={cn(
-                    "text-[9px] px-1.5 py-0.5 rounded-full border",
+                    "text-micro px-1.5 py-0.5 rounded-full border",
                     PRIORITY_META[task.priority].badgeClass
                   )}
                 >

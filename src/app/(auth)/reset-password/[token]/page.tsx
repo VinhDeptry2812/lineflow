@@ -64,7 +64,7 @@ function ResetPasswordForm({
   return (
     <AuthShell
       title="Đặt lại mật khẩu mới"
-      subtitle="Nhập mật khẩu mới cho tài khoản LineFlow AI của bạn."
+      subtitle="Nhập mật khẩu mới cho tài khoản Lineflow của bạn."
       footer={
         <>
           Quay lại{" "}
@@ -148,7 +148,7 @@ function ResetPasswordForm({
                     />
                   ))}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                <div className="text-micro text-slate-500 dark:text-zinc-400">
                   Độ mạnh: <span className="font-medium">{strength.label}</span>
                 </div>
               </div>

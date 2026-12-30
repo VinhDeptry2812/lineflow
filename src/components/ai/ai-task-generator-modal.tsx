@@ -345,7 +345,7 @@ export function AiTaskGeneratorModal({
                         />
 
                         {item.subtasks.length > 0 && (
-                          <ul className="text-[11px] text-slate-500 dark:text-zinc-400 list-disc pl-4 space-y-0.5">
+                          <ul className="text-micro text-slate-500 dark:text-zinc-400 list-disc pl-4 space-y-0.5">
                             {item.subtasks.map((st, sIdx) => (
                               <li key={sIdx}>{st}</li>
                             ))}

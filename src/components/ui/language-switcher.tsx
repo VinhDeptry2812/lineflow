@@ -13,7 +13,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
       role="group"
       aria-label="Language switcher"
       className={cn(
-        "inline-flex items-center rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#141418] p-0.5 text-[11px] font-semibold",
+        "inline-flex items-center rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#141418] p-0.5 text-micro font-semibold",
         className
       )}
     >

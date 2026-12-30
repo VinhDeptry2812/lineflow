@@ -77,7 +77,7 @@ export default function ForgotPasswordPage() {
               <div className="font-semibold">{t.auth.devResetLinkLabel}</div>
               <Link
                 href={result.devResetUrl}
-                className="underline break-all font-mono text-[11px] text-indigo-700 dark:text-indigo-300"
+                className="underline break-all font-mono text-micro text-indigo-700 dark:text-indigo-300"
               >
                 {result.devResetUrl}
               </Link>

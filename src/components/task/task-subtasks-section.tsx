@@ -93,8 +93,8 @@ export function TaskSubtasksSection({
                 <span
                   className={
                     sub.completed
-                      ? "line-through text-slate-400 dark:text-zinc-500 text-[13px]"
-                      : "text-slate-800 dark:text-zinc-200 text-[13px]"
+                      ? "line-through text-slate-400 dark:text-zinc-500 text-control"
+                      : "text-slate-800 dark:text-zinc-200 text-control"
                   }
                 >
                   {sub.title}
@@ -117,7 +117,7 @@ export function TaskSubtasksSection({
                         })
                       }
                       title={t.task.assigneeLabel}
-                      className="h-6 max-w-[112px] rounded-md bg-white dark:bg-[#111114] border border-slate-200 dark:border-white/10 px-1.5 text-[11px] text-slate-700 dark:text-zinc-300 focus:outline-none focus:border-indigo-500 cursor-pointer"
+                      className="h-6 max-w-[112px] rounded-md bg-white dark:bg-[#111114] border border-slate-200 dark:border-white/10 px-1.5 text-micro text-slate-700 dark:text-zinc-300 focus:outline-none focus:border-indigo-500 cursor-pointer"
                     >
                       <option value="">{t.common.unassigned}</option>
                       {members.map((m) => (
@@ -141,7 +141,7 @@ export function TaskSubtasksSection({
                       }
                       title={t.task.dueDateLabel}
                       className={cn(
-                        "h-6 w-[114px] rounded-md bg-white dark:bg-[#111114] border px-1.5 text-[11px] tabular-nums focus:outline-none focus:border-indigo-500",
+                        "h-6 w-[114px] rounded-md bg-white dark:bg-[#111114] border px-1.5 text-micro tabular-nums focus:outline-none focus:border-indigo-500",
                         overdue
                           ? "border-rose-400/80 text-rose-600 dark:text-rose-400 font-medium"
                           : "border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300"
@@ -151,7 +151,7 @@ export function TaskSubtasksSection({
                 ) : (
                   <>
                     {sub.assignee && (
-                      <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-zinc-300">
+                      <span className="inline-flex items-center gap-1 text-micro px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-zinc-300">
                         <User className="w-2.5 h-2.5" aria-hidden="true" />
                         {sub.assignee.name}
                       </span>
@@ -159,7 +159,7 @@ export function TaskSubtasksSection({
                     {sub.dueDate && (
                       <span
                         className={cn(
-                          "inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded tabular-nums",
+                          "inline-flex items-center gap-1 text-micro px-1.5 py-0.5 rounded tabular-nums",
                           overdue
                             ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 font-medium"
                             : "bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-zinc-300"

@@ -137,7 +137,7 @@ export default function LoginPage() {
               </label>
               <Link
                 href="/forgot-password"
-                className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                className="text-micro font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
               >
                 {t.auth.forgotPassword}
               </Link>
@@ -203,7 +203,7 @@ export default function LoginPage() {
               />
               {t.auth.demoQuickLogin}
             </span>
-            <span className="font-mono text-[10px] opacity-80">Demo@123</span>
+            <span className="font-mono text-micro opacity-80">Demo@123</span>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
@@ -218,7 +218,7 @@ export default function LoginPage() {
                 <span className="text-xs font-semibold leading-tight">
                   {acc.role}
                 </span>
-                <span className="text-[10px] opacity-80 mt-0.5">
+                <span className="text-micro opacity-80 mt-0.5">
                   {locale === "en"
                     ? acc.role === "Admin"
                       ? "Full Access"

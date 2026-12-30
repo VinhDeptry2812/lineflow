@@ -132,7 +132,7 @@ export function ImportCsvModal({
               <div className="text-xs font-semibold text-slate-800 dark:text-zinc-100">
                 {t.task.importCsv.chooseFile} (UTF-8, max 100)
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+              <p className="text-micro text-slate-500 dark:text-zinc-400">
                 {t.task.importCsv.desc}
               </p>
             </div>
@@ -197,7 +197,7 @@ export function ImportCsvModal({
               {parseResult.validRows.length > 0 && (
                 <div className="rounded-xl border border-slate-200 dark:border-white/10 overflow-x-auto max-h-56 overflow-y-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-white/[0.04] text-[11px] uppercase text-slate-500 dark:text-zinc-400">
+                    <thead className="bg-slate-50 dark:bg-white/[0.04] text-micro uppercase text-slate-500 dark:text-zinc-400">
                       <tr>
                         <th className="px-3 py-2">{t.board.list.colTitle}</th>
                         <th className="px-3 py-2">{t.board.list.colType}</th>
@@ -212,13 +212,13 @@ export function ImportCsvModal({
                           <td className="px-3 py-2 font-medium max-w-xs truncate">
                             {row.title}
                           </td>
-                          <td className="px-3 py-2 font-mono text-[11px]">
+                          <td className="px-3 py-2 font-mono text-micro">
                             {row.type}
                           </td>
-                          <td className="px-3 py-2 font-mono text-[11px]">
+                          <td className="px-3 py-2 font-mono text-micro">
                             {row.status}
                           </td>
-                          <td className="px-3 py-2 font-mono text-[11px]">
+                          <td className="px-3 py-2 font-mono text-micro">
                             {row.priority}
                           </td>
                           <td className="px-3 py-2 tabular-nums">

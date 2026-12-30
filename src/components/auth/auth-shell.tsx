@@ -8,10 +8,10 @@ import {
   Kanban,
   Moon,
   ShieldCheck,
-  Sparkles,
   Sun,
   Wand2,
 } from "lucide-react";
+import { LineflowBrand } from "@/components/ui/lineflow-logo";
 import { syncThemeFromStorage, toggleAppTheme } from "@/lib/theme";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
@@ -245,18 +245,8 @@ export function AuthShell({
         </div>
 
         {/* Thương hiệu */}
-        <div className="relative z-10 flex items-center gap-3 auth-left-stagger">
-          <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/30">
-            <Sparkles className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div>
-            <span className="text-base font-bold tracking-[-0.02em] text-slate-900 dark:text-white block">
-              LineFlow AI
-            </span>
-            <span className="text-xs text-slate-500 dark:text-zinc-400">
-              {t.auth.brandSubtitle}
-            </span>
-          </div>
+        <div className="relative z-10 auth-left-stagger">
+          <LineflowBrand size="lg" subtitle={t.auth.brandSubtitle} />
         </div>
 
         {/* Nội dung chính + Thẻ mô phỏng Mini Kanban 3D Tilt */}
@@ -277,14 +267,14 @@ export function AuthShell({
           >
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-200/80 dark:border-white/[0.08]">
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+                <span className="font-mono text-micro font-semibold px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
                   SPRINT 4
                 </span>
                 <span className="text-xs font-semibold text-slate-800 dark:text-zinc-100">
                   Core Platform Release
                 </span>
               </div>
-              <span className="kanban-ai-pill inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+              <span className="kanban-ai-pill inline-flex items-center gap-1 text-micro font-medium px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                 <Wand2 className="w-3 h-3" aria-hidden="true" />
                 AI Ready
               </span>
@@ -292,39 +282,39 @@ export function AuthShell({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-xl p-2.5 bg-slate-50 dark:bg-[#18181f] border border-slate-200/80 dark:border-white/[0.06] space-y-2">
-                <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 dark:text-zinc-400">
+                <div className="flex items-center justify-between text-micro font-semibold text-slate-500 dark:text-zinc-400">
                   <span>{t.auth.inProgressCol}</span>
                   <span className="font-mono">2</span>
                 </div>
                 <div className="kanban-demo-card will-change-transform rounded-lg p-2 bg-white dark:bg-[#111114] border border-indigo-200/80 dark:border-indigo-500/25 shadow-xs">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-mono text-[10px] text-indigo-600 dark:text-indigo-400">
+                    <span className="font-mono text-micro text-indigo-600 dark:text-indigo-400">
                       LF-24
                     </span>
                     <div className="flex items-center gap-1">
-                      <span className="kanban-demo-done-badge opacity-0 scale-75 inline-flex items-center gap-0.5 text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold">
+                      <span className="kanban-demo-done-badge opacity-0 scale-75 inline-flex items-center gap-0.5 text-micro px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold">
                         <CheckCircle2 className="w-2.5 h-2.5" aria-hidden="true" />
                         {t.auth.doneBadge}
                       </span>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 font-semibold">
+                      <span className="text-micro px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 font-semibold">
                         {t.auth.urgentBadge}
                       </span>
                     </div>
                   </div>
-                  <p className="text-[11px] font-medium text-slate-800 dark:text-zinc-200 leading-snug">
+                  <p className="text-micro font-medium text-slate-800 dark:text-zinc-200 leading-snug">
                     {t.auth.demoTask1}
                   </p>
                 </div>
               </div>
 
               <div className="rounded-xl p-2.5 bg-slate-50 dark:bg-[#18181f] border border-slate-200/80 dark:border-white/[0.06] space-y-2">
-                <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 dark:text-zinc-400">
+                <div className="flex items-center justify-between text-micro font-semibold text-slate-500 dark:text-zinc-400">
                   <span>{t.auth.doneCol}</span>
                   <span className="font-mono">5</span>
                 </div>
                 <div className="rounded-lg p-2 bg-white dark:bg-[#111114] border border-slate-200/80 dark:border-white/[0.08] shadow-xs">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                    <span className="font-mono text-micro text-emerald-600 dark:text-emerald-400">
                       LF-19
                     </span>
                     <CheckCircle2
@@ -332,7 +322,7 @@ export function AuthShell({
                       aria-hidden="true"
                     />
                   </div>
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 line-through leading-snug">
+                  <p className="text-micro font-medium text-slate-500 dark:text-zinc-400 line-through leading-snug">
                     {t.auth.demoTask2}
                   </p>
                 </div>
@@ -341,7 +331,7 @@ export function AuthShell({
 
             {/* Thanh tiến độ Sprint đồng bộ với vòng lặp Mini Kanban */}
             <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-white/[0.06]">
-              <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-zinc-400 mb-1.5">
+              <div className="flex items-center justify-between text-micro text-slate-500 dark:text-zinc-400 mb-1.5">
                 <span>{t.auth.sprintProgress}</span>
                 <span className="font-mono text-indigo-600 dark:text-indigo-400">
                   Live Sync
@@ -363,7 +353,7 @@ export function AuthShell({
               <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
                 {t.auth.feature1Title}
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-micro text-slate-500 dark:text-zinc-400 mt-0.5">
                 {t.auth.feature1Desc}
               </p>
             </div>
@@ -372,7 +362,7 @@ export function AuthShell({
               <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
                 {t.auth.feature2Title}
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-micro text-slate-500 dark:text-zinc-400 mt-0.5">
                 {t.auth.feature2Desc}
               </p>
             </div>
@@ -381,7 +371,7 @@ export function AuthShell({
               <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
                 {t.auth.feature3Title}
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-micro text-slate-500 dark:text-zinc-400 mt-0.5">
                 {t.auth.feature3Desc}
               </p>
             </div>
@@ -397,13 +387,8 @@ export function AuthShell({
       <main className="lg:col-span-6 flex flex-col min-h-screen relative bg-white dark:bg-[#09090b]">
         {/* Thanh đầu trang chứa Logo nhỏ cho mobile và nút đổi Theme */}
         <div className="flex items-center justify-between px-5 sm:px-8 pt-5">
-          <div className="flex lg:hidden items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-600/30">
-              <Sparkles className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <span className="text-sm font-bold tracking-[-0.02em] text-slate-900 dark:text-white">
-              LineFlow AI
-            </span>
+          <div className="flex lg:hidden items-center">
+            <LineflowBrand size="md" />
           </div>
           <div className="hidden lg:block" />
 

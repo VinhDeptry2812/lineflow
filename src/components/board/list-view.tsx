@@ -136,8 +136,8 @@ export function ListView({
       showToast(
         payload.action === "delete"
           ? locale === "vi"
-            ? `Đã xóa ${data.affectedCount} công việc`
-            : `Deleted ${data.affectedCount} tasks`
+            ? `Đã chuyển ${data.affectedCount} công việc vào Thùng rác`
+            : `Moved ${data.affectedCount} tasks to Trash`
           : locale === "vi"
           ? `Đã cập nhật ${data.affectedCount} công việc`
           : `Updated ${data.affectedCount} tasks`,
@@ -200,7 +200,7 @@ export function ListView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-slate-50/95 dark:bg-[#16161a]/95 backdrop-blur-xs">
-              <tr className="border-b border-slate-200/80 dark:border-white/[0.08] text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              <tr className="border-b border-slate-200/80 dark:border-white/[0.08] text-micro font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                 {canEdit && (
                   <th className="py-2 pl-3 pr-2 w-9">
                     <input
@@ -220,7 +220,7 @@ export function ListView({
                 <th className="py-2 px-3 w-32 text-right">{t.board.list.colDueDate}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] text-[13px]">
+            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] text-control">
               {tasks.map((task) => {
                 const completedSub = task.subtasks.filter((s) => s.completed).length;
                 const overdue = isTaskOverdue(task.dueDate, task.status, statuses);
@@ -256,11 +256,11 @@ export function ListView({
                         />
                       </td>
                     )}
-                    <td className="py-2 px-3 font-mono text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
+                    <td className="py-2 px-3 font-mono text-micro text-slate-500 dark:text-zinc-400 tabular-nums">
                       <div className="flex items-center gap-1.5">
                         <span
                           className={cn(
-                            "text-[9px] font-semibold px-1 py-0.5 rounded border",
+                            "text-micro font-semibold px-1 py-0.5 rounded border",
                             typeMeta.badgeClass
                           )}
                         >
@@ -274,7 +274,7 @@ export function ListView({
                         <span className="truncate">{task.title}</span>
                         {task.storyPoints !== null &&
                           task.storyPoints !== undefined && (
-                            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 shrink-0 tabular-nums">
+                            <span className="text-micro font-mono font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/25 shrink-0 tabular-nums">
                               {task.storyPoints}p
                             </span>
                           )}
@@ -292,7 +292,7 @@ export function ListView({
                           )) && (
                           <span
                             title={t.board.blockedBadge}
-                            className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 shrink-0"
+                            className="inline-flex items-center gap-0.5 text-micro px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 shrink-0"
                           >
                             <AlertTriangle className="w-3 h-3" />
                           </span>
@@ -303,7 +303,7 @@ export function ListView({
                           {task.labels.map((lb) => (
                             <span
                               key={lb}
-                              className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400"
+                              className="text-micro px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400"
                             >
                               {lb}
                             </span>
@@ -336,7 +336,7 @@ export function ListView({
                     <td className="py-2 px-3">
                       <span
                         className={cn(
-                          "text-[10.5px] font-medium px-2 py-0.5 rounded-full border",
+                          "text-micro font-medium px-2 py-0.5 rounded-full border",
                           PRIORITY_META[task.priority].badgeClass
                         )}
                       >

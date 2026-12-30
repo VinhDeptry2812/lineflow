@@ -1,4 +1,4 @@
-// Dữ liệu nội dung Hướng dẫn sử dụng LineFlow AI song ngữ (EN ⇄ VI) gồm 8 chương từ A–Z
+// Dữ liệu nội dung Hướng dẫn sử dụng Lineflow song ngữ (EN ⇄ VI) gồm 8 chương từ A–Z
 
 export interface GuideTable {
   headers: string[];
@@ -37,7 +37,7 @@ export interface GuideLocaleData {
 
 export const GUIDE_CONTENT: Record<"vi" | "en", GuideLocaleData> = {
   vi: {
-    heroTitle: "Hướng dẫn sử dụng LineFlow AI",
+    heroTitle: "Hướng dẫn sử dụng Lineflow",
     heroSubtitle:
       "Tài liệu chi tiết từ A–Z giúp bạn làm chủ toàn bộ quy trình quản lý dự án, Agile Scrum/Kanban, tùy biến trạng thái, theo dõi tải công việc và trợ lý AI.",
     searchPlaceholder: "Tìm nhanh hướng dẫn (vd: RBAC, custom status, timer, AI, phím tắt...)",
@@ -419,7 +419,7 @@ export const GUIDE_CONTENT: Record<"vi" | "en", GuideLocaleData> = {
     ],
   },
   en: {
-    heroTitle: "LineFlow AI User Guide",
+    heroTitle: "Lineflow User Guide",
     heroSubtitle:
       "A complete A–Z manual to master workspaces, 5-tier RBAC, custom statuses & workflows, 8 work views, advanced task tracking, workload capacity, and AI assistants.",
     searchPlaceholder: "Search guide (e.g., RBAC, custom status, timer, AI, shortcuts...)",

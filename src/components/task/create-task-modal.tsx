@@ -258,7 +258,7 @@ function CreateTaskModalContent({
               <button
                 type="button"
                 onClick={() => setDescription(resolveTemplateForType(type))}
-                className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                className="text-micro font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
               >
                 {t.task.templateLabel}: {getIssueTypeLabel(type, getIssueTypeMeta(type, issueTypes).label)}
               </button>
