@@ -1,4 +1,4 @@
-# Hướng dẫn Sử dụng Chi tiết — LineFlow AI
+# Hướng dẫn Sử dụng Chi tiết — Lineflow
 
 > **Đường dẫn trực tuyến:** https://lineflow-chi.vercel.app  
 > **Trang hướng dẫn tương tác ngay trong ứng dụng:** https://lineflow-chi.vercel.app/guide (mở công khai, hỗ trợ song ngữ EN ⇄ VI & tìm kiếm nhanh)
