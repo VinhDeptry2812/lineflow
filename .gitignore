@@ -50,3 +50,26 @@ k6/results/
 # demo video local folders & artifacts
 demo-video/
 demo-video-v2/
+
+# graphify knowledge graph outputs
+graphify-out/
+
+# playwright e2e reports & test artifacts
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# design-system generated artifacts (kept locally only)
+design-system/
+
+# OS & IDE files
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.log
+
+# build & linter caches
+.turbo/
+.eslintcache
