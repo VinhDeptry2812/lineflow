@@ -171,6 +171,25 @@ export interface TaskItem {
   _count?: { comments: number; attachments?: number; epicChildren?: number; watchers?: number };
 }
 
+export interface ProjectIntegrationsSummary {
+  discord: {
+    enabled: boolean;
+    configured: boolean;
+    maskedUrl: string;
+  };
+  telegram: {
+    enabled: boolean;
+    configured: boolean;
+    maskedToken: string;
+    chatId: string;
+  };
+  events: {
+    taskCreated: boolean;
+    taskStatusChanged: boolean;
+    sprintCompleted: boolean;
+  };
+}
+
 export interface ProjectItem {
   id: string;
   name: string;
@@ -179,6 +198,7 @@ export interface ProjectItem {
   workflowConfig?: Record<string, unknown> | null;
   customStatuses?: unknown[] | null;
   customIssueTypes?: unknown[] | null;
+  integrationsSummary?: ProjectIntegrationsSummary | null;
   workspaceId: string;
 }
 

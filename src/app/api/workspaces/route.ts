@@ -6,6 +6,7 @@ import {
   getUserWorkspaceRole,
   hasPermission,
 } from "@/lib/permissions";
+import { maskIntegrationsConfig } from "@/lib/integrations";
 
 // Lấy danh sách Workspace, Dự án và Thành viên mà người dùng đang tham gia
 export async function GET() {
@@ -45,6 +46,10 @@ export async function GET() {
 
     const workspaces = memberships.map((m) => ({
       ...m.workspace,
+      projects: m.workspace.projects.map(({ integrationsConfig, ...proj }) => ({
+        ...proj,
+        integrationsSummary: maskIntegrationsConfig(integrationsConfig),
+      })),
       currentUserRole: m.role,
     }));
 

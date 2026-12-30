@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getUserWorkspaceRole, hasPermission } from "@/lib/permissions";
 import { parseProjectStatuses } from "@/lib/project-schema";
+import { dispatchProjectIntegrationEvent } from "@/lib/integrations";
 
 // Cập nhật Sprint: chỉnh sửa thông tin, Bắt đầu (ACTIVE), hoặc Hoàn thành (COMPLETED)
 export async function PATCH(
@@ -19,7 +20,16 @@ export async function PATCH(
     const { id } = await context.params;
     const existing = await prisma.sprint.findUnique({
       where: { id },
-      include: { project: { select: { workspaceId: true, customStatuses: true } } },
+      include: {
+        project: {
+          select: {
+            name: true,
+            workspaceId: true,
+            customStatuses: true,
+            integrationsConfig: true,
+          },
+        },
+      },
     });
 
     if (!existing) {
@@ -128,6 +138,20 @@ export async function PATCH(
         },
       });
     });
+
+    // Đẩy thông báo hoàn thành Sprint ra Discord / Telegram nếu đã cấu hình
+    if (
+      body.status === SprintStatus.COMPLETED &&
+      existing.status !== SprintStatus.COMPLETED &&
+      existing.project.integrationsConfig
+    ) {
+      void dispatchProjectIntegrationEvent(existing.project.integrationsConfig, {
+        type: "sprintCompleted",
+        projectName: existing.project.name,
+        actorName: session.user.name ?? "Thành viên",
+        sprintName: updated.name,
+      });
+    }
 
     return NextResponse.json({ sprint: updated });
   } catch (error) {

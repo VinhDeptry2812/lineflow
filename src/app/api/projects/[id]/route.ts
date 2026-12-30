@@ -9,6 +9,10 @@ import {
   parseProjectStatuses,
 } from "@/lib/project-schema";
 import { recordWorkspaceAudit } from "@/lib/audit";
+import {
+  maskIntegrationsConfig,
+  mergeIntegrationsConfig,
+} from "@/lib/integrations";
 
 // Cập nhật thông tin Dự án, Workflow Config, Custom Statuses & Custom Issue Types (MANAGER / ADMIN / OWNER)
 export async function PATCH(
@@ -30,6 +34,7 @@ export async function PATCH(
         workspaceId: true,
         customStatuses: true,
         customIssueTypes: true,
+        integrationsConfig: true,
       },
     });
 
@@ -54,6 +59,7 @@ export async function PATCH(
       customIssueTypes,
       statusMigrations,
       typeMigrations,
+      integrationsConfig,
     } = (await request.json()) as {
       name?: string;
       key?: string;
@@ -63,7 +69,33 @@ export async function PATCH(
       customIssueTypes?: unknown[];
       statusMigrations?: Record<string, string>;
       typeMigrations?: Record<string, string>;
+      integrationsConfig?: {
+        discord?: { enabled?: boolean; webhookUrl?: string; clearSecret?: boolean };
+        telegram?: {
+          enabled?: boolean;
+          botToken?: string;
+          chatId?: string;
+          clearSecret?: boolean;
+        };
+        events?: {
+          taskCreated?: boolean;
+          taskStatusChanged?: boolean;
+          sprintCompleted?: boolean;
+        };
+      };
     };
+
+    let nextIntegrationsConfig: object | undefined = undefined;
+    if (integrationsConfig !== undefined) {
+      const merged = mergeIntegrationsConfig(
+        project.integrationsConfig,
+        integrationsConfig
+      );
+      if (!merged.ok) {
+        return NextResponse.json({ error: merged.error }, { status: 400 });
+      }
+      nextIntegrationsConfig = merged.config as unknown as object;
+    }
 
     const normalizedWorkflow =
       workflowConfig !== undefined ? parseWorkflowConfig(workflowConfig) : undefined;
@@ -169,9 +201,19 @@ export async function PATCH(
           workflowConfig: normalizedWorkflow ? (normalizedWorkflow as object) : undefined,
           customStatuses: nextStatuses ? (nextStatuses as unknown as object) : undefined,
           customIssueTypes: nextIssueTypes ? (nextIssueTypes as unknown as object) : undefined,
+          integrationsConfig: nextIntegrationsConfig,
         },
       });
     });
+
+    if (nextIntegrationsConfig) {
+      await recordWorkspaceAudit({
+        workspaceId: project.workspaceId,
+        actorId: session.user.id,
+        action: "INTEGRATIONS_UPDATED",
+        detail: `Đã cập nhật cấu hình tích hợp Discord / Telegram cho dự án "${updated.name}"`,
+      });
+    }
 
     if (normalizedWorkflow) {
       await recordWorkspaceAudit({
@@ -190,7 +232,13 @@ export async function PATCH(
       });
     }
 
-    return NextResponse.json({ project: updated });
+    const { integrationsConfig: rawInt, ...safeProject } = updated;
+    return NextResponse.json({
+      project: {
+        ...safeProject,
+        integrationsSummary: maskIntegrationsConfig(rawInt),
+      },
+    });
   } catch (error) {
     console.error("Lỗi cập nhật dự án:", error);
     return NextResponse.json({ error: "Không thể cập nhật dự án" }, { status: 500 });
