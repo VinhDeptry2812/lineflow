@@ -1,15 +1,35 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, AlertTriangle, Eye, Layers, Tag, Trash2, X } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import gsap from "gsap";
+import { Flip } from "gsap/Flip";
+import { useGSAP } from "@gsap/react";
+import {
+  AlertTriangle,
+  Check,
+  ChevronRight,
+  Eye,
+  Layers,
+  Link2,
+  Maximize2,
+  Minimize2,
+  Tag,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   ActivityItem,
   AttachmentItem,
   CommentItem,
   IssueTypeValue,
   LinkedTaskSummary,
-  PRIORITY_META,
-  STORY_POINTS_OPTIONS,
   SprintItem,
   SubtaskItem,
   TaskItem,
@@ -21,8 +41,6 @@ import {
   WorkspaceMemberItem,
 } from "@/types/app";
 import {
-  buildIssueTypeSelectOptions,
-  buildStatusSelectOptions,
   DEFAULT_PROJECT_ISSUE_TYPES,
   DEFAULT_PROJECT_STATUSES,
   getCompletedStatusId,
@@ -42,8 +60,16 @@ import { TaskSubtasksSection } from "./task-subtasks-section";
 import { TaskCommentsSection } from "./task-comments-section";
 import { TaskAiToolbar } from "./task-ai-toolbar";
 import { TaskWorklogSection } from "./task-worklog-section";
-import { CustomSelect } from "@/components/ui/custom-select";
+import { TaskDetailSidebar } from "./task-detail-sidebar";
 import { useI18n } from "@/components/providers/i18n-provider";
+import {
+  animateModalEnter,
+  animateModalExit,
+  MOTION,
+  shouldReduceMotion,
+} from "@/lib/motion";
+
+gsap.registerPlugin(useGSAP, Flip);
 
 interface TaskDetailModalProps {
   task: TaskItem | null;
@@ -55,6 +81,10 @@ interface TaskDetailModalProps {
   currentUserId: string;
   isAdmin: boolean;
   canEdit: boolean;
+  isFullView?: boolean;
+  onToggleFullView?: () => void;
+  sidebarCollapsed?: boolean;
+  projectName?: string;
   onClose: () => void;
   onUpdated: () => Promise<void>;
 }
@@ -75,7 +105,7 @@ interface TaskDetailModalContentProps extends Omit<TaskDetailModalProps, "task">
   task: TaskItem;
 }
 
-// Nội dung chi tiết công việc (điều phối metadata và 4 sub-component chuyên biệt)
+// Nội dung chi tiết công việc: hỗ trợ chuyển đổi mượt bằng GSAP Flip giữa Center Modal & Full View 2 cột cuộn độc lập
 function TaskDetailModalContent({
   task,
   allTasks,
@@ -86,13 +116,99 @@ function TaskDetailModalContent({
   currentUserId,
   isAdmin,
   canEdit,
+  isFullView = false,
+  onToggleFullView,
+  sidebarCollapsed = false,
+  projectName,
   onClose,
   onUpdated,
 }: TaskDetailModalContentProps) {
   const { showToast } = useToast();
-  const { t, locale, getPriorityLabel, getStatusLabel, getIssueTypeLabel } = useI18n();
+  const { t, locale, getStatusLabel } = useI18n();
   const legacySuffix = locale === "vi" ? "Đã xóa" : "Legacy";
   const descTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const backdropRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const flipStateRef = useRef<Flip.FlipState | null>(null);
+  const closingRef = useRef(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Đóng mượt 2 chiều bằng GSAP trước khi gọi onClose
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    animateModalExit(
+      isFullView ? null : backdropRef.current,
+      panelRef.current,
+      onClose
+    );
+  }, [isFullView, onClose]);
+
+  // Chuyển đổi giữa Center Modal và Full View có chụp trạng thái GSAP Flip
+  const handleToggleFullView = useCallback(() => {
+    if (!onToggleFullView) return;
+    if (panelRef.current && !shouldReduceMotion()) {
+      flipStateRef.current = Flip.getState(panelRef.current);
+    }
+    onToggleFullView();
+  }, [onToggleFullView]);
+
+  // Chạy hoạt ảnh mở lần đầu khi mount
+  useGSAP(
+    () => {
+      animateModalEnter(
+        isFullView ? null : backdropRef.current,
+        panelRef.current
+      );
+    },
+    { scope: backdropRef }
+  );
+
+  // Chạy GSAP Flip morph mượt 60fps mỗi khi chuyển giữa Center Modal và Full View
+  useLayoutEffect(() => {
+    const state = flipStateRef.current;
+    const panel = panelRef.current;
+    if (!state || !panel) return;
+    flipStateRef.current = null;
+    if (shouldReduceMotion()) return;
+
+    Flip.from(state, {
+      duration: MOTION.slow,
+      ease: MOTION.easeOut,
+      simple: true,
+      clearProps: "transform",
+    });
+  }, [isFullView]);
+
+  // Sao chép liên kết trực tiếp (?project=...&task=CODE) vào clipboard
+  async function handleCopyTaskLink() {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.origin);
+    if (task.projectId) {
+      url.searchParams.set("project", task.projectId);
+    }
+    url.searchParams.set("task", task.code);
+    const shareUrl = url.toString();
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      showToast(
+        locale === "vi"
+          ? `Đã sao chép liên kết ${task.code}`
+          : `Copied link for ${task.code}`,
+        "success"
+      );
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      showToast(
+        locale === "vi"
+          ? "Không thể sao chép tự động, vui lòng copy từ thanh địa chỉ."
+          : "Could not copy automatically. Please copy from address bar.",
+        "info"
+      );
+    }
+  }
 
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description ?? "");
@@ -208,14 +324,38 @@ function TaskDetailModalContent({
     void fetchDetail();
 
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        requestClose();
+        return;
+      }
+      // Phím tắt Shift+F chuyển nhanh giữa Center Modal và Full View khi không đang nhập liệu
+      if (
+        e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "f"
+      ) {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        e.preventDefault();
+        handleToggleFullView();
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => {
       cancelled = true;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [task.id, onClose]);
+  }, [task.id, requestClose, handleToggleFullView]);
 
   async function handleSaveMain(patch: Record<string, unknown>) {
     if (!canEdit) return;
@@ -512,44 +652,109 @@ function TaskDetailModalContent({
     }
     showToast(t.task.deletedToast, "success");
     await onUpdated();
-    onClose();
+    requestClose();
   }
 
   const typeMeta = getIssueTypeMeta(type, issueTypes);
 
   return (
     <div
+      ref={backdropRef}
       role="dialog"
-      aria-modal="true"
+      aria-modal={!isFullView}
       aria-label={`${t.task.editTitle} ${task.code}`}
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 dark:bg-black/75 backdrop-blur-xs p-4 overscroll-contain modal-backdrop"
+      data-task-view-mode={isFullView ? "full" : "modal"}
+      onClick={() => {
+        if (!isFullView) requestClose();
+      }}
+      className={cn(
+        "fixed overscroll-contain",
+        isFullView
+          ? cn(
+              "inset-y-0 right-0 left-0 z-[35] flex flex-col",
+              sidebarCollapsed ? "lg:left-0" : "lg:left-60"
+            )
+          : "inset-0 z-50 flex items-center justify-center bg-slate-950/60 dark:bg-black/75 backdrop-blur-xs p-3 sm:p-5"
+      )}
     >
       <div
+        ref={panelRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] text-slate-900 dark:text-zinc-100 shadow-2xl modal-surface"
+        className={cn(
+          "flex flex-col overflow-hidden bg-white dark:bg-[#111114] text-slate-900 dark:text-zinc-100 will-change-transform",
+          isFullView
+            ? "w-full h-full rounded-none border-l border-slate-200/80 dark:border-white/[0.08]"
+            : "w-full max-w-4xl h-[min(90vh,860px)] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl"
+        )}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80 dark:border-white/[0.08] sticky top-0 bg-white/95 dark:bg-[#111114]/95 glass-surface backdrop-blur-md z-10">
-          <div className="flex items-center gap-2.5">
+        {/* Header cố định đồng bộ chiều cao 52px với Topbar & Sidebar */}
+        <div className="h-[52px] flex items-center justify-between gap-3 px-4 sm:px-6 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/95 dark:bg-[#111114]/95 glass-surface backdrop-blur-md shrink-0 z-10">
+          <div className="flex items-center gap-2 min-w-0">
+            {isFullView && projectName && (
+              <>
+                <span className="hidden sm:inline text-xs font-medium text-slate-500 dark:text-zinc-400 truncate max-w-[160px]">
+                  {projectName}
+                </span>
+                <ChevronRight
+                  className="hidden sm:block w-3.5 h-3.5 text-slate-400 dark:text-zinc-600 shrink-0"
+                  aria-hidden="true"
+                />
+              </>
+            )}
             <span
               className={cn(
-                "text-[10px] font-semibold px-2 py-0.5 rounded border",
+                "text-micro font-semibold px-2 py-0.5 rounded border shrink-0",
                 typeMeta.badgeClass
               )}
             >
               {typeMeta.shortLabel}
             </span>
-            <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/80 dark:border-indigo-500/25 text-indigo-700 dark:text-indigo-300 tabular-nums">
+            <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/80 dark:border-indigo-500/25 text-indigo-700 dark:text-indigo-300 tabular-nums shrink-0">
               {task.code}
             </span>
             {saving && (
-              <span aria-live="polite" className="text-xs text-zinc-500">
+              <span aria-live="polite" className="text-xs text-zinc-500 shrink-0">
                 {t.common.saving}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Nút Sao chép liên kết chia sẻ nhanh (?task=LF-12) */}
+            <button
+              type="button"
+              onClick={() => void handleCopyTaskLink()}
+              aria-label={
+                locale === "vi" ? "Sao chép liên kết công việc" : "Copy task link"
+              }
+              title={
+                locale === "vi"
+                  ? `Sao chép liên kết (${task.code})`
+                  : `Copy link (${task.code})`
+              }
+              className={cn(
+                "px-2.5 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 tactile-press cursor-pointer transition",
+                copiedLink
+                  ? "border-emerald-400/70 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-white/[0.06]"
+              )}
+            >
+              {copiedLink ? (
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">
+                {copiedLink
+                  ? locale === "vi"
+                    ? "Đã chép"
+                    : "Copied"
+                  : locale === "vi"
+                  ? "Copy Link"
+                  : "Copy Link"}
+              </span>
+            </button>
+
             <button
               type="button"
               disabled={togglingWatch}
@@ -571,7 +776,7 @@ function TaskDetailModalContent({
               )}
             >
               <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
+              <span className="hidden sm:inline">
                 {isWatching
                   ? locale === "vi"
                     ? "Đang theo dõi"
@@ -581,11 +786,50 @@ function TaskDetailModalContent({
                   : "Watch"}
               </span>
               {watchers.length > 0 && (
-                <span className="font-mono text-[10.5px] px-1 rounded bg-black/5 dark:bg-white/10 tabular-nums">
+                <span className="font-mono text-micro px-1 rounded bg-black/5 dark:bg-white/10 tabular-nums">
                   {watchers.length}
                 </span>
               )}
             </button>
+
+            {/* Nút bung toàn màn hình (Full View) / thu gọn về Modal (Shift+F) */}
+            {onToggleFullView && (
+              <button
+                type="button"
+                onClick={handleToggleFullView}
+                aria-label={
+                  isFullView
+                    ? locale === "vi"
+                      ? "Thu gọn về cửa sổ Modal"
+                      : "Collapse to modal view"
+                    : locale === "vi"
+                    ? "Mở toàn màn hình (Full View)"
+                    : "Expand to full view"
+                }
+                title={
+                  isFullView
+                    ? locale === "vi"
+                      ? "Thu gọn về Modal (Shift+F)"
+                      : "Collapse to Modal (Shift+F)"
+                    : locale === "vi"
+                    ? "Mở toàn màn hình (Shift+F)"
+                    : "Expand to Full View (Shift+F)"
+                }
+                className={cn(
+                  "p-1.5 rounded-lg border text-slate-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 tactile-press cursor-pointer transition",
+                  isFullView
+                    ? "border-indigo-400/60 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
+                    : "border-slate-200 dark:border-white/10"
+                )}
+              >
+                {isFullView ? (
+                  <Minimize2 className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            )}
+
             {canEdit &&
               (confirmDelete ? (
                 <div className="flex items-center gap-1.5">
@@ -618,7 +862,8 @@ function TaskDetailModalContent({
             <button
               type="button"
               aria-label={t.common.close}
-              onClick={onClose}
+              title={`${t.common.close} (Esc)`}
+              onClick={requestClose}
               className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-white/[0.06] tactile-press cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -626,21 +871,32 @@ function TaskDetailModalContent({
           </div>
         </div>
 
-        {/* Banner cảnh báo khi công việc đang bị block */}
-        {activeBlockers.length > 0 && (
-          <div className="mx-6 mt-4 px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2.5 text-xs text-rose-700 dark:text-rose-300">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-            <span>
-              <strong>{t.board.blockedBadge}:</strong>{" "}
-              {activeBlockers.map((b) => `${b.code} (${b.title})`).join(", ")}
-            </span>
-          </div>
-        )}
+        {/* Thân chia 2 cột có thanh cuộn độc lập: Cột nội dung rộng rãi bên trái + Cột thuộc tính cố định bên phải */}
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+          {/* Cột trái: Thanh cuộn độc lập cho tiêu đề, spec dài, subtasks, worklog và bình luận */}
+          <div className="flex-1 min-w-0 overflow-y-auto overscroll-contain">
+            <div
+              className={cn(
+                "space-y-6",
+                isFullView
+                  ? "max-w-3xl mx-auto px-5 sm:px-8 lg:px-10 py-6"
+                  : "p-5 sm:p-6"
+              )}
+            >
+              {/* Banner cảnh báo khi công việc đang bị block */}
+              {activeBlockers.length > 0 && (
+                <div className="px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2.5 text-xs text-rose-700 dark:text-rose-300">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                  <span>
+                    <strong>{t.board.blockedBadge}:</strong>{" "}
+                    {activeBlockers
+                      .map((b) => `${b.code} (${b.title})`)
+                      .join(", ")}
+                  </span>
+                </div>
+              )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6">
-          {/* Cột trái: Tiêu đề, Mô tả, Epic Children, Labels, Links, Attachments, Subtasks, Comments */}
-          <div className="md:col-span-2 space-y-6">
-            <div>
+              <div>
               <input
                 disabled={!canEdit}
                 value={title}
@@ -733,7 +989,7 @@ function TaskDetailModalContent({
                 >
                   <MarkdownText content={description} />
                   {canEdit && (
-                    <span className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-[10px] text-slate-600 dark:text-zinc-300 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-white/10 px-1.5 py-0.5 rounded transition-opacity">
+                    <span className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-micro text-slate-600 dark:text-zinc-300 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-white/10 px-1.5 py-0.5 rounded transition-opacity">
                       {t.common.edit}
                     </span>
                   )}
@@ -768,7 +1024,7 @@ function TaskDetailModalContent({
                             {ch.title}
                           </span>
                         </div>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-zinc-300 shrink-0">
+                        <span className="text-micro px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-zinc-300 shrink-0">
                           {getStatusLabel(ch.status)}
                         </span>
                       </div>
@@ -869,291 +1125,43 @@ function TaskDetailModalContent({
               onEditComment={handleEditComment}
               onDeleteComment={handleDeleteComment}
             />
+            </div>
           </div>
 
-          {/* Cột phải: Thuộc tính chuẩn Jira & Activity Log */}
-          <div className="space-y-4 md:border-l md:border-slate-200/80 dark:md:border-white/[0.08] md:pl-5">
-            <div className="grid grid-cols-2 md:grid-cols-1 gap-3">
-              <div>
-                <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                  {t.task.typeLabel}
-                </label>
-                <CustomSelect
-                  ariaLabel={t.task.typeLabel}
-                  disabled={!canEdit}
-                  value={type}
-                  onChange={(v) => {
-                    const val = v as IssueTypeValue;
-                    setType(val);
-                    handleSaveMain({ type: val });
-                  }}
-                  searchable={false}
-                  className="w-full"
-                  options={buildIssueTypeSelectOptions({
-                    issueTypes,
-                    currentType: type,
-                    getLabel: getIssueTypeLabel,
-                    legacySuffix,
-                  })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                  {t.task.statusLabel}
-                </label>
-                <CustomSelect
-                  ariaLabel={t.task.statusLabel}
-                  disabled={!canEdit}
-                  value={status}
-                  onChange={(v) => {
-                    const val = v as TaskStatusType;
-                    setStatus(val);
-                    handleSaveMain({ status: val });
-                  }}
-                  searchable={false}
-                  className="w-full"
-                  options={buildStatusSelectOptions({
-                    statuses,
-                    currentStatus: status,
-                    getLabel: getStatusLabel,
-                    legacySuffix,
-                  })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                  {t.task.priorityLabel}
-                </label>
-                <CustomSelect
-                  ariaLabel={t.task.priorityLabel}
-                  disabled={!canEdit}
-                  value={priority}
-                  onChange={(v) => {
-                    const val = v as TaskPriorityType;
-                    setPriority(val);
-                    handleSaveMain({ priority: val });
-                  }}
-                  searchable={false}
-                  className="w-full"
-                  options={(Object.keys(PRIORITY_META) as TaskPriorityType[]).map((key) => ({
-                    value: key,
-                    label: getPriorityLabel(key),
-                    dotClass:
-                      key === "URGENT"
-                        ? "bg-rose-500"
-                        : key === "HIGH"
-                        ? "bg-amber-500"
-                        : key === "MEDIUM"
-                        ? "bg-indigo-500"
-                        : "bg-slate-400",
-                  }))}
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                  {t.task.storyPointsLabel}
-                </label>
-                <CustomSelect
-                  ariaLabel={t.task.storyPointsLabel}
-                  disabled={!canEdit}
-                  value={storyPoints}
-                  onChange={(val) => {
-                    setStoryPoints(val);
-                    handleSaveMain({ storyPoints: val ? Number(val) : null });
-                  }}
-                  searchable={false}
-                  className="w-full"
-                  options={[
-                    { value: "", label: t.common.none },
-                    ...STORY_POINTS_OPTIONS.map((pt) => ({
-                      value: String(pt),
-                      label: `${pt} ${t.common.points}`,
-                      badge: `${pt} SP`,
-                    })),
-                  ]}
-                />
-              </div>
-
-              {type !== "EPIC" && (
-                <>
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                      {t.task.sprintLabel}
-                    </label>
-                    <CustomSelect
-                      ariaLabel={t.task.sprintLabel}
-                      disabled={!canEdit}
-                      value={sprintId}
-                      onChange={(val) => {
-                        setSprintId(val);
-                        handleSaveMain({ sprintId: val || null });
-                      }}
-                      searchable={sprints.length > 4}
-                      searchPlaceholder={t.common.search}
-                      className="w-full"
-                      options={[
-                        { value: "", label: t.common.backlog },
-                        ...sprints.map((s) => ({
-                          value: s.id,
-                          label: s.name,
-                          badge: s.status,
-                        })),
-                      ]}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                      {t.task.epicLabel}
-                    </label>
-                    <CustomSelect
-                      ariaLabel={t.task.epicLabel}
-                      disabled={!canEdit}
-                      value={epicId}
-                      onChange={(val) => {
-                        setEpicId(val);
-                        handleSaveMain({ epicId: val || null });
-                      }}
-                      searchable={epics.length > 4}
-                      searchPlaceholder={t.common.search}
-                      className="w-full"
-                      options={[
-                        { value: "", label: t.common.none },
-                        ...epics.map((ep) => ({
-                          value: ep.id,
-                          label: ep.title,
-                          badge: ep.code,
-                        })),
-                      ]}
-                    />
-                  </div>
-                </>
-              )}
-
-              <div>
-                <label
-                  htmlFor="detail-assignee"
-                  className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1"
-                >
-                  {t.task.assigneeLabel}
-                </label>
-                <CustomSelect
-                  id="detail-assignee"
-                  ariaLabel={t.task.assigneeLabel}
-                  disabled={!canEdit}
-                  value={assigneeId}
-                  onChange={(val) => {
-                    setAssigneeId(val);
-                    handleSaveMain({ assigneeId: val || null });
-                  }}
-                  searchable={members.length > 4}
-                  searchPlaceholder={t.common.search}
-                  className="w-full"
-                  options={[
-                    { value: "", label: t.common.unassigned },
-                    ...members.map((m) => ({
-                      value: m.user.id,
-                      label: m.user.name,
-                      badge: m.role,
-                      avatarFallback: m.user.name.slice(0, 1).toUpperCase(),
-                    })),
-                  ]}
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="detail-estimated-hours"
-                  className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1"
-                >
-                  {t.task.estimatedHoursLabel}
-                </label>
-                <input
-                  id="detail-estimated-hours"
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  max="1000"
-                  disabled={!canEdit}
-                  value={estimatedHours}
-                  placeholder={locale === "vi" ? "Ví dụ: 8" : "e.g. 8"}
-                  onChange={(e) => setEstimatedHours(e.target.value)}
-                  onBlur={() => {
-                    const num = estimatedHours.trim() ? Number(estimatedHours) : null;
-                    if (num !== (task.estimatedHours ?? null)) {
-                      void handleSaveMain({ estimatedHours: num });
-                    }
-                  }}
-                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="detail-start-date"
-                  className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1"
-                >
-                  {t.task.startDateLabel}
-                </label>
-                <input
-                  id="detail-start-date"
-                  type="date"
-                  disabled={!canEdit}
-                  value={startDate}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setStartDate(val);
-                    handleSaveMain({ startDate: val || null });
-                  }}
-                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="detail-due-date"
-                  className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1"
-                >
-                  {t.task.dueDateLabel}
-                </label>
-                <input
-                  id="detail-due-date"
-                  type="date"
-                  disabled={!canEdit}
-                  value={dueDate}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setDueDate(val);
-                    handleSaveMain({ dueDate: val || null });
-                  }}
-                  className="w-full text-xs rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
-                />
-              </div>
-            </div>
-
-            {/* Nhật ký hoạt động */}
-            <div className="pt-4 border-t border-slate-200 dark:border-white/[0.08] space-y-2">
-              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5" aria-hidden="true" />
-                {t.nav.tabs.activity}
-              </h4>
-              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                {activities.map((act) => (
-                  <div
-                    key={act.id}
-                    className="text-[11px] text-slate-600 dark:text-zinc-400 leading-snug"
-                  >
-                    <span className="text-slate-900 dark:text-zinc-200 font-medium">
-                      {act.actor.name}:
-                    </span>{" "}
-                    {act.detail}
-                  </div>
-                ))}
-              </div>
-            </div>
+          {/* Cột phải cố định có thanh cuộn độc lập: Thuộc tính chuẩn Jira & Activity Log */}
+          <div className="w-full md:w-[300px] lg:w-[340px] shrink-0 overflow-y-auto overscroll-contain border-t md:border-t-0 md:border-l border-slate-200/80 dark:border-white/[0.08] bg-slate-50/50 dark:bg-white/[0.015] p-5">
+            <TaskDetailSidebar
+              task={task}
+              canEdit={canEdit}
+              type={type}
+              setType={setType}
+              status={status}
+              setStatus={setStatus}
+              priority={priority}
+              setPriority={setPriority}
+              storyPoints={storyPoints}
+              setStoryPoints={setStoryPoints}
+              sprintId={sprintId}
+              setSprintId={setSprintId}
+              epicId={epicId}
+              setEpicId={setEpicId}
+              assigneeId={assigneeId}
+              setAssigneeId={setAssigneeId}
+              estimatedHours={estimatedHours}
+              setEstimatedHours={setEstimatedHours}
+              startDate={startDate}
+              setStartDate={setStartDate}
+              dueDate={dueDate}
+              setDueDate={setDueDate}
+              statuses={statuses}
+              issueTypes={issueTypes}
+              sprints={sprints}
+              epics={epics}
+              members={members}
+              activities={activities}
+              legacySuffix={legacySuffix}
+              onSaveMain={handleSaveMain}
+            />
           </div>
         </div>
       </div>

@@ -4,16 +4,22 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canEditTasks, getUserWorkspaceRole, hasPermission } from "@/lib/permissions";
 import { buildNotificationEvents } from "@/lib/notifications";
-import { evaluateDoneTransitionGuards, parseWorkflowConfig } from "@/lib/workflow";
+import { parseWorkflowConfig } from "@/lib/workflow";
 import {
   isCompletedStatus,
-  isStartedStatus,
   parseProjectStatuses,
 } from "@/lib/project-schema";
+import {
+  buildUnblockNotificationRows,
+  collectOpenBlockerCodes,
+  computeStatusTransitionTimestamps,
+  evaluateTaskDoneGuard,
+} from "@/lib/services/task-mutation.service";
+import { dispatchProjectIntegrationEvent } from "@/lib/integrations";
 
-// Lấy chi tiết một công việc (kèm subtasks, bình luận, tệp đính kèm, liên kết và lịch sử)
+// Lấy chi tiết một công việc theo id (CUID) hoặc mã công việc (vd: LF-12) kèm kiểm tra quyền Workspace
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -23,67 +29,102 @@ export async function GET(
     }
 
     const { id } = await context.params;
-    const task = await prisma.task.findUnique({
-      where: { id },
-      include: {
-        project: { select: { workspaceId: true, name: true, key: true } },
-        assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
-        creator: { select: { id: true, name: true, avatarUrl: true } },
-        epic: { select: { id: true, code: true, title: true } },
-        sprint: { select: { id: true, name: true, status: true } },
-        epicChildren: {
-          select: { id: true, code: true, title: true, status: true, type: true, storyPoints: true },
-          orderBy: { createdAt: "asc" },
-        },
-        subtasks: {
-          include: {
-            assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
-          },
-          orderBy: { createdAt: "asc" },
-        },
-        watchers: {
-          include: {
-            user: { select: { id: true, name: true, email: true, avatarUrl: true } },
-          },
-          orderBy: { createdAt: "asc" },
-        },
-        attachments: {
-          include: {
-            uploader: { select: { id: true, name: true, avatarUrl: true } },
-          },
-          orderBy: { createdAt: "desc" },
-        },
-        outgoingLinks: {
-          include: {
-            targetTask: {
-              select: { id: true, code: true, title: true, status: true, type: true },
-            },
-          },
-          orderBy: { createdAt: "desc" },
-        },
-        incomingLinks: {
-          include: {
-            sourceTask: {
-              select: { id: true, code: true, title: true, status: true, type: true },
-            },
-          },
-          orderBy: { createdAt: "desc" },
-        },
-        comments: {
-          include: {
-            author: { select: { id: true, name: true, avatarUrl: true } },
-          },
-          orderBy: { createdAt: "asc" },
-        },
-        activities: {
-          include: {
-            actor: { select: { id: true, name: true } },
-          },
-          orderBy: { createdAt: "desc" },
-          take: 25,
-        },
+    const rawIdentifier = decodeURIComponent(id).trim();
+    const { searchParams } = new URL(request.url);
+    const projectIdHint = searchParams.get("projectId")?.trim() || undefined;
+
+    const taskInclude = {
+      project: { select: { id: true, workspaceId: true, name: true, key: true } },
+      assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
+      creator: { select: { id: true, name: true, avatarUrl: true } },
+      epic: { select: { id: true, code: true, title: true } },
+      sprint: { select: { id: true, name: true, status: true } },
+      epicChildren: {
+        select: { id: true, code: true, title: true, status: true, type: true, storyPoints: true },
+        orderBy: { createdAt: "asc" as const },
       },
+      subtasks: {
+        include: {
+          assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
+        },
+        orderBy: { createdAt: "asc" as const },
+      },
+      watchers: {
+        include: {
+          user: { select: { id: true, name: true, email: true, avatarUrl: true } },
+        },
+        orderBy: { createdAt: "asc" as const },
+      },
+      attachments: {
+        include: {
+          uploader: { select: { id: true, name: true, avatarUrl: true } },
+        },
+        orderBy: { createdAt: "desc" as const },
+      },
+      outgoingLinks: {
+        include: {
+          targetTask: {
+            select: { id: true, code: true, title: true, status: true, type: true },
+          },
+        },
+        orderBy: { createdAt: "desc" as const },
+      },
+      incomingLinks: {
+        include: {
+          sourceTask: {
+            select: { id: true, code: true, title: true, status: true, type: true },
+          },
+        },
+        orderBy: { createdAt: "desc" as const },
+      },
+      comments: {
+        include: {
+          author: { select: { id: true, name: true, avatarUrl: true } },
+        },
+        orderBy: { createdAt: "asc" as const },
+      },
+      activities: {
+        include: {
+          actor: { select: { id: true, name: true } },
+        },
+        orderBy: { createdAt: "desc" as const },
+        take: 25,
+      },
+    };
+
+    // Bước 1: Thử tra cứu trực tiếp bằng khóa chính id
+    let task = await prisma.task.findUnique({
+      where: { id: rawIdentifier },
+      include: taskInclude,
     });
+
+    // Bước 2: Nếu không khớp id và chuỗi có định dạng mã công việc (vd: LF-12), tra cứu theo code trong các workspace user có quyền
+    if (!task && /^[A-Za-z0-9]+-\d+$/.test(rawIdentifier)) {
+      const codeFilter = {
+        code: { equals: rawIdentifier, mode: "insensitive" as const },
+        deletedAt: null,
+        project: {
+          workspace: {
+            members: { some: { userId: session.user.id } },
+          },
+        },
+      };
+
+      // Ưu tiên dự án đang chọn nếu có truyền projectIdHint
+      if (projectIdHint) {
+        task = await prisma.task.findFirst({
+          where: { ...codeFilter, projectId: projectIdHint },
+          include: taskInclude,
+        });
+      }
+      if (!task) {
+        task = await prisma.task.findFirst({
+          where: codeFilter,
+          orderBy: { updatedAt: "desc" },
+          include: taskInclude,
+        });
+      }
+    }
 
     if (!task) {
       return NextResponse.json({ error: "Không tìm thấy công việc" }, { status: 404 });
@@ -116,7 +157,15 @@ export async function PATCH(
     const existing = await prisma.task.findUnique({
       where: { id },
       include: {
-        project: { select: { workspaceId: true, workflowConfig: true, customStatuses: true } },
+        project: {
+          select: {
+            name: true,
+            workspaceId: true,
+            workflowConfig: true,
+            customStatuses: true,
+            integrationsConfig: true,
+          },
+        },
         subtasks: { select: { id: true, completed: true } },
         watchers: { select: { userId: true } },
         incomingLinks: {
@@ -170,22 +219,10 @@ export async function PATCH(
     const projectStatuses = parseProjectStatuses(existing.project.customStatuses);
 
     // Xác định danh sách task đang chặn công việc hiện tại (chưa hoàn thành)
-    const openBlockerCodes = Array.from(
-      new Set([
-        ...existing.incomingLinks
-          .filter(
-            (l) =>
-              l.type === "BLOCKS" && !isCompletedStatus(l.sourceTask.status, projectStatuses)
-          )
-          .map((l) => l.sourceTask.code),
-        ...existing.outgoingLinks
-          .filter(
-            (l) =>
-              l.type === "IS_BLOCKED_BY" &&
-              !isCompletedStatus(l.targetTask.status, projectStatuses)
-          )
-          .map((l) => l.targetTask.code),
-      ])
+    const openBlockerCodes = collectOpenBlockerCodes(
+      existing.incomingLinks,
+      existing.outgoingLinks,
+      projectStatuses
     );
 
     // Luật Automation: tự động chuyển nhóm UNSTARTED -> cột STARTED đầu tiên khi gán người phụ trách mới
@@ -209,15 +246,18 @@ export async function PATCH(
     const targetIsCompleted = effectiveStatus
       ? isCompletedStatus(effectiveStatus, projectStatuses)
       : false;
-    const existingIsCompleted = isCompletedStatus(existing.status, projectStatuses);
 
     // Kiểm tra Workflow Transition Guard khi chuyển sang cột nhóm Hoàn thành (COMPLETED)
-    if (targetIsCompleted && !existingIsCompleted && !body.forceOverride) {
-      const openSubtasksCount = existing.subtasks.filter((s) => !s.completed).length;
-      const guard = evaluateDoneTransitionGuards({
-        config: workflowConfig,
-        openBlockerCodes,
-        openSubtasksCount,
+    if (effectiveStatus) {
+      const guard = evaluateTaskDoneGuard({
+        workflowConfig,
+        projectStatuses,
+        prevStatus: existing.status,
+        nextStatus: effectiveStatus,
+        incomingLinks: existing.incomingLinks,
+        outgoingLinks: existing.outgoingLinks,
+        subtasks: existing.subtasks,
+        forceOverride: body.forceOverride,
       });
       if (!guard.allowed) {
         return NextResponse.json(
@@ -323,19 +363,16 @@ export async function PATCH(
     }
 
     // Tự động ghi dấu mốc startedAt và completedAt theo Status Category
-    let nextStartedAt: Date | null | undefined = undefined;
-    let nextCompletedAt: Date | null | undefined = undefined;
-    if (effectiveStatus && effectiveStatus !== existing.status) {
-      if (isStartedStatus(effectiveStatus, projectStatuses) && !existing.startedAt) {
-        nextStartedAt = new Date();
-      }
-      if (targetIsCompleted) {
-        nextCompletedAt = new Date();
-        if (!existing.startedAt) nextStartedAt = new Date();
-      } else if (existingIsCompleted) {
-        nextCompletedAt = null;
-      }
-    }
+    const timestamps = effectiveStatus
+      ? computeStatusTransitionTimestamps({
+          prevStatus: existing.status,
+          nextStatus: effectiveStatus,
+          prevStartedAt: existing.startedAt,
+          projectStatuses,
+        })
+      : { startedAt: undefined, completedAt: undefined };
+    const nextStartedAt = timestamps.startedAt;
+    const nextCompletedAt = timestamps.completedAt;
 
     const updated = await prisma.task.update({
       where: { id },
@@ -459,39 +496,43 @@ export async function PATCH(
       }
 
       // Luật Automation: thông báo cho người phụ trách các task vừa được gỡ chặn khi task này hoàn thành
-      if (targetIsCompleted && workflowConfig.notifyOnUnblock) {
-        const unblockedTasks = [
-          ...existing.outgoingLinks
-            .filter(
-              (l) =>
-                l.type === "BLOCKS" && !isCompletedStatus(l.targetTask.status, projectStatuses)
-            )
-            .map((l) => l.targetTask),
-          ...existing.incomingLinks
-            .filter(
-              (l) =>
-                l.type === "IS_BLOCKED_BY" &&
-                !isCompletedStatus(l.sourceTask.status, projectStatuses)
-            )
-            .map((l) => l.sourceTask),
-        ];
-        for (const t of unblockedTasks) {
-          if (t.assigneeId && t.assigneeId !== session.user.id) {
-            notificationsToCreate.push({
-              type: NotificationType.TASK_BLOCKED,
-              title: `${t.code} đã được gỡ chặn`,
-              message: `Công việc chặn ${updated.code} ("${updated.title}") vừa hoàn thành — bạn có thể tiếp tục "${t.title}".`,
-              userId: t.assigneeId,
-              taskId: t.id,
-              actorId: session.user.id,
-            });
-          }
-        }
+      if (targetIsCompleted) {
+        notificationsToCreate.push(
+          ...buildUnblockNotificationRows({
+            actorId: session.user.id,
+            completedTask: {
+              id: updated.id,
+              code: updated.code,
+              title: updated.title,
+            },
+            outgoingLinks: existing.outgoingLinks,
+            incomingLinks: existing.incomingLinks,
+            projectStatuses,
+            workflowConfig,
+          })
+        );
       }
     }
 
     if (notificationsToCreate.length > 0) {
       await prisma.notification.createMany({ data: notificationsToCreate });
+    }
+
+    // Đẩy thông báo đổi trạng thái ra Discord / Telegram nếu dự án đã bật
+    if (
+      effectiveStatus &&
+      effectiveStatus !== existing.status &&
+      existing.project.integrationsConfig
+    ) {
+      void dispatchProjectIntegrationEvent(existing.project.integrationsConfig, {
+        type: "taskStatusChanged",
+        projectName: existing.project.name,
+        actorName: session.user.name ?? "Thành viên",
+        taskCode: updated.code,
+        taskTitle: updated.title,
+        fromStatus: existing.status,
+        toStatus: effectiveStatus,
+      });
     }
 
     return NextResponse.json({

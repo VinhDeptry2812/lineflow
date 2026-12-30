@@ -5,13 +5,22 @@ import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Bot, Menu, PanelLeftOpen, Plus, Settings, Sparkles, Square, Trash2 } from "lucide-react";
 import {
-  IssueTypeValue,
+  Bot,
+  ChevronRight,
+  Loader2,
+  Menu,
+  PanelLeftOpen,
+  Plus,
+  Settings,
+  Sparkles,
+  Square,
+  Trash2,
+} from "lucide-react";
+import {
   SavedViewItem,
   SprintItem,
   TaskItem,
-  TaskPriorityType,
   TaskStatusType,
   WorkspaceItem,
 } from "@/types/app";
@@ -19,14 +28,10 @@ import { KanbanBoard } from "@/components/board/kanban-board";
 import { ListView } from "@/components/board/list-view";
 import { NotificationBell } from "@/components/workspace/notification-bell";
 import { WorkspaceSidebar } from "@/components/workspace/workspace-sidebar";
-import {
-  ActiveTab,
-  WorkspaceFilterBar,
-} from "@/components/workspace/workspace-filter-bar";
+import { WorkspaceFilterBar } from "@/components/workspace/workspace-filter-bar";
 import { useToast } from "@/components/ui/toast";
 import { isTaskOverdue } from "@/lib/utils";
 import { toggleAppTheme } from "@/lib/theme";
-import { extractDateKey, formatDateKey } from "@/lib/calendar";
 import { parseWorkflowConfig } from "@/lib/workflow";
 import { hasPermission } from "@/lib/permissions";
 import {
@@ -34,15 +39,14 @@ import {
   parseProjectIssueTypes,
   parseProjectStatuses,
 } from "@/lib/project-schema";
-import {
-  ActiveWorklogTimer,
-  clearActiveTimer,
-  formatTimerSeconds,
-  getActiveTimer,
-  subscribeActiveTimer,
-} from "@/lib/worklog-timer";
+import { formatTimerSeconds } from "@/lib/worklog-timer";
+import { MOTION } from "@/lib/motion";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
+import { useWorkspaceFilters } from "@/hooks/use-workspace-filters";
+import { useWorklogTimerBar } from "@/hooks/use-worklog-timer-bar";
+import { useTaskMutations } from "@/hooks/use-task-mutations";
+import { useBoardSync } from "@/hooks/use-board-sync";
 
 gsap.registerPlugin(useGSAP);
 
@@ -123,17 +127,6 @@ const ProjectSettingsModal = dynamic(
   { ssr: false }
 );
 
-const VALID_TABS: ActiveTab[] = [
-  "kanban",
-  "backlog",
-  "list",
-  "calendar",
-  "timeline",
-  "mytasks",
-  "analytics",
-  "activity",
-];
-
 interface WorkspaceShellProps {
   user: {
     id: string;
@@ -145,6 +138,8 @@ interface WorkspaceShellProps {
   initialProjectId?: string | null;
   initialTasks?: TaskItem[];
   initialSprints?: SprintItem[];
+  initialTotalTaskCount?: number;
+  initialNextCursor?: string | null;
 }
 
 export function WorkspaceShell({
@@ -153,18 +148,18 @@ export function WorkspaceShell({
   initialProjectId = null,
   initialTasks = [],
   initialSprints = [],
+  initialTotalTaskCount = initialTasks.length,
+  initialNextCursor = null,
 }: WorkspaceShellProps) {
   const { showToast } = useToast();
   const { t, locale } = useI18n();
   const searchParams = useSearchParams();
   const mainContainerRef = useRef<HTMLDivElement>(null);
-  const lastSyncRef = useRef<number>(0);
   const skippedInitialFetchRef = useRef<boolean>(false);
 
   const [currentUser, setCurrentUser] = useState(user);
   const [workspaces, setWorkspaces] = useState<WorkspaceItem[]>(initialWorkspaces);
 
-  // Đọc tham số URL đồng bộ giữa Server và Client qua useSearchParams để tránh lỗi Hydration
   const initialProjectParam = searchParams.get("project") || initialProjectId;
   const initialWorkspaceMatch = initialProjectParam
     ? initialWorkspaces.find((w) =>
@@ -179,48 +174,30 @@ export function WorkspaceShell({
     () => initialProjectParam || initialWorkspaces[0]?.projects[0]?.id || ""
   );
   const [tasks, setTasks] = useState<TaskItem[]>(initialTasks);
+  const [totalTaskCount, setTotalTaskCount] = useState<number>(
+    initialTotalTaskCount
+  );
+  const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor);
+  const [loadingMoreTasks, setLoadingMoreTasks] = useState(false);
   const [sprints, setSprints] = useState<SprintItem[]>(initialSprints);
   const [savedViews, setSavedViews] = useState<SavedViewItem[]>([]);
   const [loadedProjectId, setLoadedProjectId] = useState<string | null>(
     initialProjectId
   );
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
-    const tabParam = searchParams.get("tab") as ActiveTab | null;
-    return tabParam && VALID_TABS.includes(tabParam) ? tabParam : "kanban";
-  });
-  const [searchQuery, setSearchQuery] = useState("");
-  const [priorityFilter, setPriorityFilter] = useState<string>(
-    () => searchParams.get("priority") || "ALL"
-  );
-  const [typeFilter, setTypeFilter] = useState<string>(
-    () => searchParams.get("type") || "ALL"
-  );
-  const [epicFilter, setEpicFilter] = useState<string>(
-    () => searchParams.get("epic") || "ALL"
-  );
-  const [labelFilter, setLabelFilter] = useState<string>(
-    () => searchParams.get("label") || "ALL"
-  );
-  const [assigneeFilter, setAssigneeFilter] = useState<string>(
-    () => searchParams.get("assignee") || "ALL"
-  );
-  const [statusFilter, setStatusFilter] = useState<string>(
-    () => searchParams.get("status") || "ALL"
-  );
-  const [overdueOnly, setOverdueOnly] = useState<boolean>(
-    () => searchParams.get("overdue") === "1"
-  );
-  const [showAllBoardTasks, setShowAllBoardTasks] = useState(false);
-
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
+  const [taskDetailFullView, setTaskDetailFullView] = useState(false);
+  const handledDeepLinkTaskRef = useRef<string | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createDefaultStatus, setCreateDefaultStatus] =
     useState<TaskStatusType>("TODO");
-  const [createDefaultSprintId, setCreateDefaultSprintId] = useState<string | null>(null);
+  const [createDefaultSprintId, setCreateDefaultSprintId] = useState<
+    string | null
+  >(null);
   const [createDefaultDueDate, setCreateDefaultDueDate] = useState<string>("");
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotMounted, setCopilotMounted] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [membersModalOpen, setMembersModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -228,6 +205,103 @@ export function WorkspaceShell({
   const [trashModalOpen, setTrashModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [isDraggingKanban, setIsDraggingKanban] = useState(false);
+
+  const openCopilot = useCallback(() => {
+    setCopilotMounted(true);
+    setCopilotOpen(true);
+  }, []);
+
+  // Đồng bộ tham số ?task=CODE lên thanh địa chỉ mà không reload trang hay làm mất vị trí cuộn Kanban
+  const syncTaskUrlParam = useCallback((taskCode: string | null) => {
+    if (typeof window === "undefined") return;
+    try {
+      const url = new URL(window.location.href);
+      if (taskCode) {
+        url.searchParams.set("task", taskCode);
+      } else {
+        url.searchParams.delete("task");
+      }
+      const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState(null, "", nextUrl);
+    } catch {
+      // Bỏ qua nếu môi trường không hỗ trợ History API
+    }
+  }, []);
+
+  // Mở chi tiết công việc (mặc định Center Modal để duyệt nhanh, hoặc Full View khi vào từ link chia sẻ)
+  const openTaskDetail = useCallback(
+    (task: TaskItem, options?: { fullView?: boolean }) => {
+      // Đánh dấu trước khi đồng bộ URL để tránh useEffect Deep-Link nhận nhầm là mở từ link ngoài
+      handledDeepLinkTaskRef.current = task.code;
+      setSelectedTask(task);
+      setTaskDetailFullView(Boolean(options?.fullView));
+      syncTaskUrlParam(task.code);
+    },
+    [syncTaskUrlParam]
+  );
+
+  // Đóng chi tiết công việc và dọn sạch ?task khỏi URL
+  const closeTaskDetail = useCallback(() => {
+    handledDeepLinkTaskRef.current = null;
+    setSelectedTask(null);
+    setTaskDetailFullView(false);
+    syncTaskUrlParam(null);
+  }, [syncTaskUrlParam]);
+
+  // Hỗ trợ Deep-Link (?task=LF-12): tự mở thẳng chi tiết công việc ở chế độ Full View khi truy cập từ link chia sẻ
+  const urlTaskParam = searchParams.get("task")?.trim() || null;
+  useEffect(() => {
+    if (!urlTaskParam) return;
+    if (handledDeepLinkTaskRef.current === urlTaskParam) return;
+
+    const normalized = urlTaskParam.toLowerCase();
+    const localHit = tasks.find(
+      (item) =>
+        item.code.toLowerCase() === normalized || item.id === urlTaskParam
+    );
+    if (localHit) {
+      handledDeepLinkTaskRef.current = urlTaskParam;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      openTaskDetail(localHit, { fullView: true });
+      return;
+    }
+
+    let cancelled = false;
+    handledDeepLinkTaskRef.current = urlTaskParam;
+    const projectHint = selectedProjectId
+      ? `?projectId=${encodeURIComponent(selectedProjectId)}`
+      : "";
+    fetch(`/api/tasks/${encodeURIComponent(urlTaskParam)}${projectHint}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.task) return;
+        const fetched = data.task as TaskItem & {
+          project?: { id?: string; workspaceId?: string };
+        };
+        if (
+          fetched.project?.workspaceId &&
+          fetched.project.workspaceId !== selectedWorkspaceId
+        ) {
+          setSelectedWorkspaceId(fetched.project.workspaceId);
+        }
+        if (fetched.projectId && fetched.projectId !== selectedProjectId) {
+          setSelectedProjectId(fetched.projectId);
+        }
+        openTaskDetail(fetched, { fullView: true });
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    urlTaskParam,
+    tasks,
+    selectedProjectId,
+    selectedWorkspaceId,
+    openTaskDetail,
+  ]);
 
   // Đọc trạng thái thu gọn Sidebar từ localStorage sau khi mount để tránh Hydration Mismatch
   useEffect(() => {
@@ -258,10 +332,16 @@ export function WorkspaceShell({
     function onGlobalKeyDown(e: KeyboardEvent) {
       if (e.altKey && e.key.toLowerCase() === "a") {
         e.preventDefault();
+        setCopilotMounted(true);
         setCopilotOpen((prev) => !prev);
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b") {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "b"
+      ) {
         const target = e.target as HTMLElement | null;
         const tag = target?.tagName;
         if (
@@ -280,41 +360,6 @@ export function WorkspaceShell({
     return () => window.removeEventListener("keydown", onGlobalKeyDown);
   }, [handleToggleSidebar]);
 
-  // Đồng bộ đầy đủ URL query params khi người dùng chuyển dự án, tab hoặc bộ lọc
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (selectedProjectId) params.set("project", selectedProjectId);
-    params.set("tab", activeTab);
-    if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
-    else params.delete("priority");
-    if (typeFilter !== "ALL") params.set("type", typeFilter);
-    else params.delete("type");
-    if (epicFilter !== "ALL") params.set("epic", epicFilter);
-    else params.delete("epic");
-    if (labelFilter !== "ALL") params.set("label", labelFilter);
-    else params.delete("label");
-    if (assigneeFilter !== "ALL") params.set("assignee", assigneeFilter);
-    else params.delete("assignee");
-    if (statusFilter !== "ALL") params.set("status", statusFilter);
-    else params.delete("status");
-    if (overdueOnly) params.set("overdue", "1");
-    else params.delete("overdue");
-
-    const nextQuery = params.toString();
-    const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}`;
-    window.history.replaceState(null, "", nextUrl);
-  }, [
-    selectedProjectId,
-    activeTab,
-    priorityFilter,
-    typeFilter,
-    epicFilter,
-    labelFilter,
-    assigneeFilter,
-    statusFilter,
-    overdueOnly,
-  ]);
-
   const currentWorkspace = useMemo(
     () => workspaces.find((w) => w.id === selectedWorkspaceId) ?? workspaces[0],
     [workspaces, selectedWorkspaceId]
@@ -327,7 +372,8 @@ export function WorkspaceShell({
     [currentWorkspace, selectedProjectId]
   );
 
-  const loadingTasks = Boolean(currentProject?.id) && loadedProjectId !== currentProject?.id;
+  const loadingTasks =
+    Boolean(currentProject?.id) && loadedProjectId !== currentProject?.id;
 
   const currentRole = currentWorkspace?.currentUserRole;
   const canEdit = hasPermission(currentRole, "task:edit");
@@ -344,25 +390,104 @@ export function WorkspaceShell({
     [currentProject?.customIssueTypes]
   );
 
+  const activeSprint = useMemo(
+    () => sprints.find((s) => s.status === "ACTIVE") ?? null,
+    [sprints]
+  );
+
+  // Hook tách gọn toàn bộ bộ lọc, chuyển 8 góc nhìn và đồng bộ URL
+  const {
+    activeTab,
+    setActiveTab,
+    searchQuery,
+    setSearchQuery,
+    priorityFilter,
+    setPriorityFilter,
+    typeFilter,
+    setTypeFilter,
+    epicFilter,
+    setEpicFilter,
+    labelFilter,
+    setLabelFilter,
+    assigneeFilter,
+    setAssigneeFilter,
+    statusFilter,
+    setStatusFilter,
+    overdueOnly,
+    setOverdueOnly,
+    showAllBoardTasks,
+    setShowAllBoardTasks,
+    epics,
+    availableLabels,
+    dueAlertTasks,
+    filteredTasks,
+    applySavedViewFilters,
+  } = useWorkspaceFilters({
+    searchParams,
+    selectedProjectId,
+    tasks,
+    activeSprint,
+    projectStatuses,
+    currentUserId: currentUser.id,
+  });
+
   const fetchTasks = useCallback(async (projectId: string) => {
     if (!projectId) return;
     try {
       const [tasksRes, sprintsRes] = await Promise.all([
-        fetch(`/api/tasks?projectId=${projectId}`),
+        fetch(`/api/tasks?projectId=${projectId}&limit=150`),
         fetch(`/api/sprints?projectId=${projectId}`),
       ]);
       const [tasksData, sprintsData] = await Promise.all([
         tasksRes.json(),
         sprintsRes.json(),
       ]);
-      if (tasksData.tasks) setTasks(tasksData.tasks);
+      if (tasksData.tasks) {
+        setTasks(tasksData.tasks);
+        setTotalTaskCount(
+          typeof tasksData.totalCount === "number"
+            ? tasksData.totalCount
+            : tasksData.tasks.length
+        );
+        setNextCursor(tasksData.nextCursor ?? null);
+      }
       if (sprintsData.sprints) setSprints(sprintsData.sprints);
     } finally {
       setLoadedProjectId(projectId);
     }
   }, []);
 
-  // Tải danh sách công việc và Sprint mỗi khi chuyển dự án (bỏ qua lần đầu nếu Server đã preload)
+  // Tải thêm trang công việc tiếp theo khi dự án vượt giới hạn trang ban đầu
+  async function handleLoadMoreTasks() {
+    if (!currentProject?.id || !nextCursor || loadingMoreTasks) return;
+    setLoadingMoreTasks(true);
+    try {
+      const params = new URLSearchParams({
+        projectId: currentProject.id,
+        limit: "150",
+        cursor: nextCursor,
+      });
+      const res = await fetch(`/api/tasks?${params.toString()}`);
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.tasks)) {
+        setTasks((prev) => {
+          const existingIds = new Set(prev.map((item) => item.id));
+          const appended = (data.tasks as TaskItem[]).filter(
+            (item) => !existingIds.has(item.id)
+          );
+          return [...prev, ...appended];
+        });
+        setNextCursor(data.nextCursor ?? null);
+        if (typeof data.totalCount === "number") {
+          setTotalTaskCount(data.totalCount);
+        }
+      }
+    } finally {
+      setLoadingMoreTasks(false);
+    }
+  }
+
+  // Tải danh sách công việc và Sprint mỗi khi chuyển dự án
   useEffect(() => {
     const projectId = currentProject?.id;
     if (!projectId) return;
@@ -377,7 +502,7 @@ export function WorkspaceShell({
     async function loadProjectData() {
       try {
         const [tasksRes, sprintsRes] = await Promise.all([
-          fetch(`/api/tasks?projectId=${projectId}`),
+          fetch(`/api/tasks?projectId=${projectId}&limit=150`),
           fetch(`/api/sprints?projectId=${projectId}`),
         ]);
         const [tasksData, sprintsData] = await Promise.all([
@@ -385,9 +510,16 @@ export function WorkspaceShell({
           sprintsRes.json(),
         ]);
         if (cancelled) return;
-        if (tasksData.tasks) setTasks(tasksData.tasks);
+        if (tasksData.tasks) {
+          setTasks(tasksData.tasks);
+          setTotalTaskCount(
+            typeof tasksData.totalCount === "number"
+              ? tasksData.totalCount
+              : tasksData.tasks.length
+          );
+          setNextCursor(tasksData.nextCursor ?? null);
+        }
         if (sprintsData.sprints) setSprints(sprintsData.sprints);
-        lastSyncRef.current = Date.now();
       } finally {
         if (!cancelled) setLoadedProjectId(projectId ?? null);
       }
@@ -399,16 +531,26 @@ export function WorkspaceShell({
     };
   }, [currentProject?.id, initialProjectId]);
 
-  // Tải danh sách Saved Views khi đổi Workspace
+  // Đồng bộ Realtime nhẹ (Smart Incremental Sync) giữa nhiều thành viên trên cùng dự án
+  const { syncStatusLabel } = useBoardSync({
+    projectId: currentProject?.id,
+    paused: isDraggingKanban || loadingTasks,
+    locale,
+    setTasks,
+    setTotalTaskCount,
+    onFullRefresh: fetchTasks,
+  });
+
+  // Tải danh sách chế độ xem đã lưu (Saved Views) theo Workspace
   useEffect(() => {
     const wsId = currentWorkspace?.id;
     if (!wsId) return;
     let cancelled = false;
     fetch(`/api/views?workspaceId=${encodeURIComponent(wsId)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.views) {
-          setSavedViews(data.views);
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled && Array.isArray(d.views)) {
+          setSavedViews(d.views);
         }
       })
       .catch(() => {});
@@ -416,122 +558,6 @@ export function WorkspaceShell({
       cancelled = true;
     };
   }, [currentWorkspace?.id]);
-
-  // Tự làm mới dữ liệu nhẹ nhàng khi người dùng quay lại tab (giãn cách tối thiểu 15 giây)
-  useEffect(() => {
-    const projectId = currentProject?.id;
-    if (!projectId) return;
-    if (lastSyncRef.current === 0) {
-      lastSyncRef.current = Date.now();
-    }
-
-    function handleVisibilityChange() {
-      if (document.visibilityState !== "visible") return;
-      const elapsed = Date.now() - lastSyncRef.current;
-      if (elapsed < 15000) return;
-      lastSyncRef.current = Date.now();
-      void fetchTasks(projectId!);
-    }
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [currentProject?.id, fetchTasks]);
-
-  const activeSprint = useMemo(
-    () => sprints.find((s) => s.status === "ACTIVE") ?? null,
-    [sprints]
-  );
-
-  const epics = useMemo(
-    () => tasks.filter((t) => t.type === "EPIC"),
-    [tasks]
-  );
-
-  const availableLabels = useMemo(() => {
-    const set = new Set<string>();
-    for (const t of tasks) {
-      for (const lb of t.labels ?? []) {
-        if (lb.trim()) set.add(lb.trim());
-      }
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, "vi"));
-  }, [tasks]);
-
-  // Danh sách công việc của người dùng hiện tại đang quá hạn hoặc đến hạn hôm nay (hiển thị trên Chuông)
-  const dueAlertTasks = useMemo(() => {
-    const now = new Date();
-    const todayKey = formatDateKey(now.getFullYear(), now.getMonth(), now.getDate());
-    return tasks.filter((t) => {
-      if (t.assigneeId !== currentUser.id || t.status === "DONE" || !t.dueDate) {
-        return false;
-      }
-      const key = extractDateKey(t.dueDate);
-      return Boolean(key && key <= todayKey);
-    });
-  }, [tasks, currentUser.id]);
-
-  const filteredTasks = useMemo(() => {
-    return tasks.filter((t) => {
-      const matchQuery =
-        !searchQuery.trim() ||
-        t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.code.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchPriority =
-        priorityFilter === "ALL" || t.priority === (priorityFilter as TaskPriorityType);
-      const matchType =
-        typeFilter === "ALL" || (t.type ?? "TASK") === (typeFilter as IssueTypeValue);
-      const matchEpic = epicFilter === "ALL" || t.epicId === epicFilter;
-      const matchLabel =
-        labelFilter === "ALL" || (t.labels ?? []).includes(labelFilter);
-      const matchAssignee =
-        activeTab === "mytasks"
-          ? t.assigneeId === currentUser.id
-          : assigneeFilter === "ALL" ||
-            (assigneeFilter === "UNASSIGNED"
-              ? !t.assigneeId
-              : t.assigneeId === assigneeFilter);
-      const matchStatus =
-        statusFilter === "ALL" || t.status === (statusFilter as TaskStatusType);
-      const matchOverdue =
-        !overdueOnly || isTaskOverdue(t.dueDate, t.status, projectStatuses);
-
-      // Trên Kanban Board: mặc định tập trung vào Active Sprint (nếu có) trừ khi bật Xem tất cả
-      const matchSprintOnBoard =
-        activeTab !== "kanban" ||
-        showAllBoardTasks ||
-        !activeSprint ||
-        t.sprintId === activeSprint.id;
-
-      return (
-        matchQuery &&
-        matchPriority &&
-        matchType &&
-        matchEpic &&
-        matchLabel &&
-        matchAssignee &&
-        matchStatus &&
-        matchOverdue &&
-        matchSprintOnBoard
-      );
-    });
-  }, [
-    tasks,
-    searchQuery,
-    priorityFilter,
-    typeFilter,
-    epicFilter,
-    labelFilter,
-    assigneeFilter,
-    statusFilter,
-    overdueOnly,
-    activeTab,
-    currentUser.id,
-    showAllBoardTasks,
-    activeSprint,
-    projectStatuses,
-  ]);
 
   async function refreshWorkspaces(deletedProjectId?: string) {
     const wsRes = await fetch("/api/workspaces");
@@ -547,137 +573,38 @@ export function WorkspaceShell({
     }
   }
 
-  async function handleCreateWorkspace(name: string) {
-    const res = await fetch("/api/workspaces", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "workspace", workspaceName: name }),
+  // Hook gom toàn bộ thao tác tạo Workspace/Project & kéo-thả/di chuyển Task
+  const {
+    handleCreateWorkspace,
+    handleCreateProject,
+    handleReorderTasks,
+    handleMoveTask,
+    handleRescheduleTask,
+  } = useTaskMutations({
+    canEdit,
+    locale,
+    unknownErrorMessage: t.common.unknownError,
+    updatedToastMessage: t.task.updatedToast,
+    currentWorkspace,
+    currentProject,
+    tasks,
+    setTasks,
+    setSelectedWorkspaceId,
+    setSelectedProjectId,
+    refreshWorkspaces,
+    fetchTasks,
+    showToast,
+  });
+
+  // Hook đồng bộ đồng hồ bấm giờ Worklog chạy ngầm lên Topbar
+  const { activeTimer, timerElapsed, stoppingTimer, handleStopTopbarTimer } =
+    useWorklogTimerBar({
+      locale,
+      unknownErrorMessage: t.common.unknownError,
+      currentProjectId: currentProject?.id,
+      showToast,
+      onRefreshTasks: fetchTasks,
     });
-    const data = await res.json();
-    if (!res.ok) {
-      showToast(data.error ?? t.common.unknownError, "error");
-      return false;
-    }
-    await refreshWorkspaces();
-    if (data.workspace) {
-      setSelectedWorkspaceId(data.workspace.id);
-      if (data.workspace.projects?.[0]) {
-        setSelectedProjectId(data.workspace.projects[0].id);
-      }
-      showToast(
-        locale === "vi"
-          ? `Đã tạo Workspace ${data.workspace.name}`
-          : `Created Workspace ${data.workspace.name}`,
-        "success"
-      );
-    }
-    return true;
-  }
-
-  async function handleCreateProject(name: string, key: string) {
-    if (!currentWorkspace) return false;
-    const res = await fetch("/api/workspaces", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        workspaceId: currentWorkspace.id,
-        name,
-        key,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      showToast(data.error ?? t.common.unknownError, "error");
-      return false;
-    }
-    if (data.project) {
-      await refreshWorkspaces();
-      setSelectedProjectId(data.project.id);
-      showToast(
-        locale === "vi"
-          ? `Đã tạo dự án ${data.project.name}`
-          : `Created project ${data.project.name}`,
-        "success"
-      );
-    }
-    return true;
-  }
-
-  async function handleReorderTasks(
-    updates: Array<{ id: string; status: TaskStatusType; position: number }>
-  ) {
-    if (!canEdit || !currentProject) return;
-    const updateMap = new Map(updates.map((u) => [u.id, u]));
-    // Optimistic UI: cập nhật ngay thứ tự & trạng thái trên Board
-    setTasks((prev) => {
-      const next = prev.map((t) => {
-        const hit = updateMap.get(t.id);
-        return hit ? { ...t, status: hit.status, position: hit.position } : t;
-      });
-      return next.sort((a, b) => a.position - b.position);
-    });
-
-    const res = await fetch("/api/tasks/reorder", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId: currentProject.id, items: updates }),
-    });
-    if (!res.ok) {
-      showToast(t.common.unknownError, "error");
-    }
-    await fetchTasks(currentProject.id);
-  }
-
-  async function handleMoveTask(taskId: string, newStatus: TaskStatusType) {
-    if (!canEdit) return;
-    setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
-    );
-    const res = await fetch(`/api/tasks/${taskId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: newStatus }),
-    });
-    if (!res.ok) {
-      showToast(t.common.unknownError, "error");
-    } else {
-      showToast(t.task.updatedToast, "success");
-    }
-    if (currentProject?.id) {
-      await fetchTasks(currentProject.id);
-    }
-  }
-
-  // Đổi hạn chót công việc khi kéo thả trên Lịch tháng (Optimistic UI + rollback nếu lỗi)
-  async function handleRescheduleTask(taskId: string, newDateKey: string) {
-    if (!canEdit) return;
-    const prevTasks = tasks;
-    const nextIso = `${newDateKey}T12:00:00.000Z`;
-    setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, dueDate: nextIso } : t))
-    );
-
-    const res = await fetch(`/api/tasks/${taskId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ dueDate: nextIso }),
-    });
-
-    if (!res.ok) {
-      setTasks(prevTasks);
-      showToast(t.common.unknownError, "error");
-      return;
-    }
-    showToast(
-      locale === "vi"
-        ? `Đã dời hạn chót sang ngày ${newDateKey}`
-        : `Rescheduled due date to ${newDateKey}`,
-      "success"
-    );
-    if (currentProject?.id) {
-      await fetchTasks(currentProject.id);
-    }
-  }
 
   // Lưu bộ lọc hiện tại thành Saved View
   async function handleSaveCurrentView(name: string, isShared: boolean) {
@@ -715,21 +642,11 @@ export function WorkspaceShell({
     return true;
   }
 
-  // Áp dụng toàn bộ bộ lọc từ một Saved View trên Sidebar
   function handleApplySavedView(view: SavedViewItem) {
-    const f = view.filters ?? {};
     if (view.projectId && view.projectId !== currentProject?.id) {
       setSelectedProjectId(view.projectId);
     }
-    setSearchQuery(f.searchQuery ?? "");
-    setStatusFilter(f.statusFilter ?? "ALL");
-    setPriorityFilter(f.priorityFilter ?? "ALL");
-    setAssigneeFilter(f.assigneeFilter ?? "ALL");
-    setTypeFilter(f.typeFilter ?? "ALL");
-    setEpicFilter(f.epicFilter ?? "ALL");
-    setLabelFilter(f.labelFilter ?? "ALL");
-    setOverdueOnly(Boolean(f.overdueOnly));
-    setActiveTab("list");
+    applySavedViewFilters(view);
     showToast(
       locale === "vi"
         ? `Đã áp dụng chế độ xem "${view.name}"`
@@ -738,7 +655,6 @@ export function WorkspaceShell({
     );
   }
 
-  // Xóa một Saved View khỏi Sidebar
   async function handleDeleteSavedView(viewId: string) {
     const res = await fetch(`/api/views/${encodeURIComponent(viewId)}`, {
       method: "DELETE",
@@ -763,100 +679,66 @@ export function WorkspaceShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileMenuOpen]);
 
-  // Hiệu ứng GSAP chuyển cảnh mượt mà khi đổi tab hoặc đổi dự án
+  // Hiệu ứng GSAP 60fps chuyển cảnh mượt & stagger nhẹ 25ms khi đổi góc nhìn hoặc dự án
   useGSAP(
     () => {
       if (loadingTasks) return;
+      const scope = mainContainerRef.current;
+      if (!scope) return;
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         gsap.from(".gsap-stage", {
-          y: 10,
+          y: 6,
           autoAlpha: 0,
-          duration: 0.32,
-          ease: "power2.out",
+          duration: MOTION.base,
+          ease: MOTION.easeOut,
           clearProps: "transform,opacity,visibility",
         });
+
+        const staggerNodes = Array.from(
+          scope.querySelectorAll(".gsap-stagger-item")
+        ).slice(0, MOTION.maxStaggerItems);
+        if (staggerNodes.length > 0) {
+          gsap.from(staggerNodes, {
+            y: 8,
+            opacity: 0,
+            duration: MOTION.base,
+            stagger: MOTION.stagger,
+            ease: MOTION.easeOut,
+            clearProps: "transform,opacity",
+          });
+        }
       });
     },
-    { scope: mainContainerRef, dependencies: [activeTab, selectedProjectId, loadingTasks] }
+    {
+      scope: mainContainerRef,
+      dependencies: [activeTab, selectedProjectId, loadingTasks],
+    }
   );
 
-  // Đồng bộ bộ đếm giờ đang chạy (Persistent Worklog Timer) lên Topbar
-  const [activeTimer, setActiveTimer] = useState<ActiveWorklogTimer | null>(null);
-  const [timerElapsed, setTimerElapsed] = useState(0);
-  const [stoppingTimer, setStoppingTimer] = useState(false);
+  const doneCount = useMemo(
+    () =>
+      tasks.filter((item) => isCompletedStatus(item.status, projectStatuses))
+        .length,
+    [tasks, projectStatuses]
+  );
 
-  useEffect(() => {
-    const syncInitial = () => {
-      const init = getActiveTimer();
-      if (init) {
-        setActiveTimer(init);
-        setTimerElapsed(Math.max(0, Math.floor((Date.now() - init.startedAt) / 1000)));
-      }
-    };
-    const frameId = window.requestAnimationFrame(syncInitial);
-    const unsub = subscribeActiveTimer((next) => {
-      setActiveTimer(next);
-      setTimerElapsed(
-        next ? Math.max(0, Math.floor((Date.now() - next.startedAt) / 1000)) : 0
-      );
-    });
-    return () => {
-      window.cancelAnimationFrame(frameId);
-      unsub();
-    };
-  }, []);
+  const overdueCount = useMemo(
+    () =>
+      tasks.filter((item) =>
+        isTaskOverdue(item.dueDate, item.status, projectStatuses)
+      ).length,
+    [tasks, projectStatuses]
+  );
 
-  useEffect(() => {
-    if (!activeTimer) return;
-    const id = window.setInterval(() => {
-      setTimerElapsed(Math.max(0, Math.floor((Date.now() - activeTimer.startedAt) / 1000)));
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [activeTimer]);
-
-  async function handleStopTopbarTimer() {
-    if (!activeTimer || stoppingTimer) return;
-    setStoppingTimer(true);
-    const snapshot = activeTimer;
-    const elapsedSec = Math.max(1, Math.floor((Date.now() - snapshot.startedAt) / 1000));
-    const hours = Math.max(0.1, Math.round((elapsedSec / 3600) * 10) / 10);
-    try {
-      const res = await fetch(`/api/tasks/${snapshot.taskId}/worklogs`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          hours,
-          note: `Timer (${formatTimerSeconds(elapsedSec)})`,
-        }),
-      });
-      clearActiveTimer();
-      if (res.ok) {
-        showToast(
-          locale === "vi"
-            ? `Đã lưu ${hours}h cho ${snapshot.taskCode}`
-            : `Logged ${hours}h to ${snapshot.taskCode}`,
-          "success"
-        );
-        if (currentProject?.id) await fetchTasks(currentProject.id);
-      } else {
-        showToast(t.common.unknownError, "error");
-      }
-    } finally {
-      setStoppingTimer(false);
-    }
-  }
-
-  function handleToggleTheme() {
-    toggleAppTheme();
-  }
+  const hasMoreTasks = Boolean(nextCursor && tasks.length < totalTaskCount);
 
   return (
     <div className="min-h-screen flex bg-app-canvas text-slate-900 dark:text-zinc-50 relative">
       {/* Vầng sáng Indigo tinh tế ở đỉnh màn hình */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -top-24 left-1/2 -translate-x-1/2 w-[720px] h-44 rounded-full bg-gradient-to-r from-indigo-500/12 via-violet-500/8 to-emerald-500/10 blur-3xl z-0"
+        className="pointer-events-none fixed -top-28 left-1/2 -translate-x-1/2 w-[680px] h-40 rounded-full bg-indigo-500/8 dark:bg-indigo-500/12 blur-3xl z-0"
       />
 
       <WorkspaceSidebar
@@ -864,6 +746,11 @@ export function WorkspaceShell({
         onCloseMobile={() => setMobileMenuOpen(false)}
         collapsed={sidebarCollapsed}
         onToggleCollapse={handleToggleSidebar}
+        activeTab={activeTab}
+        onChangeTab={(tab) => {
+          setActiveTab(tab);
+          if (selectedTask) closeTaskDetail();
+        }}
         workspaces={workspaces}
         currentWorkspace={currentWorkspace}
         currentProject={currentProject}
@@ -873,14 +760,18 @@ export function WorkspaceShell({
           const ws = workspaces.find((w) => w.id === wsId);
           setSelectedWorkspaceId(wsId);
           if (ws?.projects[0]) setSelectedProjectId(ws.projects[0].id);
+          if (selectedTask) closeTaskDetail();
         }}
-        onSelectProject={(pid) => setSelectedProjectId(pid)}
+        onSelectProject={(pid) => {
+          setSelectedProjectId(pid);
+          if (selectedTask) closeTaskDetail();
+        }}
         onCreateWorkspace={handleCreateWorkspace}
         onCreateProject={handleCreateProject}
         onOpenCommandPalette={() => setCommandOpen(true)}
         onOpenMembers={() => setMembersModalOpen(true)}
         onOpenProfile={() => setProfileModalOpen(true)}
-        onToggleTheme={handleToggleTheme}
+        onToggleTheme={toggleAppTheme}
         savedViews={savedViews}
         onApplySavedView={handleApplySavedView}
         onDeleteSavedView={handleDeleteSavedView}
@@ -888,8 +779,8 @@ export function WorkspaceShell({
 
       {/* Khu vực nội dung chính */}
       <div className="flex-1 flex flex-col min-w-0 relative z-10">
-        {/* Topbar Compact Pro 48px */}
-        <header className="h-12 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/90 dark:bg-[#09090b]/85 glass-surface backdrop-blur-md px-3 lg:px-4 flex items-center justify-between gap-3 sticky top-0 z-30">
+        {/* Topbar Linear tối giản 52px: Breadcrumb bên trái · Cụm AI subtle + 1 nút Primary Indigo duy nhất bên phải */}
+        <header className="h-[52px] border-b border-slate-200/80 dark:border-white/[0.08] bg-white/90 dark:bg-[#09090b]/85 glass-surface backdrop-blur-md px-3 lg:px-5 flex items-center justify-between gap-3 sticky top-0 z-30">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -910,36 +801,45 @@ export function WorkspaceShell({
                 <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
-            <div className="min-w-0 flex items-center gap-2">
+            <div className="min-w-0 flex items-center gap-1.5">
               {currentProject && (
-                <span className="hidden sm:inline-flex font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/25">
+                <span className="hidden sm:inline-flex font-mono text-micro font-semibold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/25 shrink-0">
                   {currentProject.key}
                 </span>
               )}
-              <h1 className="text-[13.5px] font-semibold tracking-[-0.015em] text-slate-900 dark:text-zinc-50 truncate">
+              <h1 className="text-sm font-semibold tracking-[-0.015em] text-slate-900 dark:text-zinc-50 truncate">
                 {currentProject?.name ?? t.nav.noProjectSelected}
               </h1>
-              {/* Dải chỉ số nhanh (KPI Strip) chuẩn Compact Pro */}
-              {!loadingTasks && tasks.length > 0 && (
-                <div className="hidden xl:flex items-center gap-2 ml-1.5 pl-2.5 border-l border-slate-200 dark:border-white/10 text-[11px] text-slate-500 dark:text-zinc-400">
+              <ChevronRight
+                className="hidden md:block w-3.5 h-3.5 text-slate-400 dark:text-zinc-600 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="hidden md:inline text-control font-medium text-slate-500 dark:text-zinc-400 truncate">
+                {t.nav.tabs[activeTab]}
+              </span>
+
+              {!loadingTasks && totalTaskCount > 0 && (
+                <div className="hidden xl:flex items-center gap-2 ml-2 pl-2.5 border-l border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-zinc-400 shrink-0">
                   <span className="tabular-nums">
-                    <strong className="font-semibold text-slate-700 dark:text-zinc-200">{tasks.length}</strong>{" "}
+                    <strong className="font-semibold text-slate-700 dark:text-zinc-200">
+                      {totalTaskCount}
+                    </strong>{" "}
                     {t.common.tasks}
                   </span>
-                  <span aria-hidden="true" className="opacity-40">·</span>
+                  <span aria-hidden="true" className="opacity-40">
+                    ·
+                  </span>
                   <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
-                    <strong className="font-semibold">
-                      {tasks.filter((item) => isCompletedStatus(item.status, projectStatuses)).length}
-                    </strong>{" "}
+                    <strong className="font-semibold">{doneCount}</strong>{" "}
                     {t.common.done}
                   </span>
-                  {tasks.some((item) => isTaskOverdue(item.dueDate, item.status, projectStatuses)) && (
+                  {overdueCount > 0 && (
                     <>
-                      <span aria-hidden="true" className="opacity-40">·</span>
+                      <span aria-hidden="true" className="opacity-40">
+                        ·
+                      </span>
                       <span className="tabular-nums text-rose-600 dark:text-rose-400">
-                        <strong className="font-semibold">
-                          {tasks.filter((item) => isTaskOverdue(item.dueDate, item.status, projectStatuses)).length}
-                        </strong>{" "}
+                        <strong className="font-semibold">{overdueCount}</strong>{" "}
                         {t.common.overdue}
                       </span>
                     </>
@@ -949,22 +849,27 @@ export function WorkspaceShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {/* Mini pill bộ đếm giờ Worklog đang chạy (hiển thị xuyên suốt mọi màn hình) */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Mini pill bộ đếm giờ Worklog đang chạy */}
             {activeTimer && (
-              <div className="inline-flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded-lg border border-rose-300/80 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[11px] font-mono tabular-nums">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" aria-hidden="true" />
+              <div className="inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-lg border border-rose-300/80 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 text-micro font-mono tabular-nums">
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"
+                  aria-hidden="true"
+                />
                 <button
                   type="button"
                   onClick={() => {
-                    const hit = tasks.find((item) => item.id === activeTimer.taskId);
+                    const hit = tasks.find(
+                      (item) => item.id === activeTimer.taskId
+                    );
                     if (hit) {
-                      setSelectedTask(hit);
+                      openTaskDetail(hit);
                     } else {
                       fetch(`/api/tasks/${activeTimer.taskId}`)
                         .then((r) => r.json())
                         .then((d) => {
-                          if (d.task) setSelectedTask(d.task);
+                          if (d.task) openTaskDetail(d.task);
                         })
                         .catch(() => {});
                     }
@@ -979,44 +884,41 @@ export function WorkspaceShell({
                   type="button"
                   disabled={stoppingTimer}
                   onClick={() => void handleStopTopbarTimer()}
-                  aria-label={locale === "vi" ? "Dừng bấm giờ và lưu" : "Stop timer and log"}
-                  title={locale === "vi" ? "Dừng & lưu Worklog" : "Stop & log worklog"}
+                  aria-label={
+                    locale === "vi"
+                      ? "Dừng bấm giờ và lưu"
+                      : "Stop timer and log"
+                  }
+                  title={
+                    locale === "vi" ? "Dừng & lưu Worklog" : "Stop & log worklog"
+                  }
                   className="p-1 rounded bg-rose-600 hover:bg-rose-500 text-white cursor-pointer"
                 >
                   <Square className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
                 </button>
               </div>
             )}
+
+            {/* Cụm tiện ích trung tính */}
             <NotificationBell
               dueAlertTasks={dueAlertTasks}
               onSelectTaskById={(taskId, projectId) => {
                 if (projectId && projectId !== currentProject?.id) {
                   setSelectedProjectId(projectId);
                 }
-                const found = tasks.find((t) => t.id === taskId);
+                const found = tasks.find((item) => item.id === taskId);
                 if (found) {
-                  setSelectedTask(found);
+                  openTaskDetail(found);
                 } else {
                   fetch(`/api/tasks/${taskId}`)
                     .then((r) => r.json())
                     .then((d) => {
-                      if (d.task) setSelectedTask(d.task);
+                      if (d.task) openTaskDetail(d.task);
                     })
                     .catch(() => {});
                 }
               }}
             />
-            <LanguageSwitcher className="hidden sm:inline-flex" />
-            <button
-              type="button"
-              aria-label="Open AI Copilot (Alt+A)"
-              onClick={() => setCopilotOpen(true)}
-              title="AI Copilot (Alt+A)"
-              className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-sm shadow-indigo-600/25 text-xs font-semibold inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
-            >
-              <Bot className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden md:inline">{t.nav.aiCopilot}</span>
-            </button>
             <button
               type="button"
               aria-label={t.nav.trash}
@@ -1024,7 +926,7 @@ export function WorkspaceShell({
               title={t.nav.trash}
               className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -1033,26 +935,49 @@ export function WorkspaceShell({
               title={t.nav.projectSettings}
               className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
             >
-              <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+              <Settings className="w-4 h-4" aria-hidden="true" />
             </button>
+            <LanguageSwitcher className="hidden sm:inline-flex" />
+
+            <span
+              aria-hidden="true"
+              className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-white/10 mx-0.5"
+            />
+
+            {/* Cụm AI liền kề dạng Subtle (không tranh màu với nút Primary Indigo) */}
+            <button
+              type="button"
+              aria-label="Open AI Copilot (Alt+A)"
+              onClick={openCopilot}
+              title="AI Copilot (Alt+A)"
+              className="h-8 px-2.5 rounded-lg btn-ai-subtle text-control font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
+            >
+              <Bot className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden md:inline">{t.nav.aiCopilot}</span>
+            </button>
+
             {canEdit ? (
               <>
                 <button
                   type="button"
                   onClick={() => setAiModalOpen(true)}
-                  className="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/80 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-xs font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
+                  title={t.nav.aiBreakdown}
+                  className="h-8 px-2.5 rounded-lg btn-ai-subtle text-control font-medium inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">{t.nav.aiBreakdown}</span>
+                  <span className="hidden xl:inline">{t.nav.aiBreakdown}</span>
                 </button>
+                {/* 1 nút Primary Indigo duy nhất trên toàn bộ Topbar */}
                 <button
                   type="button"
                   onClick={() => {
-                    setCreateDefaultStatus(projectStatuses[1]?.id ?? projectStatuses[0]?.id ?? "TODO");
+                    setCreateDefaultStatus(
+                      projectStatuses[1]?.id ?? projectStatuses[0]?.id ?? "TODO"
+                    );
                     setCreateDefaultDueDate("");
                     setCreateModalOpen(true);
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-600/25 text-xs font-semibold inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
+                  className="h-8 px-3 rounded-lg btn-primary text-control font-semibold inline-flex items-center gap-1.5 tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t.nav.createTask}</span>
@@ -1094,10 +1019,13 @@ export function WorkspaceShell({
           statuses={projectStatuses}
           issueTypes={projectIssueTypes}
           onSaveView={handleSaveCurrentView}
+          totalMatchedCount={filteredTasks.length}
+          totalProjectCount={totalTaskCount}
+          syncStatusLabel={syncStatusLabel}
         />
 
-        {/* Nội dung chính chuẩn Compact Pro */}
-        <main ref={mainContainerRef} className="flex-1 p-3 lg:p-4 overflow-y-auto">
+        {/* Nội dung chính */}
+        <main ref={mainContainerRef} className="flex-1 p-3 lg:p-5 overflow-y-auto">
           {loadingTasks ? (
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               {[1, 2, 3, 4].map((i) => (
@@ -1115,10 +1043,12 @@ export function WorkspaceShell({
                 statuses={projectStatuses}
                 issueTypes={projectIssueTypes}
                 wipLimitInProgress={
-                  parseWorkflowConfig(currentProject?.workflowConfig).wipLimitInProgress
+                  parseWorkflowConfig(currentProject?.workflowConfig)
+                    .wipLimitInProgress
                 }
-                onSelectTask={(t) => setSelectedTask(t)}
+                onSelectTask={(task) => openTaskDetail(task)}
                 onReorderTasks={handleReorderTasks}
+                onDraggingChange={setIsDraggingKanban}
                 onQuickCreate={(status) => {
                   setCreateDefaultStatus(status);
                   setCreateDefaultSprintId(activeSprint?.id ?? null);
@@ -1135,7 +1065,7 @@ export function WorkspaceShell({
                 statuses={projectStatuses}
                 issueTypes={projectIssueTypes}
                 canEdit={canManageSprints}
-                onSelectTask={(t) => setSelectedTask(t)}
+                onSelectTask={(task) => openTaskDetail(task)}
                 onRefresh={() => fetchTasks(currentProject.id)}
                 onQuickCreateInSprint={(sprintId) => {
                   setCreateDefaultStatus(sprintId ? "TODO" : "BACKLOG");
@@ -1150,7 +1080,7 @@ export function WorkspaceShell({
                 tasks={filteredTasks}
                 sprints={sprints}
                 canEdit={canEdit}
-                onSelectTask={(t) => setSelectedTask(t)}
+                onSelectTask={(task) => openTaskDetail(task)}
                 onQuickCreateForDate={(dateKey) => {
                   setCreateDefaultStatus("TODO");
                   setCreateDefaultSprintId(activeSprint?.id ?? null);
@@ -1166,7 +1096,7 @@ export function WorkspaceShell({
                 tasks={filteredTasks}
                 statuses={projectStatuses}
                 issueTypes={projectIssueTypes}
-                onSelectTask={(t) => setSelectedTask(t)}
+                onSelectTask={(task) => openTaskDetail(task)}
               />
             </div>
           ) : activeTab === "list" || activeTab === "mytasks" ? (
@@ -1179,7 +1109,7 @@ export function WorkspaceShell({
                 projectId={currentProject?.id}
                 projectKey={currentProject?.key}
                 canEdit={canEdit}
-                onSelectTask={(t) => setSelectedTask(t)}
+                onSelectTask={(task) => openTaskDetail(task)}
                 onMoveTask={handleMoveTask}
                 onBulkUpdated={async () => {
                   if (currentProject?.id) await fetchTasks(currentProject.id);
@@ -1191,8 +1121,8 @@ export function WorkspaceShell({
               <ActivityView
                 projectId={currentProject.id}
                 onOpenTaskById={(taskId) => {
-                  const found = tasks.find((t) => t.id === taskId);
-                  if (found) setSelectedTask(found);
+                  const found = tasks.find((item) => item.id === taskId);
+                  if (found) openTaskDetail(found);
                 }}
               />
             </div>
@@ -1207,10 +1137,31 @@ export function WorkspaceShell({
               />
             </div>
           ) : null}
+
+          {/* Thanh phân trang Tải thêm khi dự án có nhiều hơn số công việc đã nạp */}
+          {!loadingTasks && hasMoreTasks && (
+            <div className="mt-4 flex items-center justify-center">
+              <button
+                type="button"
+                disabled={loadingMoreTasks}
+                onClick={() => void handleLoadMoreTasks()}
+                className="px-4 py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111114] hover:border-indigo-400/60 text-xs font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-2 tactile-press cursor-pointer"
+              >
+                {loadingMoreTasks && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                )}
+                <span>
+                  {locale === "vi"
+                    ? `Tải thêm công việc (đang hiện ${tasks.length}/${totalTaskCount})`
+                    : `Load more tasks (showing ${tasks.length}/${totalTaskCount})`}
+                </span>
+              </button>
+            </div>
+          )}
         </main>
       </div>
 
-      {/* Các hộp thoại Modal & Command Palette (chỉ mount khi mở để tối ưu bộ nhớ) */}
+      {/* Các hộp thoại Modal & Command Palette */}
       {selectedTask && (
         <TaskDetailModal
           task={selectedTask}
@@ -1220,9 +1171,13 @@ export function WorkspaceShell({
           statuses={projectStatuses}
           issueTypes={projectIssueTypes}
           currentUserId={currentUser.id}
-          isAdmin={currentWorkspace?.currentUserRole === "ADMIN"}
+          isAdmin={isAdmin}
           canEdit={canEdit}
-          onClose={() => setSelectedTask(null)}
+          isFullView={taskDetailFullView}
+          onToggleFullView={() => setTaskDetailFullView((prev) => !prev)}
+          sidebarCollapsed={sidebarCollapsed}
+          projectName={currentProject?.name}
+          onClose={closeTaskDetail}
           onUpdated={async () => {
             if (currentProject?.id) await fetchTasks(currentProject.id);
           }}
@@ -1261,7 +1216,8 @@ export function WorkspaceShell({
         />
       )}
 
-      {currentProject && copilotOpen && (
+      {/* Giữ AiCopilotDrawer mount sau lần mở đầu để phát trọn vẹn exit animation GSAP 2 chiều */}
+      {currentProject && copilotMounted && (
         <AiCopilotDrawer
           open={copilotOpen}
           projectId={currentProject.id}
@@ -1272,16 +1228,16 @@ export function WorkspaceShell({
             await fetchTasks(currentProject.id);
           }}
           onOpenTaskById={(taskId) => {
-            const found = tasks.find((t) => t.id === taskId);
+            const found = tasks.find((item) => item.id === taskId);
             if (found) {
-              setSelectedTask(found);
+              openTaskDetail(found);
               setCopilotOpen(false);
             } else {
               fetch(`/api/tasks/${taskId}`)
                 .then((r) => r.json())
                 .then((d) => {
                   if (d.task) {
-                    setSelectedTask(d.task);
+                    openTaskDetail(d.task);
                     setCopilotOpen(false);
                   }
                 })
@@ -1298,10 +1254,10 @@ export function WorkspaceShell({
         tasks={tasks}
         canEdit={canEdit}
         onSelectProject={(pid) => setSelectedProjectId(pid)}
-        onSelectTask={(t) => setSelectedTask(t)}
+        onSelectTask={(task) => openTaskDetail(task)}
         onOpenCreateTask={() => setCreateModalOpen(true)}
         onOpenAiModal={() => setAiModalOpen(true)}
-        onToggleTheme={handleToggleTheme}
+        onToggleTheme={toggleAppTheme}
       />
 
       {currentWorkspace && membersModalOpen && (
